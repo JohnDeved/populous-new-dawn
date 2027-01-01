@@ -1,5 +1,6 @@
 """Situations for invented.py: how objects begin and end, their pictures, triggers with rewards, guards, and places to rest."""
 import struct
+from itertools import islice
 
 import host
 from names import address, offset, size
@@ -699,4 +700,44 @@ def idle(s):
         s.call('find_idle_work', person)
 
 
-TOPICS = dict(objects=objects, triggers=triggers, guards=guards, resting=resting, idle=idle)
+def orders(s):
+    """Orders whose target is gone, and buildings that are to be taken apart while people have orders for them."""
+    begin(s)
+    people = s.objects[PERSON]
+    things = people + s.objects[BUILDING] + s.objects[SCENERY]
+    free = iter(ORDERS)  # each only once, or the count of them would be wrong
+    for _ in range(6):
+        building = s.one(s.objects[BUILDING])
+        for number in islice(free, s.one((1, 4, 12))):
+            person, target = s.one(people), building if s.chance(3) else s.one(things)
+            command = s.one((3, 6, 6, 7, 7, 8, 10, 10, 11, 11, 19, 22, 25, 25, 26, 27, 27, 28))
+            order(s, number, command, 0, person)
+            at = s.row('orders', 'order', number)
+            place = s.cell(target) if not s.chance(4) else s.any_cell()
+            put_fields(s, 'order', at, flags=s.one((0, 0, 0, 1, 0x20)), a=s.ident(target), b=place & 0xFEFE,
+                       references=s.one((1, 1, 2, 3)))
+            if command in (11, 25):
+                put_fields(s, 'order', at, a=place & 0xFEFE)
+                if s.chance(2):  # a guard post there
+                    post = s.one(s.objects[SCENERY])
+                    become(s, post, HELPER, 16, 16, tribe=s.below(4))
+                    move(s, post, place)
+            put_fields(s, 'person', person, state=s.one((10, 10, 10, 19)), immediate_order=s.one((0, 0, number)))
+        for at in s.random.sample(things, 5):
+            s.set('object', 'flags2', at, s.get('object', 'flags2', at) | s.one((0, 0, 1)))
+        for tribe in range(4):
+            row = s.row('tribes', 'tribe', tribe)
+            total = s.below(4)
+            s.set('tribe', 'staged_total', row, total)
+            for i in range(total):
+                put_fields(s, 'order', row + offset('tribe', 'staged_orders') + 10 * i, command=s.one((3, 7, 8, 26, 27, 28)),
+                           flags=s.one((0, 0, 1)), a=s.ident(s.one(things)) if not s.chance(5) else 0)
+        within = s.random.sample(people, s.below(4))
+        put_fields(s, 'building', building, inside=len(within), state=2)
+        for i in range(6):
+            s.set('building', 'occupants', building, s.ident(within[i]) if i < len(within) else 0, i)
+        s.call('set_dismantling', building, s.below(2))
+        s.call('cancel_invalid_orders')
+
+
+TOPICS = dict(objects=objects, triggers=triggers, guards=guards, resting=resting, idle=idle, orders=orders)

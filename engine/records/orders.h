@@ -22,6 +22,7 @@ enum class OrderCommand : u8 {
   board_vehicle,
   leave_vehicle,
   patrol = 25,
+  unknown_26,  // ends at once
   pray = 27,
   attack_object,
   take_gift,
@@ -44,9 +45,23 @@ enum class OrderBit : u8 {
   row_goes_on = 0x80,
 };
 
-enum class OrderFlag : u32 { done_from_vehicle = 0x4000 };
+enum class OrderFlag : u32 {
+  // What `a` of the order is, if it is an object
+  targets_thing = 0x2,  // a person or scenery
+  targets_cell = 0x4,   // in `b`
+  targets_building = 0x40,
+  targets_enemy = 0x200,
+  done_from_vehicle = 0x4000,
+  changes_to_dismantle = 0x80000,  // when that begins at the building
+};
 
 constexpr int most_orders = 800;
+/**
+ * Ours, for a crowd: so many more, for what people order themselves, from this number on. An order is found by its
+ * number everywhere, and there `ghost0_mem` lies behind the others: a table for what the original draws. Nothing else
+ * uses it here, and `clear_more_orders` empties it. The first record only holds where the next search begins.
+ */
+constexpr int first_more_order = 24504, more_orders = 6553;
 
 #pragma pack(push, 1)
 

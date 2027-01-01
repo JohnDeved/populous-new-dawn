@@ -1,5 +1,6 @@
 // What the game keeps about each tribe.
 #pragma once
+#include "records/orders.h"
 #include "records/matrices.h"
 #include "records/objects.h"
 #include "records/spells.h"
@@ -111,7 +112,10 @@ struct Tribe {
   Object *tower_beacons;
   Object *shaman;
 
-  u8 unknown_8a1[0x911 - 0x8a1];
+  u8 unknown_8a1[0x8bf - 0x8a1];
+  i8 staged_total;  // orders that the next command gives, one behind the other
+  i8 staged_count;
+  Order staged_orders[8];
   Position start;  // where the Shaman returns
   u16 shaman_guard_count;
   i16 shaman_guard_angle;

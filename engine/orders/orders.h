@@ -4,7 +4,7 @@
 #include "records/state.h"
 
 extern "C" {
-  /** An order nobody uses, 0 if there is none. With a crowd some are kept from people who ask for themselves. */
+  /** An order nobody uses, 0 if there is none. With a crowd people who ask for themselves get one of `more_orders`. */
   i16 allocate_person_order();
   /** `target` is what the command needs: a point, a cell with extents, or an object. */
   void fill_order(i16 order, OrderCommand command, u32 *target, u8 flags);
@@ -17,7 +17,14 @@ extern "C" {
   u32 order_enter_building(Object *person, i32 building);
   /** Whether a valid order waits behind the current one. It looks up to the last place and does not go on at the first. */
   u32 has_following_person_order(const Object *person);
+  /** Cancels orders whose target or place is gone, also those that wait to be given. */
   void cancel_invalid_orders();
+  /** Where an order leads to. */
+  u8 order_target_position(const Order *order, MapPoint *place);
+#ifdef __wasm__
+  /** Ours: before a crowd gives its first orders. */
+  void clear_more_orders();
+#endif
   void move_point_out_of_building(const Object *person, MapPoint *point);
   void plan_wood_deliveries(Object *helper);
   /** One turn of the order to enter a building. 1 when the order is done, or cannot be done. */
@@ -38,4 +45,21 @@ inline const Order *current_order(const Object &person) {
   const PersonPart &part = person.as_person;
   const u16 order = part.immediate_order ? part.immediate_order : part.orders[part.order_cursor];
   return order ? &game_state.orders[order] : nullptr;
+}
+
+/** The record behind this one. With a crowd the others follow after the last one of the original. */
+inline Order *next_order(Order *order) {
+  const bool goes_on = order == &game_state.orders[most_orders - 1] && has(SessionFlag2::crowd);
+  return goes_on ? game_state.orders + first_more_order + 1 : order + 1;
+}
+
+/** Visits every order that somebody has, from this record on. */
+template <class Visit>
+void each_order(Order *order, Visit visit) {
+  i32 left = i16(game_state.order_count);
+  for (; left != 0; order = next_order(order)) {
+    if (order->references == 0) continue;
+    left--;
+    visit(*order);
+  }
 }

@@ -652,6 +652,8 @@ None was missed. The Mac was busy with other work then.
 
 **Turns.** With 4,000 more people of one tribe in mission 25 a turn takes about 2 ms on an M5, and the dearest 3.5. Before, all Braves who had come to rest together looked for work in the same turn, which took 10 ms (`find_idle_work`, see `engine/README.md`). Who looks for a place to rest asks first who rests in a cell already, and only then how the ground is there: with 6,800 more people that made a turn 1.9 ms long in place of 2.7. Most of the rest is people looking for enemies around them.
 
+**Thousands fight.** The original has 800 orders, and everybody needs one to fight, or shares one. So with 4,000 more people only about 450 fought at a time, and the others stood in circles. Now a crowd has 6,552 more for that: of 4,000 about 1,800 fight after four seconds, and of 14,000 about 2,500, with as many on their way. A turn takes two to three times as long then. All numbers in the tables above are from before, with most people at rest. On an M5 2D-HD still misses no picture at 120 a second with 14,000 more. On a slow computer, as above, the original's look keeps up with 2,000 more, and no longer with 4,000.
+
 **What people lose in a crowd** (`Things.crowd`: it begins with 800 people around the camera, is whole from 1,200 on, and comes and goes within a second):
 
 - The dark spot under the feet fades away. The shadows that the sun of 2D-HD throws stay.

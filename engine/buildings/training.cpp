@@ -71,13 +71,6 @@ static void find_cost(Object &school, PersonModel product) {
   school.as_building.training_cost = smaller(cost, 0xffff);
 }
 
-/** The point inside the door. The original does not call building_inside_point here. */
-static MapPoint place_inside(const Object &building) {
-  const ShapeEntry &shape = shapes[model_of(building).shapes[i16(building.angle) / 512]];
-  return building.as_building.anchor.moved(shape.inside_x * 64 - shape.origin_x * 256,
-                                           shape.inside_y * 64 - shape.origin_y * 256);
-}
-
 /** An order to walk to the place beside the door, for all who have no other. 0 when none is free. */
 static u16 order_to_leave(const Object &school) {
   const u16 order = allocate_person_order();

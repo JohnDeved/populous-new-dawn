@@ -2,23 +2,36 @@
 #include "orders/orders.h"
 
 /**
- * In a crowd so many people give themselves orders, such as to rest or to fight, that no record would be left. So many
- * stay free for all other orders, first of all those of the player.
+ * In a crowd so many people give themselves orders, to fight or to rest, that none of the 800 would be left for the
+ * player. `early_visit` is set exactly while the objects take their step, and there people do that. The few orders that
+ * a building gives in its step come from there too.
  */
-constexpr int kept_in_crowd = 100;
+static bool orders_itself() { return has(SessionFlag2::crowd) && has(LevelFlag1::early_visit); }
 
-/**
- * `early_visit` is set exactly while the objects take their step, and there people give themselves orders. The few
- * orders that a building gives in its step wait too.
- */
-static bool is_kept() {
-  return has(SessionFlag2::crowd) && has(LevelFlag1::early_visit) &&
-         i16(game_state.order_count) >= most_orders - kept_in_crowd;
+/** The last ones would take a long search each time. */
+constexpr int kept_free = 200;
+
+static i16 allocate_more() {
+  if (i16(game_state.order_count) >= more_orders - kept_free) return 0;
+  Order *const more = game_state.orders + first_more_order;
+  u16 &last = more->a;
+  do last = last + 1 < more_orders ? last + 1 : 1;
+  while (more[last].references != 0);
+  more[last].flags = 0;
+  more[last].command = 0;
+  more[last].object = ObjectId::none;
+  return first_more_order + last;
 }
+
+#ifdef __wasm__  // the judge has no address for it
+void clear_more_orders() {
+  for (int i = 0; i < more_orders; i++) game_state.orders[first_more_order + i] = {};
+}
+#endif
 
 // 00436c20
 HOOKABLE i16 allocate_person_order() {
-  if (is_kept()) return 0;
+  if (orders_itself()) return allocate_more();
   i32 number = i16(game_state.order_cursor);
   for (int tried = 0; tried < most_orders; tried++, number++) {
     if (number >= most_orders) number = 1;

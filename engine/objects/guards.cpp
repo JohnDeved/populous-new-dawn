@@ -265,14 +265,11 @@ static void place_guards(Object &helper, Place *places) {
 // 004ef7f0
 HOOKABLE void step_guard_orders() {
   Place places[most_places] = {};
-  i32 orders_left = i16(game_state.order_count);
-  for (const Order *order = game_state.orders + 1; orders_left != 0; order++) {
-    if (order->references == 0) continue;
-    orders_left--;
-    if (!order->is(OrderCommand::guard) || order->object == ObjectId::none) continue;
-    Object &helper = *find(order->object);
+  each_order(game_state.orders + 1, [&places](const Order &order) {
+    if (!order.is(OrderCommand::guard) || order.object == ObjectId::none) return;
+    Object &helper = *find(order.object);
     if (helper.as_guard_helper.last_turn != game_state.turn) place_guards(helper, places);
-  }
+  });
 }
 
 // Around the Shaman

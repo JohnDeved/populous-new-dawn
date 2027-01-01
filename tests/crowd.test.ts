@@ -20,8 +20,12 @@ const files = packedFiles()
 /** Commands of the engine: select all, send the selected. The order to go somewhere. */
 const [SELECT, ORDER, GO] = [0x48, 0x57, 3]
 const [MISSION, MANY, PERSON, CELL] = [5, 5000, 1, 512]
-/** Of 800 orders so many are left when people have given themselves as many as they may. */
+/** The orders of the original, and behind them those that people of a crowd give themselves. */
+const [ORDERS, FIRST_MORE, MORE] = [800, 24_504, 6553]
+/** So many of the 800 others than the player have at the most, such as the computer. */
 const LEFT = 100
+/** `state` of who fights. */
+const FIGHTS = 25
 
 const newGame = async (saved = new Map<string, Uint8Array>()) => {
   await files.load('core', `mission ${MISSION}`)
@@ -39,6 +43,14 @@ const newGame = async (saved = new Map<string, Uint8Array>()) => {
 const fill = (game: Game, many: number) => {
   const { player } = game
   return crowd(new Hand(game), many, player.camera_x / CELL, player.camera_y / CELL)
+}
+const order = (game: Game, number: number) =>
+  game.view('order', game.state.orders + number * game.sizeOf('order'))
+/** So many of these orders somebody has. */
+const ordersOf = (game: Game, first: number, many: number) => {
+  let used = 0
+  for (let i = 0; i < many; i++) used += Number(order(game, first + i).references !== 0)
+  return used
 }
 const people = (game: Game) => {
   let count = 0
@@ -64,13 +76,15 @@ test('a crowd has room, and the player can still send people', { skip }, async (
 
   play(game, 40)
   const { state, player } = game
-  assert.ok(state.order_count > 600 && state.order_count <= 800 - LEFT)
+  assert.ok(state.order_count > 2000, `${state.order_count} orders`)
+  assert.ok(ordersOf(game, 0, ORDERS) < LEFT, 'the player has his 800 for himself')
   // Both tribes have about half of them, and some have fallen
   assert.ok(player.people_count > MANY / 4)
 
   // An order counts one turn later
   game.order(SELECT, 0, 0)
-  play(game, 2)
+  // A message box can hold the game for a while
+  for (let i = 0; i < 20 && !player.selected_count; i++) play(game, 1)
   const chosen = player.selected_count
   assert.ok(chosen > MANY / 4, `${chosen} chosen`)
   const { x, y } = game.view('object', player.shaman)
@@ -282,5 +296,81 @@ test(
     game.tick({ turn: true })
     assert.ok(!went(() => game.goOn()))
     assert.equal(whole, 1)
+  }
+)
+
+test(
+  'thousands fight, and not only as many as there are orders in the original',
+  { skip },
+  async () => {
+    const game = await newGame()
+    game.crowd = true
+    game.start(MISSION, 'single')
+    assert.equal(ordersOf(game, FIRST_MORE, MORE), 0, 'the table of the land is gone')
+    play(game, 60)
+    fill(game, 4000)
+    play(game, 50)
+    let fights = 0
+    game.each(({ state }) => void (fights += Number(state === FIGHTS)), PERSON)
+    assert.ok(fights > 1200, `${fights} fight`)
+    const [usual, more] = [ordersOf(game, 0, ORDERS), ordersOf(game, FIRST_MORE + 1, MORE - 1)]
+    assert.ok(more > 2000, `${more} more orders`)
+    assert.equal(usual + more, game.state.order_count)
+  }
+)
+
+test(
+  'the walks through all orders find those of a crowd, and touch nothing between',
+  { skip },
+  async () => {
+    const game = await newGame()
+    game.crowd = true
+    game.start(MISSION, 'single')
+    play(game, 60)
+    const { engine, state } = game
+    const [attack, build, last] = [FIRST_MORE + 1, FIRST_MORE + 7, FIRST_MORE + MORE - 1]
+    const give = (number: number, command: number, a: number) => {
+      Object.assign(order(game, number), { command, flags: 0, a, references: 1 })
+      state.order_count++
+    }
+    const between = () => {
+      const size = game.sizeOf('order')
+      return engine.bytes.slice(state.orders + ORDERS * size, state.orders + FIRST_MORE * size)
+    }
+    let house = 0
+    game.each(({ id }) => void (house ||= id), 2)
+    assert.ok(house)
+    give(attack, 28, 0)
+    give(build, 10, house)
+    give(last, 28, house)
+    const before = between()
+    engine.call('cancel_invalid_orders')
+    assert.deepEqual(
+      [attack, build, last].map(number => order(game, number).flags & 1),
+      [1, 0, 0]
+    )
+    engine.call('set_dismantling', game.object(house)!.address, 0)
+    assert.equal(order(game, build).flags & 1, 1)
+    engine.call('step_guard_orders')
+    // Only the house itself is another one: no more to be taken apart
+    const now = between()
+    const changed = before.reduce((sum, byte, i) => sum + Number(byte !== now[i]), 0)
+    assert.equal(changed, 0)
+  }
+)
+
+test(
+  'when all orders are in use nobody gets one, and the player still does',
+  { skip },
+  async () => {
+    const game = await newGame()
+    game.crowd = true
+    game.start(MISSION, 'single')
+    fill(game, Infinity)
+    play(game, 40)
+    const { state, engine } = game
+    assert.ok(state.order_count > 6000 && state.order_count < 6553, `${state.order_count} orders`)
+    const number = engine.call('allocate_person_order')
+    assert.ok(number > 0 && number < ORDERS)
   }
 )

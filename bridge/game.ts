@@ -311,6 +311,8 @@ export class Game {
 
   private setUp(): void {
     this.run('load_landscape_colors')
+    // The orders of a crowd lie where that has put a table
+    if (this.objects === MOST_OBJECTS) this.run('clear_more_orders')
     this.openTiles()
     this.write('landscape_mode', TILED_LAND)
     this.engine.call('update_cell_shading', 0, WHOLE_MAP)
