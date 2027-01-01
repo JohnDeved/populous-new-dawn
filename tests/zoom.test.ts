@@ -478,3 +478,37 @@ test('T finds people also while the cheats of the original are on', { skip }, as
   run(0.5)
   assert.ok(!(game.globals.level_flags_1 & STATISTICS_OPEN), 'any key closes them')
 })
+
+test('the free camera is calm over hills, and there at once after a flight', { skip }, async () => {
+  const game = await begin()
+  const { camera, run, key, down, up } = play(game)
+  const meanAt = ({ x, y, angle }: { x: number; y: number; angle: number }) => {
+    const [sin, cos] = [Math.sin((angle * Math.PI) / 1024), Math.cos((angle * Math.PI) / 1024)]
+    let all = 0
+    for (const ahead of [-1200, 0, 1200])
+      for (const aside of [-1200, 0, 1200]) {
+        const at = [x + ahead * sin + aside * cos, y + ahead * cos - aside * sin] as const
+        all += Math.max(game.engine.call('calc_point_height', at[0] & 0xffff, at[1] & 0xffff), 0)
+      }
+    return all / 9
+  }
+  const off = () => Math.abs(camera.seen.raise! - meanAt(camera.seen))
+  /** The highest speed up or down while he goes forward. */
+  let [fastest, before] = [0, camera.seen.raise!]
+  down('KeyW', 'w')
+  for (let i = 0; i < 200; i++) {
+    run(0.02)
+    fastest = Math.max(fastest, Math.abs(camera.seen.raise! - before) / 0.02)
+    before = camera.seen.raise!
+  }
+  up('KeyW')
+  assert.ok(fastest < 300, `${fastest} units in a second`)
+  run(3)
+  assert.ok(off() < 5, `${off()} at rest`)
+  // Home is on land. From the sea far away
+  game.player.camera_x = (game.player.camera_x + 0x5000) & 0xffff
+  run(3)
+  key('KeyH', 'h')
+  run(1)
+  assert.ok(off() < 60, `${off()} after the flight`)
+})

@@ -117,7 +117,7 @@ What ends a flight: moving by key or edge, and the middle button, both pan and t
 | 3 near | 58,800 | 79,186 | 1988 | 126 | 343 | round, 50 cells |
 | 4 toward the globe | 0 | 17,746 | 1536 | -16 | 222 | round, 50 cells |
 
-**2D-HD has no steps.** There `zoom.ts` goes freely from the near view to the whole world on one number, see [2d-hd.md](2d-hd.md). The engine gets the nearest preset once it rests. It also lifts the camera with the land, softly, because players got dizzy when it followed each hill (`CALM`), and tilts it over hills. Who does not want that chooses the setting Camera: Original (`Controls.originalCamera`). Then 2D-HD has the views of the original, number by number, its world view, and the middle button of 2.3.
+**2D-HD has no steps.** There `zoom.ts` goes freely from the near view to the whole world on one number, see [2d-hd.md](2d-hd.md). The engine gets the nearest preset once it rests. It also lifts the camera with the land, and tilts it over hills that would come before the eye. Both softly, because players got dizzy when it followed each hill (`CALM`). After a flight and while the player zooms it is quick, or the place that he wants would be off the screen. Who does not want that chooses the setting Camera: Original (`Controls.originalCamera`). Then 2D-HD has the views of the original, number by number, its world view, and the middle button of 2.3.
 
 2D-HD draws the world as a ball. In the views of the original this ball gets the size that lies nearest to their curve (`CameraMan.bend`), and is flat from above as there. Places of the map are then 2 to 3 of 480 lines beside those of the classic look, and from above at most one or two.
 
