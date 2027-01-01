@@ -22,8 +22,17 @@ What the players of the Matchmaker play with, as far as we know it. It is a prog
 - **Spells, buildings, the Shaman, deselect and select all have no key at first** [P].
 - **Deselect single and multiple:** one and five people [M] [S]. Whom it takes first we do not know.
 - **Alt + click on an own building** is the action DISMANTLE BLDG, a row of its own beside Shift + click for PERSON LEAVE BLDG [P]. Its makers called it a way to try things at first [M].
-- **I** shows the ally a place, **K** writes to the own team only [P] [M]. What the ally gets is a small alert icon at the bottom left of the screen, and smoke at the place [M, of the beta of 2017]. A sound came later [M]. The pictures of it are gone from the forum, so we do not know more.
+- **I** shows the ally a place, **K** writes to the own team only [P] [M].
 - A key for two actions: each can have several rows [P], and the page warns of it [M].
+
+**The beacon,** from the code of build 4752 [P]. It is for network games only, and there is room for one in 18 turns. It is an order of its own (0x94), so all games know it, but only the player and his allies get something to see:
+
+| What | How |
+| --- | --- |
+| At the place | the smoke of a full hut (class 7, model 74) in the colour of the player, for 10 seconds |
+| On the round map | HFX 550, a yellow exclamation mark, for 10 seconds. It blinks: 4 turns there, 4 turns gone. Up to 8 at once |
+| At the bottom left, for the allies | a message tab with the same mark for 120 turns, if the place is not near what they see |
+| Sound, for the allies | one of its own, 0xea |
 
 **Actions.** All numbers and names are in [version-1.5-keys.md](version-1.5-keys.md), from the function of the program that names them (0x4ce4f0) [P]. Up to 67 they are those of the original. Then the order is the same, but some are gone: those with 93 and 95 in the original are 8 less here, 96 to 99 are 7 less, and 123 to 206 are 6 less. Its own ones are 88, 110, 215 to 220 and 226 to 264. 62 and 63 are called SPEED UP and SPEED DOWN, but are slower and faster in the original.
 
