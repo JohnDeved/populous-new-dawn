@@ -590,7 +590,8 @@ export function createControls(
       event.preventDefault()
       if (repeat || acting.has(place)) return
       // A key file can have it beside the camera, and then the key does both
-      if (keys.movesCamera(place)) pressHeld(place, typed)
+      if (keys.movesCamera(place, heldWith(event))) pressHeld(event)
+      else steer(event, { down: place })
       const row = rowOf(action)
       if (row === undefined && actions.isAtOnce(action)) return actions.get(action)?.(game, true)
       if (row === undefined) {
@@ -603,23 +604,31 @@ export function createControls(
       return pushExtra(() => runRow(row))
     }
     if (!repeat) {
-      const code = keys.press(place, typed)
       const held = heldWith(event)
+      const code = keys.press(place, typed, held)
       const zoom = code !== undefined && mayZoom ? keys.zoomOf(code, held) : undefined
       if (zoom) startZoom(place, zoom)
       else if (code !== undefined) {
         pushKey(code, true, typed)
-        for (const other of keys.more(place)) pushKey(other, true)
         if (!MODIFIERS.has(code) && !keys.types && !locked())
           tapGroup(held ? undefined : keys.groupOf(keys.actionOf(code, held)), event.timeStamp)
       }
+      steer(event, { down: place })
     }
     if (keys.takes(event)) event.preventDefault()
   }
-  function pressHeld(place: string, typed: string) {
-    const code = keys.press(place, typed)
+  function pressHeld(event: PressedKey) {
+    const { code: place, key: typed } = event
+    const code = keys.press(place, typed, heldWith(event))
     if (code !== undefined) pushKey(code, true, typed)
-    for (const other of keys.more(place)) pushKey(other, true)
+    steer(event, { down: place })
+  }
+  /** What the keys of the camera are for the engine now. Shift, Ctrl and Alt can make each one another. */
+  function steer(event: KeyPress, key: Parameters<Keys['steer']>[1]) {
+    const { down, up } = keys.steer(heldWith(event), key)
+    for (const code of up) pushKey(code, false)
+    for (const code of down) pushKey(code, true)
+    return down.length + up.length > 0
   }
   function startZoom(place: string, zoom: 'nearer' | 'higher' | 'leap') {
     zooming = place
@@ -637,14 +646,14 @@ export function createControls(
     if (action && acting.delete(event.code)) pushAction(action, false)
     const later = ownKeys.letGo(event)
     if (later && isCalm() && !locked()) pushExtra(() => doNow(later))
+    const hasSteered = steer(event, { up: event.code })
     const code = keys.release(event.code)
     if (event.code === zooming) {
       zooming = undefined
       return camera.holdKey(0)
     }
-    if (code === undefined) return
-    pushKey(code, false)
-    for (const other of keys.more(event.code)) pushKey(other, false)
+    if (code !== undefined) pushKey(code, false)
+    else if (!hasSteered) return
     // Alt alone opens the browser's menu
     event.preventDefault()
   }

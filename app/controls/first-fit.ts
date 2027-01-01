@@ -16,6 +16,13 @@ const QUICK = [64, 66]
 /** Key of the left, the right and the middle button. */
 export const CLICKS = [256, 258, 257] as const
 
+/** `ShiftFlags`: whatever is held. */
+export const ANY_HELD = 0x40
+/** What moves the camera, as the key that the engine has for it, and what has to be held: just that, or anything. */
+export interface Hold {
+  way: string
+  flags: number
+}
 /** What moves the camera, as the key that the engine has for it. Some move and some turn while Ctrl is held. */
 const HOLDS = new Map([
   [1, 'Numpad8'],
@@ -44,8 +51,8 @@ export interface FirstFit {
   find(key: number, held: number, event: number): string | undefined
   /** Whether the file has something else on this button than 1.5 at first. */
   isChanged(key: number): boolean
-  /** Where the camera has a key, and which ones of the engine's it is there. Empty: that place has none any more. */
-  readonly holds: ReadonlyMap<string, readonly string[]>
+  /** Where the camera has a key, and which ones of the engine's it is there. An empty one: it had one at first. */
+  readonly holds: ReadonlyMap<string, readonly Hold[]>
   /** It never gets its key: one before it always has it. */
   isDead(entry: Entry): boolean
 }
@@ -68,20 +75,24 @@ export function firstFit(
 
   /** Ways by place. */
   const waysOf = (from: KeyFile) => {
-    const ways = new Map<string, string[]>()
+    const ways = new Map<string, Hold[]>()
     for (const one of from.ControlTable.HoldActions) {
       const [name, way] = [placeOf(one.KeyValue), HOLDS.get(one.Value)]
       const place = name && wholePlace(name)
-      if (place && way && !ways.get(place)?.includes(way))
-        ways.set(place, [...(ways.get(place) ?? []), way])
+      if (!place || !way) continue
+      const here = ways.get(place) ?? []
+      const hold = { way, flags: one.ShiftFlags & ANY_HELD ? ANY_HELD : one.ShiftFlags }
+      if (!here.some(({ way: known, flags }) => known === way && flags === hold.flags))
+        ways.set(place, [...here, hold])
     }
     return ways
   }
   const [holds, atFirst] = [waysOf(file), waysOf(first)]
   for (const [place, ways] of atFirst) {
     // Those that stay are the engine's own
-    if (holds.get(place)?.join() === ways.join()) holds.delete(place)
-    else if (!holds.has(place)) holds.set(place, [])
+    const now = holds.get(place) ?? []
+    if (JSON.stringify(now) === JSON.stringify(ways)) holds.delete(place)
+    else holds.set(place, [...now, { way: '', flags: ANY_HELD }])
   }
 
   return {
@@ -100,7 +111,9 @@ export function firstFit(
     holds,
     isDead(entry) {
       if (entry.ActionFlags & HELD) {
-        return placeOf(entry.KeyValue) === undefined
+        // With any other number it waits for what nobody can hold
+        const isWaiting = !(entry.ShiftFlags & ANY_HELD) && entry.ShiftFlags > 7
+        return placeOf(entry.KeyValue) === undefined || isWaiting
       }
       const list = listOf(entry.KeyValue)
       // An internal one is at its first place again

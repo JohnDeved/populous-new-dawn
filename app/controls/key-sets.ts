@@ -18,7 +18,7 @@ import {
   writeFile,
 } from './key-file.ts'
 import { letterAt, placeOfLetter } from './layout.ts'
-import type { MoveKeys } from './move-keys.ts'
+import { apart, heldWith, type MoveKeys } from './move-keys.ts'
 import type { Setting } from './own-keys.ts'
 import { firstOf, isSecond, rowName, rowOf, secondOf } from './second.ts'
 
@@ -248,6 +248,15 @@ const isClash = (a: FileKey, b: FileKey) =>
 /** World view at once is also on Ctrl+Enter, in the original too, and that one stays. */
 const isTwin = (values: readonly number[], { key, flags }: FileKey) =>
   values[0] === 191 && key === 13 && flags === 2
+/** Of the camera: alone and with Shift is as good as whatever is held, see `holdOf`. */
+const merged = (keys: readonly FileKey[]): FileKey[] =>
+  keys.flatMap(one => {
+    const has = (flags: number) => keys.some(other => isLike(other, { key: one.key, flags }))
+    if (one.flags > 1 || !has(0) || !has(1)) return [one]
+    return one.flags ? [] : [{ key: one.key, flags: ANY_FLAG }]
+  })
+/** Of the camera: the page shows both alike. */
+const isSameHold = (a: FileKey, b: FileKey) => a.key === b.key && (a.flags & 7) === (b.flags & 7)
 /** Also for a button that clicks. */
 const wordOf = ({ key, flags }: FileKey): string | undefined =>
   inWords({ key, flags: sensible(flags) }) ?? CLICKS[key]
@@ -353,6 +362,19 @@ export function createKeySets(
       extra(),
     ])
 
+  /**
+   * A key of the camera in the words of the file. It counts whatever is held. But if the camera has it with Ctrl too,
+   * 1.5 would do both then. So it is there alone and with Shift, which makes it faster.
+   */
+  function holdOf(place: string): FileKey[] {
+    const { own, held } = apart(place)
+    const key = keyOf(letterAt(own) ?? own.replace(/^Digit/, ''))
+    if (key === undefined) return []
+    if (held) return [{ key, flags: held }]
+    const isOn = (flags: number) => moves.isOn(own, flags)
+    if (![1, 2, 3, 4, 5, 6, 7].some(isOn)) return [{ key, flags: ANY_FLAG }]
+    return [0, 1].filter(flags => !flags || !isOn(flags)).map(flags => ({ key, flags }))
+  }
   /** All actions that the file knows: our name, its numbers, and their keys. */
   function entries(): [name: string, values: number[], keys: FileKey[]][] {
     const second = (name: string) => inFile(actions.keyOf(name))
@@ -370,11 +392,7 @@ export function createKeySets(
       ...Object.entries(WAYS).map(([name, values]): [string, number[], FileKey[]] => [
         name,
         values,
-        moves
-          .placesOf(name)
-          .map(place => keyOf(letterAt(place) ?? place.replace(/^Digit/, '')))
-          .filter(isKey)
-          .map(key => ({ key, flags: ANY_FLAG })),
+        moves.placesOf(name).flatMap(holdOf),
       ]),
     ]
   }
@@ -458,10 +476,13 @@ export function createKeySets(
         hidden: new Map(
           entries().map(([name, values, keys]) => [
             name,
-            keysOf(file, values).filter(({ key, flags }) => {
-              const own = { key, flags: sensible(flags) }
-              return placeOf(key) && !isTwin(values, own) && !keys.some(one => isLike(one, own))
-            }),
+            (name in WAYS ? merged(keysOf(file, values)) : keysOf(file, values)).filter(
+              ({ key, flags }) => {
+                const own = { key, flags: sensible(flags) }
+                const isIt = name in WAYS ? isSameHold : isLike
+                return placeOf(key) && !isTwin(values, own) && !keys.some(one => isIt(one, own))
+              }
+            ),
           ])
         ),
       }
@@ -613,7 +634,8 @@ export function createKeySets(
         .map(({ key, flags }) => ({ key, flags: sensible(flags) }))
         .filter(key => !isTwin(values, key) && placeOf(key.key) !== undefined)
         .filter(key => name in WAYS || works.has(`${name} ${inWords(key)}`))
-      const sorted = [...keys.filter(isFirst), ...keys.filter(key => !isFirst(key))]
+      const inTurn = [...keys.filter(isFirst), ...keys.filter(key => !isFirst(key))]
+      const sorted = name in WAYS ? merged(inTurn) : inTurn
       for (const [i, key] of sorted.slice(0, 2).entries())
         take(i ? secondOf(rowOf(name) ?? name) : name, key)
     }
@@ -621,8 +643,13 @@ export function createKeySets(
       both(name, values, (slot, key) => {
         const word = placeOf(key.key)!
         const isLetter = /^[A-Z]$/.test(word)
-        const press = { ...pressOf(word), ...(isLetter && { code: placeOfLetter(word) }) }
-        const isFree = ![...camera.values()].some(one => one.code === press.code)
+        const press = {
+          ...pressOf(inWords(key)!.replace(ANY, '')),
+          ...(isLetter && { code: placeOfLetter(word) }),
+        }
+        const isFree = ![...camera.values()].some(
+          one => one.code === press.code && heldWith(one) === heldWith(press)
+        )
         return isFree && camera.set(slot, press)
       })
     for (const [row, value] of ROWS)

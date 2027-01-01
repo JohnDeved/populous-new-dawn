@@ -446,6 +446,7 @@ W, A, S, D, Q and E move the camera from the start. What the original has on the
 
 - **For the engine they are the keypad** (8, 2, 4, 6, 7, 9): the same speed, fast with Shift or together with the arrow of the same direction, and they end flights. The arrows always move.
 - **The switch** is `controls.originalKeys`, the setting "Move with" (`settings.md`). With it the six keys are what they were, S and D included. It acts at once.
+- **With Shift, Ctrl or Alt.** The player can give the camera such a key too. A and D to move, and with Ctrl to turn, is what many know from 1.5. It does not matter which of the two goes down first: `Keys.steer` looks again at each key. While the camera has a key alone, it has it with Ctrl too. Another one, such as Ctrl+P, it can have if nothing else hears that.
 - **By place or by letter.** Movement, digits, function keys and `.` `\` go by the place on the keyboard. Letters, `+` and `-` go by what the key types, because on a German keyboard Z and `+` lie elsewhere. If the typed letter does nothing, the key counts as the letter that an American keyboard has there: on a French one Z lies on the place of W and moves, so the camera place of Z goes to where the American Z lies. The same rule serves Greek or Russian keyboards, also for I, R, F and T.
 - **Keypad `+` and `-`** are `+` and `-` too. The original wants the row of the digits: there `=` is `+`, because it looks at the key and not at Shift. So the key of `+` stays `+` with Shift, for the game speed, also where it types `*` (German, Spanish, Italian) or `?` (Swedish) then, and `_` is `-`.
 - While a text is typed all keys are letters.
@@ -476,6 +477,7 @@ Set of keys on the page Controls changes all keys at once (`app/controls/key-set
 - Without a file the page keeps one key for one action, but for what has its moment. Saved, that stands before what always fits.
 - **+ and -** have the numbers 187 and 189 wherever a keyboard has them, as Windows gives them. Those of the number pad are 107 and 109, and do the same as these here while the file has nothing on them.
 - **Letters for the camera** are those on the keys. The camera goes by places, and a file by letters, so `layout.ts` asks the browser for the player's keyboard. Only Chromium tells it. Elsewhere a French or German keyboard gets Z, Q, W, A and Y of an American one.
+- **A key of the camera with Ctrl** counts only with just that held, as in 1.5. Saved, the key alone stands there without anything and with Shift, and not as "any": else 1.5 would move and turn at once.
 - **Dismantle** is Alt and a click in the first file of 1.5, which works here anyway. A key that somebody has given it is ours for it too.
 - **Mods keep their keys,** unless the set or the file wants the same one. Then the page names them.
 

@@ -14,6 +14,7 @@ import { CLICKS, LET_GO, PRESS } from './first-fit.ts'
 import { createKeySets, isInFile, isNumbered, isOfMod, pressOf } from './key-sets.ts'
 import { onLayout, placeOfLetter } from './layout.ts'
 import { clash, type Moment } from './moments.ts'
+import { heldWith } from './move-keys.ts'
 import { firstOf, rowName, rowOf, secondOf } from './second.ts'
 
 /** Where the browser keeps them. */
@@ -53,9 +54,6 @@ const nameInFile = (action: number | string) =>
 const nothing = () => {}
 
 type Row = Records['key_binding']
-/** What is held with a key, as in `key_binding.modifiers`. Command is the Ctrl of a Mac. */
-const heldWith = ({ shiftKey, ctrlKey, altKey, metaKey }: KeyPress) =>
-  Number(shiftKey) + 2 * Number(ctrlKey || metaKey) + 4 * Number(altKey)
 export type Setting = Pick<Row, 'key' | 'events' | 'modifiers'>
 
 const isByte = (one: unknown) =>
@@ -266,7 +264,7 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
       const place = own.length > 1 ? own : /\d/.test(own) ? `Digit${own}` : placeOfLetter(own)
       const held = MODIFIERS.reduce((sum, one, i) => sum | (Number(words.includes(one)) << i), 0)
       const code = keys.heard(place, own)
-      return keys.isOurs(place) || (code !== undefined && isHeard(code, held, moment))
+      return keys.isOurs(place, held) || (code !== undefined && isHeard(code, held, moment))
     }
     actions.rowNow = event => {
       if (!turning.when!()) return undefined
@@ -285,10 +283,14 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
   /** The camera gets this key, unless something else is on it. */
   function moveWith(action: string, event: KeyPress): boolean {
     const uses = (key: string) => actions?.uses(key) ?? false
+    const held = heldWith(event)
     // One of the other ways has it, and they change places
-    const isSwap = keys.moves.at(event.code) !== undefined
+    const isSwap =
+      keys.moves.isOn(event.code, held) || (!held && keys.moves.at(event.code) !== undefined)
     const isFree = keys.canMove(event, letter => uses(letter.toUpperCase()))
-    if (!isSwap && (!isFree || uses(keyName(event)))) return false
+    // With Ctrl it does not matter what the key does alone
+    const isUsed = held ? (actions?.heard(event).length ?? 0) > 0 : uses(keyName(event))
+    if (!isSwap && (!isFree || isUsed)) return false
     keys.moves.change(action, event)
     putBack()
     return true
@@ -328,8 +330,8 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
       const action = isSecond ? secondOf(first) : first
       if (keys.moves.has(action)) return moveWith(action, event)
       const code = keys.heard(event.code, event.key)
-      if (code === undefined) return false
       const needed = heldWith(event)
+      if (code === undefined || keys.moves.isOn(event.code, needed)) return false
       const moment = momentOf(action)
       if (typeof action === 'string')
         return !isHeard(code, needed, moment) && (actions?.change(action, event) ?? true)
@@ -348,7 +350,18 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
       )
       const action = name === undefined ? row?.action : rowNamed(name)
       const all = own.list()
-      const way = keys.moves.list().find(one => keys.moves.placesOf(one.action).includes(place))
+      const moving = keys.moves.userOf(event)
+      // With Ctrl too the key belongs to the camera, unless that is what asks
+      const alone = keys.moves.has(asks)
+        ? undefined
+        : keys.moves.userOf({
+            ...event,
+            shiftKey: false,
+            ctrlKey: false,
+            altKey: false,
+            metaKey: false,
+          })
+      const way = keys.moves.list().find(one => one.action === (moving ?? alone))
       return (way ?? all.find(one => one.action === action))?.name
     },
     othersOn(event, asks) {
