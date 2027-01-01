@@ -67,6 +67,15 @@ export class Plain {
     return this.look(id, address, camera)
   }
 
+  /**
+   * The same for somebody who was known after the last turn, so only his animation has gone on since. Or the player
+   * has selected him. `waits`: if nobody has painted his next step yet, he keeps the last one for a moment.
+   */
+  goesOn(id: number, address: number, camera: number, waits: boolean): boolean {
+    if (this.heading[id]! < 0 || this.isMarked(address)) return false
+    return this.seen[id] === this.version || this.look(id, address, camera) || waits
+  }
+
   /** From now on he is known, if he is only his picture. A person of a tribe, and not the Shaman: she is larger. */
   keep(id: number, address: number, camera: number, outfit: Uint16Array): void {
     this.heading[id] = UNKNOWN

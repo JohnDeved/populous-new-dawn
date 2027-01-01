@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isBuilt, isPacked } from '../bridge/built.ts'
 import { CameraMan } from '../app/controls/camera.ts'
+import { Hand } from '../app/developer/crowd.ts'
 import type { Moment } from '../app/parts.ts'
 import { offsets } from '../app/picture/banks.ts'
 import { FRAME, PERSON } from '../app/picture/objects.ts'
@@ -245,5 +246,48 @@ test(
       things.tick()
       assert.deepEqual(gather(x + 1), { isNew: true, hasMoved: true })
     }
+  }
+)
+
+test(
+  'in a crowd who goes is nothing at once, and who comes is there after the turn',
+  { skip: !isBuilt() || !isPacked() },
+  async () => {
+    const { game, things, view, create } = await manyPeople(true, 2000)
+    const walkers = new Walkers()
+    walkers.isReady = true
+    const stage = { ...create(), walkers }
+    const sprites = new Sprites(stage)
+    const camera = new CameraMan(game)
+    const screen = screenOf({ width: 1280, height: 720, ratio: 1 }, { panel: 100 })
+    const draw = () => {
+      const moment = { dt: 1, tickPart: 1, turnPart: 0.1, camera: camera.at(1, 0.1), screen }
+      view.look(moment)
+      things.gather(view.cell.value.x, view.cell.value.y)
+      things.follow(1)
+      things.clear()
+      stage.sorted.clear()
+      sprites.draw(moment)
+    }
+    for (let i = 0; i < 20; i++) draw()
+    assert.equal(things.crowd, 1)
+    const { count, moves } = things
+    const one = walkers.thing[walkers.count >> 1]!
+    const [id, address, drawn] = [things.id[one]!, things.address[one]!, walkers.count]
+    const hand = new Hand(game)
+    hand.create(2, 0, things.x[id]! / 512, things.y[id]! / 512)
+    game.engine.call('delete_object', address)
+    game.turn()
+    things.tick()
+    draw()
+    // The engine is a turn ahead: nobody has a new place, and nobody reads what is left of him
+    assert.deepEqual([things.count, things.moves], [count, moves])
+    assert.equal(things.kind[one], 0)
+    assert.equal(walkers.count, drawn)
+    things.turn()
+    draw()
+    assert.equal(things.moves, moves + 1)
+    const listed = [...things.id.subarray(0, things.count)]
+    assert.ok(!listed.includes(id) || things.address[listed.indexOf(id)] !== address)
   }
 )

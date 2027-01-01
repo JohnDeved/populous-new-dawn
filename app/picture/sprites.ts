@@ -182,7 +182,9 @@ export class Sprites {
     if (things.moves !== this.listed || facing !== this.faced) return false
     for (let one = 0; one < count; one++) {
       const i = thing[one]!
-      if (!plain.has(things.id[i]!, things.address[i]!, facing)) return false
+      // For a moment he is still seen as he was
+      if (things.kind[i] !== PERSON) continue
+      if (!plain.goesOn(things.id[i]!, things.address[i]!, facing, things.ahead > 0)) return false
     }
     if (things.version !== this.dressed) walkers.dress(things, plain, sorted)
     this.dressed = things.version

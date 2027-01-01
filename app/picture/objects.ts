@@ -53,7 +53,7 @@ export class Things {
   private frames = new Float32Array(512 * FRAME)
   /** Works out the frames of those whom the graphics card has placed. */
   private owed: (() => void) | undefined
-  /** Counts up whenever the list was made anew. */
+  /** Counts up whenever the list was made anew, or what is in it has gone on. */
   version = 0
   /** Counts up after each turn, and if somebody else is there or in another cell. Most ticks change neither. */
   moves = 0
@@ -92,6 +92,8 @@ export class Things {
   /** Turns that the engine is ahead of the places here: 1 for a moment after each turn. */
   ahead = 0
   private stale = true
+  /** The same things are there, but their animations have gone on. */
+  private goesOn = false
   private cellX = 0
   private cellY = 0
   private readonly around = circle(REACH)
@@ -144,8 +146,23 @@ export class Things {
 
   /** The engine has moved on. */
   tick(): void {
-    this.stale = true
     this.ahead = this.game.state.turn - this.shownTurn
+    // In a crowd who comes or goes can wait for the next `turn`. It follows a tick later, and makes the list anew
+    if (this.crowd === 1) this.goesOn = true
+    else this.stale = true
+  }
+
+  /** The list stays, only who does not exist any more is nothing. */
+  private goOn(): void {
+    const { count, id, address, kind, known } = this
+    const { data } = this.game.engine
+    const table = this.game.globals.object_by_id
+    for (let i = 0; i < count; i++) {
+      const at = address[i]!
+      const isSame = data.getUint32(table + 4 * id[i]!, true) === at
+      if (!isSame || known[id[i]!] !== this.keyOf(at)) kind[i] = 0
+    }
+    this.version++
   }
 
   /** The shown time has reached the last turn: take over where everything goes. */
@@ -239,8 +256,12 @@ export class Things {
 
   /** Make the list for the cell under the camera, if something has changed. */
   gather(cellX: number, cellY: number): void {
-    if (!this.stale && cellX === this.cellX && cellY === this.cellY) return
-    this.stale = false
+    if (!this.stale && cellX === this.cellX && cellY === this.cellY) {
+      if (this.goesOn) this.goOn()
+      this.goesOn = false
+      return
+    }
+    this.stale = this.goesOn = false
     this.cellX = cellX
     this.cellY = cellY
     this.version++

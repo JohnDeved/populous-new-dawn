@@ -726,7 +726,7 @@ const inBuffer = (): Entry => {
 }
 
 /** Which corner of an entry a vertex is: 0 1 2, 2 1 3. */
-const cornerNode = () => {
+export const cornerNode = () => {
   const i = int(vertexIndex)
   return select(i.lessThan(3), i, select(i.equal(4), int(1), select(i.equal(3), int(2), int(3))))
 }
