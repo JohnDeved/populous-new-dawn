@@ -10,6 +10,8 @@ What the players of the Matchmaker play with, as far as we know it. It is a prog
 
 - `pop3.exe` beside the original's files, 32 and 64 bit. The two cannot play against each other [M]. `pop3b.exe` is the branch for trying things [M].
 - Its own package of sounds, pictures, levels, Lua scripts and a server [P].
+- **Where it runs:** Windows 10 and 11, its makers say [M]. Its header wants Windows Vista or later [P]. There is a server for Linux, but no game for Linux or a Mac. Some have run it with Wine, such as by a [script for Lutris](https://lutris.net/games/install/22906/view), and older threads tell of trouble with the connection [S].
+- **Its source is not public.** One of its makers has [Populous-The-Beginning-Public](https://github.com/TylerTheFox/Populous-The-Beginning-Public), which has only the parts below the game: window, keys, sound, drawing and libraries of others. It has no licence, so nothing of it may come in here.
 - Up to eight players and spectators, maps up to 256 x 256, recorded matches, a list of open rooms through relay servers, a map from the host for who lacks it [M].
 - 30, 60 or as many pictures as possible. Animation, camera and scrolling should keep their speed [M], but the tracker has open points: the speed of the camera depends on the pictures per second and on the resolution, and up and down drift at many pictures [M].
 - Any resolution, also wide ones, with a scaling for the interface [M].
@@ -23,7 +25,32 @@ What the players of the Matchmaker play with, as far as we know it. It is a prog
 - **Deselect single and multiple:** one and five people [M] [S]. Whom it takes first we do not know.
 - **Alt + click on an own building** is the action DISMANTLE BLDG, a row of its own beside Shift + click for PERSON LEAVE BLDG [P]. Its makers called it a way to try things at first [M].
 - **I** shows the ally a place, **K** writes to the own team only [P] [M].
-- A key for two actions: each can have several rows [P], and the page warns of it [M].
+- **A key for several actions:** all can share keys, and the page warns when there are several [M]. Who gets the press is in the next part. Players use it: turning and taking down both on the space bar [S].
+
+**Who gets a key** (0x4d3e10) [E]. It is the rule of the original (00489470):
+
+1. Each key has a list. An entry fits if it is for this event, going down or coming up, if Shift, Ctrl and Alt are as it wants, and if its condition holds.
+2. **The first one that fits gets the press, and no other.** What stands behind an entry that always fits never works.
+3. When the key comes up, the same begins again with the entries for that. So a key can do one thing going down and another coming up. **Letting go of one or five comes when the key comes up**, all other keys of a player when they go down.
+4. What moves the camera is asked apart from that (0x4d3eb0), for each entry. So W can move and cast at once, and one key can move and turn.
+
+A new key goes behind the others in the list (0x4d36e0) [P]. When the program reads the file it takes its internal entries out (`Flags` 4) and puts them behind all others. So the keys of a player always come before these, such as the one that ends the spinning view with the space bar.
+
+**Conditions.** Most actions have none. The program has names for them, and looks at the tool in hand first [P]:
+
+| `Function` | For | Holds when |
+| --- | --- | --- |
+| 19 | pick or visit a group, the last ones again | not in the world view, and no box is drawn |
+| 22 | take a building down, send people out | nothing in hand, nobody chosen, an own building under the pointer |
+| 25 | turn, place or put away a building | one is in hand |
+| 29 | let go of one or five, of all, give orders | people are chosen |
+| 9 | the menu | nothing else waits for an answer |
+| 10 | yes, no | a question is open |
+| 3, 5 | Enter on a message or a tip | it is open |
+| 11 | statistics | the encyclopaedia is closed |
+| 32, 33 | the space bar at the end of a flight or a level | there is one |
+
+Loading and saving at once (64 and 66, F8 and F9) have `Flags` 2, so they only work with cheats [P].
 
 **The beacon,** from the code of build 4752 [P]. It is for network games only, and there is room for one in 18 turns. It is an order of its own (0x94), so all games know it, but only the player and his allies get something to see:
 
@@ -59,10 +86,12 @@ What the players of the Matchmaker play with, as far as we know it. It is a prog
 
 - **Only `VERSION` 17 counts.** The same file with 16 is thrown away, and all keys are the first ones again. Files that go around in the forum have 16. They differ only in the `Flags` of eight actions, and lack the newest actions.
 - `keyCount` may be wrong.
-- Entries with `Flags` 4 that are missing come back.
+- Entries with `Flags` 4 are thrown away, and those of the start come back in their place, behind all others.
 - It does not look at what stands behind `ControlTable`.
 - An entry stays in the list where it stands, also if its `KeyValue` is for another.
 - If a line of an entry is missing, it refuses the file.
+
+**Checked against it:** we gave 100 random files to its own code and asked it 15,000 times what a key does, with random conditions. `app/controls/first-fit.ts` gives the same answers. The only difference is meant: F8 and F9 load and save here without cheats, when nothing else is on them.
 
 What we do with these files is in [controls.md](../app/docs/controls.md), 5.3.
 

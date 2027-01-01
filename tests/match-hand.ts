@@ -482,6 +482,9 @@ export async function createHand() {
     key: pressKeys,
     /** What has no key of its own gets J, and he presses that. */
     ownKey: (action: string) => {
+      // Some share a key
+      for (const one of controls.ownKeys!.list())
+        if (one.key === 'J') controls.ownKeys!.clear(one.action)
       controls.ownKeys!.change(action, { code: 'KeyJ', key: 'j' } as KeyboardEvent)
       pressKeys('J')
     },

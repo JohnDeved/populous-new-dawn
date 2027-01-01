@@ -5,7 +5,7 @@
  */
 
 /** One key of one action, in the order in which 1.5 writes it. */
-interface Entry {
+export interface Entry {
   Value: number
   /** 1 press, 2 held, 4 release, 8 a key and no letter. */
   ActionFlags: number
@@ -42,10 +42,15 @@ const VERSION = 17
 /** Lists in `Actions`, one for each key. */
 const LISTS = 261
 const HELD = 2
+/** `Function`: an own building is under the pointer, and one is in hand. */
+const HAS_MOMENT = [22, 25]
 /** `ShiftFlags`: any. */
 const ANY = 0x40
 /** `KeyModifier` for what is needed of Shift, Ctrl and Alt, and for any. */
 const [CHOICES, CHOICE_ANY] = [[0, 3, 1, 5, 2, 6, 4, 7], 8]
+/** How many of Shift, Ctrl and Alt it does not look at. */
+const wide = ({ ShiftFlags: flags }: Pick<Entry, 'ShiftFlags'>) =>
+  flags & ANY ? 4 : [8, 16, 32].filter(bit => flags & bit).length
 const choiceOf = (flags: number) => (flags & ANY ? CHOICE_ANY : CHOICES[flags & 7]!)
 /** A file is smaller than this by far, and has fewer entries. */
 const [LONGEST, MOST] = [1_000_000, 2000]
@@ -116,14 +121,26 @@ export function firstFile(): KeyFile {
     ControlTable: { VERSION, Actions: {}, HoldActions: [], keyCount: 0 },
   }
   for (let i = 0; i < LISTS; i++) file.ControlTable.Actions[`value${i}`] = []
-  for (const entry of firstEntries()) add(file, entry)
+  for (const entry of firstEntries()) append(file, entry)
   count(file)
   return file
 }
 
+const append = ({ ControlTable: { Actions, HoldActions } }: KeyFile, entry: Entry): void =>
+  void (entry.ActionFlags & HELD ? HoldActions : (Actions[`value${entry.KeyValue}`] ??= [])).push(
+    entry
+  )
 function add({ ControlTable: { Actions, HoldActions } }: KeyFile, entry: Entry): void {
   if (entry.ActionFlags & HELD) HoldActions.push(entry)
-  else (Actions[`value${entry.KeyValue}`] ??= []).push(entry)
+  else {
+    const list = (Actions[`value${entry.KeyValue}`] ??= [])
+    // Behind what always fits it would never get the key. So what has its moment comes before that, and what wants
+    // just these of Shift, Ctrl and Alt before what does not look at them
+    const at = list.findIndex(
+      one => !one.Function && (HAS_MOMENT.includes(entry.Function) || wide(one) > wide(entry))
+    )
+    list.splice(at < 0 ? list.length : at, 0, entry)
+  }
 }
 const all = ({ ControlTable: { Actions, HoldActions } }: KeyFile): Entry[] => [
   ...Object.values(Actions).flat(),
@@ -186,7 +203,7 @@ export function putRight(file: KeyFile): Entry[] {
     wrong.push(...list.filter(one => !isHere(one)))
     remove(list, one => !isHere(one))
   }
-  for (const entry of wrong) add(file, entry)
+  for (const entry of wrong) append(file, entry)
   return wrong
 }
 
@@ -209,10 +226,26 @@ export function renewed(file: KeyFile): KeyFile {
     )
     if (same) entry.Flags = same.Flags
   }
-  for (const entry of first) if (!known.has(entry.Value)) add(copy, entry)
+  for (const entry of first) if (!known.has(entry.Value)) append(copy, entry)
   copy.ControlTable.VERSION = VERSION
   count(copy)
   return copy
+}
+
+/** `Flags`: nobody is to change it. */
+const INTERNAL = 4
+/** The lists as 1.5 has them once it has read the file: it puts its internal entries behind all others, as at first. */
+export function asLoaded(file: KeyFile): Record<string, Entry[]> {
+  const lists = Object.fromEntries(
+    Object.entries(file.ControlTable.Actions).map(([name, list]) => [
+      name,
+      list.filter(one => !(one.Flags & INTERNAL)),
+    ])
+  )
+  for (const one of firstEntries())
+    if (one.Flags & INTERNAL && !(one.ActionFlags & HELD))
+      (lists[`value${one.KeyValue}`] ??= []).push(one)
+  return lists
 }
 
 /** Its first keys in 1.5. */
@@ -301,7 +334,23 @@ const PLACES: Record<string, number> = {
   ArrowDown: 40,
   Insert: 45,
   Delete: 46,
+  Pause: 19,
+  CapsLock: 20,
+  ContextMenu: 93,
   NumpadMultiply: 106,
+  NumpadAdd: 107,
+  NumpadSubtract: 109,
+  NumpadDecimal: 110,
+  NumpadDivide: 111,
+  NumLock: 144,
+  ScrollLock: 145,
+  ShiftLeft: 160,
+  ShiftRight: 161,
+  ControlLeft: 162,
+  ControlRight: 163,
+  AltLeft: 164,
+  AltRight: 165,
+  IntlBackslash: 226,
   Semicolon: 186,
   Equal: 187,
   Comma: 188,
@@ -318,7 +367,7 @@ const PLACES: Record<string, number> = {
   Mouse5: 260,
 }
 for (let i = 0; i < 10; i++) PLACES[`Numpad${i}`] = 96 + i
-for (let i = 1; i <= 12; i++) PLACES[`F${i}`] = 111 + i
+for (let i = 1; i <= 24; i++) PLACES[`F${i}`] = 111 + i
 const byKey = new Map(Object.entries(PLACES).map(([place, key]) => [key, place]))
 
 /** The place of a key, or the letter or digit alone. */

@@ -79,6 +79,11 @@ export class Watch implements Controls {
   readonly ownKeys = {
     list: () => [],
     change: () => false,
+    press: () => undefined,
+    letGo: () => undefined,
+    forget() {},
+    click: () => undefined,
+    othersOn: () => [],
     userOf: () => undefined,
     clear() {},
     reset() {},

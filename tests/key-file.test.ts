@@ -213,7 +213,7 @@ test('the keys of a file do what they do in 1.5', { skip }, async () => {
 test('what cannot be had is told, and the rest is there', { skip }, async () => {
   const { sets, shown } = await mission()
   const file = players()
-  // Esc, one that two want, and a third key for the same
+  // Esc, and two that two want
   setKeys(file, [228], [{ key: 27, flags: 0 }])
   setKeys(file, [229], [{ key: 81, flags: 0 }])
   setKeys(
@@ -222,12 +222,7 @@ test('what cannot be had is told, and the rest is there', { skip }, async () => 
     ['P', 'I', 'J'].map(key => ({ key: key.charCodeAt(0), flags: 0 }))
   )
   const left = sets.open(writeFile(file))!.left
-  assert.deepEqual(left.toSorted(), [
-    'Lightning: key 27',
-    'Pause: J',
-    'Show your team a place: I',
-    'Tornado: Q',
-  ])
+  assert.deepEqual(left.toSorted(), ['Lightning: key 27', 'Tornado: Q'])
   assert.deepEqual([shown('Pause'), shown('Blast'), shown('Lightning')], ['P or I', 'Q', ''])
   // They stay in the file
   const back = readFile(sets.save())!
@@ -311,7 +306,8 @@ test('what could not be taken is still there after saving', { skip }, async () =
   setKeys(file, [132], [key('1', 16), key('M', 16)])
   setKeys(file, [1], [key('W', 0)])
   const text = writeFile(file)
-  assert.ok(sets.open(text)!.left.length >= 3)
+  const { left } = sets.open(text)!
+  assert.ok(left.length > 0, 'of two without a moment the first one has the key')
   assert.equal(sets.save(), text)
   // Another change does not touch them
   ownKeys.clear('spell 3')
@@ -320,7 +316,7 @@ test('what could not be taken is still there after saving', { skip }, async () =
   assert.deepEqual(keysOf(back, [228]), [])
 })
 
-test('the browser keeps its keys, and the camera has each only once', { skip }, async () => {
+test('keys of the browser work too, and a key can move and turn at once', { skip }, async () => {
   const { sets, shown } = await mission()
   const file = players()
   setKeys(file, [227], [{ key: 116, flags: 0 }])
@@ -328,8 +324,14 @@ test('the browser keeps its keys, and the camera has each only once', { skip }, 
   setKeys(file, [193], [{ key: 65, flags: ANY }])
   setKeys(file, [2], [{ key: 9, flags: ANY }])
   const left = sets.open(writeFile(file))!.left
-  assert.deepEqual(left.toSorted(), ['Back: Tab', 'Blast: F5', 'Lightning: F11', 'Turn left: A'])
-  assert.deepEqual(['Left', 'Turn left', 'Back', 'Blast'].map(shown), ['A', '', '', ''])
+  assert.deepEqual(left, [])
+  assert.deepEqual(['Left', 'Turn left', 'Back', 'Blast', 'Lightning'].map(shown), [
+    'A',
+    'A',
+    'Tab',
+    'F5',
+    'F11',
+  ])
 })
 
 test('strange words behind a file bring no keys', { skip }, async () => {
@@ -495,7 +497,6 @@ test(
     const text = writeFile(file)
     assert.deepEqual(sets.open(text)!.left.toSorted(), [
       'Action 16: Ctrl+W',
-      'Left: ArrowLeft',
       'Picture of the screen: Ctrl+V',
     ])
     assert.equal(shown('Dismantle building'), 'Ctrl+X')
@@ -570,14 +571,17 @@ test('on a French keyboard the camera has the letters that are on its keys', { s
     tick(10)
     page.fire('keyup', { code: 'KeyW', key: 'z' })
     assert.equal(
-      ownKeys.userOf({
-        code: 'KeyW',
-        key: 'z',
-        shiftKey: false,
-        ctrlKey: false,
-        altKey: false,
-        metaKey: false,
-      }),
+      ownKeys.userOf(
+        {
+          code: 'KeyW',
+          key: 'z',
+          shiftKey: false,
+          ctrlKey: false,
+          altKey: false,
+          metaKey: false,
+        },
+        'shaman'
+      ),
       'Forward'
     )
     // A and W are free there, though an American keyboard has them where the camera is
@@ -641,7 +645,10 @@ test('on a German keyboard Z is a key of its own', { skip }, async () => {
     assert.ok(give())
     assert.equal(shown('Blast'), 'Z')
     // And a letter that stands for another one still does
-    assert.equal(ownKeys.userOf({ code: 'KeyI', key: 'i', ...none }), 'Toggle level statistics')
+    assert.equal(
+      ownKeys.userOf({ code: 'KeyI', key: 'i', ...none }, 'shaman'),
+      'Toggle level statistics'
+    )
     const file = firstFile()
     setKeys(file, [34, 30], [])
     setKeys(file, [227], [{ key: 90, flags: 0 }])
@@ -704,6 +711,337 @@ test('a saved file has the keys that the player has', { skip }, async () => {
       ownKeys.list().map(one => `${one.name}: ${one.key} ${one.second}`)
     )
   }
+})
+
+test('a file can have turning and taking down on the space bar', { skip }, async () => {
+  const file = firstFile()
+  // So a player has them, whatever else is held
+  for (const value of [110, 117]) setKeys(file, [value], [{ key: 32, flags: ANY }])
+  const { sets, shown } = await mission()
+  assert.deepEqual(sets.open(writeFile(file)), { left: [], wrong: 0 })
+  const both = ['Space', 'Space bar']
+  assert.deepEqual([shown('Dismantle building'), shown('Rotate building marker')], both)
+  assert.deepEqual(readFile(sets.save()), file)
+  // After a reload too
+  const places = ['own keys', 'mod keys', 'camera keys', 'key set']
+  const again = await mission(
+    undefined,
+    new Map(places.map(one => [one, localStorage.getItem(one)]))
+  )
+  assert.deepEqual([again.shown('Dismantle building'), again.shown('Rotate building marker')], both)
+})
+
+test('a file can have an action with its moment on the key of anything', { skip }, async () => {
+  const file = firstFile()
+  // Pause, turning, and letting go of one on P. Blast and taking down on T
+  const on = (letter: string, ...values: number[]) =>
+    values.forEach(value => setKeys(file, [value], [{ key: letter.charCodeAt(0), flags: 0 }]))
+  on('P', 15, 117, 256)
+  on('T', 227, 110)
+  const { sets, shown } = await mission()
+  assert.deepEqual(sets.open(writeFile(file)), { left: [], wrong: 0 })
+  const names = ['Pause', 'Rotate building marker', 'Deselect one', 'Blast', 'Dismantle building']
+  assert.deepEqual(names.map(shown), ['P', 'P', 'P', 'T', 'T'])
+  assert.deepEqual(readFile(sets.save()), file)
+  // Of two without one only the first would ever work, in 1.5 too
+  on('T', 228)
+  assert.deepEqual(sets.open(writeFile(file))!.left, ['Lightning: T'])
+})
+
+/** Keys of a file, pressed in a mission with two people chosen. */
+async function playing(change: (file: ReturnType<typeof firstFile>) => void) {
+  const all = await mission()
+  const { game, page, tick, sets } = all
+  const file = firstFile()
+  change(file)
+  const { left } = sets.open(writeFile(file))!
+  const people = []
+  for (let at = game.player.people; at;) {
+    const one = game.view('person', at)
+    people.push(one)
+    at = one.next_in_list
+  }
+  for (const one of people.filter(({ model }) => model === 2).slice(0, 2)) {
+    game.order(0x2a, 0, one.id)
+    tick(9)
+  }
+  const done: number[] = []
+  game.hooks.add('process_cmd', { before: ({ args }) => void done.push(args[0]!) })
+  const fire = (type: string, code: string, more = {}) => {
+    page.fire(type, { code, key: code.at(-1)!.toLowerCase(), ...more })
+    tick(9)
+  }
+  return { ...all, left, done, fire, chosen: () => game.player.selected_count }
+}
+
+test('beside something else one is let go when the key comes up, as in 1.5', { skip }, async () => {
+  const { left, done, fire, chosen } = await playing(file => {
+    for (const value of [15, 256]) setKeys(file, [value], [{ key: 80, flags: 0 }])
+  })
+  assert.deepEqual([left, chosen()], [[], 2])
+  fire('keydown', 'KeyP')
+  assert.deepEqual([done, chosen()], [[15], 2])
+  fire('keyup', 'KeyP')
+  fire('keydown', 'KeyP')
+  assert.deepEqual([done, chosen()], [[15, 15], 1])
+})
+
+/** These actions on P, in this order. */
+const put = (file: ReturnType<typeof firstFile>, ...order: number[]) => {
+  for (const value of order) setKeys(file, [value], [{ key: 80, flags: 0 }])
+  const list = file.ControlTable.Actions.value80!
+  list.sort((a, b) => order.indexOf(a.Value) - order.indexOf(b.Value))
+}
+test('the first one that fits has the key, in the order of the file', { skip }, async () => {
+  for (const [order, left, now] of [
+    [[15, 117], ['Rotate building marker: P'], 15],
+    [[117, 15], [], 123],
+  ] as const) {
+    const all = await playing(file => put(file, ...order))
+    assert.deepEqual(all.left, left)
+    all.game.globals.pointer_tool = 7
+    all.fire('keydown', 'KeyP')
+    assert.deepEqual(all.done, [now])
+  }
+})
+
+test('a key of the camera, a third key and a click can have an action too', { skip }, async () => {
+  const { left, game, fire, chosen, page, tick, shown } = await playing(file => {
+    setKeys(file, [1], [{ key: 87, flags: ANY }])
+    // The Shaman on W beside the camera, on three other keys, and on the middle button with Ctrl
+    setKeys(
+      file,
+      [247],
+      [87, 74, 120, 121, 258].map(one => ({ key: one, flags: one === 258 ? 2 : 0 }))
+    )
+  })
+  assert.deepEqual(left, [])
+  assert.equal(shown('Select Shaman'), 'J or W')
+  const alone = () =>
+    chosen() === 1 && game.view('person', game.player.shaman).selection_flags & 0x80
+  const none = () => {
+    game.order(0x1e, 0, 0)
+    tick(12)
+    assert.equal(chosen(), 0)
+  }
+  none()
+  const { camera_x: x, camera_y: y } = game.player
+  page.fire('keydown', { code: 'KeyW', key: 'w' })
+  for (let i = 0; i < 12; i++) tick()
+  page.fire('keyup', { code: 'KeyW', key: 'w' })
+  tick(20)
+  assert.ok(alone())
+  assert.ok(Math.hypot(game.player.camera_x - x, game.player.camera_y - y) > 200, 'and it moves')
+  for (const code of ['F10', 'F9', 'KeyJ']) {
+    none()
+    fire('keydown', code, { key: code })
+    fire('keyup', code, { key: code })
+    assert.ok(alone(), code)
+  }
+  none()
+  // On the land, not on the control panel
+  const ctrl = { ctrlKey: true, shiftKey: false, altKey: false, metaKey: false }
+  fire('pointermove', 'none', { clientX: 400, clientY: 200 })
+  fire('mousedown', 'middle', { button: 1, ...ctrl })
+  fire('mouseup', 'middle', { button: 1, ...ctrl })
+  assert.ok(alone(), 'the button')
+})
+
+const event = (code: string, types = code.at(-1)!.toLowerCase(), more = {}) => ({
+  code,
+  key: types,
+  shiftKey: false,
+  ctrlKey: false,
+  altKey: false,
+  metaKey: false,
+  ...more,
+})
+const PLACES = ['own keys', 'mod keys', 'camera keys', 'key set', 'key file']
+const keptNow = () => new Map(PLACES.map(one => [one, localStorage.getItem(one)]))
+
+test('a reload changes nothing in a file, whatever shares a key', { skip }, async () => {
+  const file = firstFile()
+  for (const value of [110, 117]) setKeys(file, [value], [{ key: 32, flags: ANY }])
+  setKeys(file, [247], [{ key: 32, flags: 2 }])
+  setKeys(file, [256], [{ key: 75, flags: 0 }])
+  const one = await mission()
+  assert.deepEqual(one.sets.open(writeFile(file))!.left, [])
+  const before = [one.ownKeys.list(), one.sets.save()]
+  const two = await mission(undefined, keptNow())
+  two.controls.originalKeys = true
+  assert.deepEqual([two.ownKeys.list(), two.sets.save()], before)
+  assert.equal(two.ownKeys.press(event('Space', ' ', { ctrlKey: true })), 'shaman')
+  assert.equal(two.ownKeys.press(event('KeyK')), 'team chat')
+})
+
+test('a key of the camera is not that of the number pad for the rest', { skip }, async () => {
+  const { left, done, fire, shown } = await playing(file => {
+    setKeys(file, [1], [{ key: 87, flags: ANY }])
+    setKeys(file, [15], [{ key: 104, flags: 0 }])
+  })
+  assert.deepEqual([left, shown('Pause')], [[], 'Numpad8'])
+  fire('keydown', 'KeyW')
+  fire('keyup', 'KeyW')
+  assert.deepEqual(done, [])
+  fire('keydown', 'Numpad8', { key: '8' })
+  assert.deepEqual(done, [15])
+})
+
+test('what a file takes off a key or a button is gone there', { skip }, async () => {
+  const { ownKeys, done, fire } = await playing(file => {
+    // The alarm is on J now, and a right click lets nobody go
+    const { Actions } = file.ControlTable
+    const alarm = Actions.value32!.find(({ Value }) => Value === 81)!
+    Actions.value32 = Actions.value32!.filter(one => one !== alarm)
+    Actions.value74!.push({ ...alarm, KeyValue: 74 })
+    Actions.value257 = Actions.value257!.filter(({ Value }) => Value !== 125)
+  })
+  fire('keydown', 'Space', { key: ' ' })
+  assert.deepEqual(done, [])
+  fire('keydown', 'KeyJ')
+  assert.deepEqual(done, [89])
+  assert.equal(ownKeys.click(2, 0, false), '')
+  assert.equal(ownKeys.click(0, 0, false), undefined, 'the left one is as it was')
+})
+
+test('Reset and a set leave the file behind', { skip }, async () => {
+  for (const leaves of ['reset', 'set']) {
+    const { ownKeys, sets } = await playing(file => {
+      setKeys(file, [247], [{ key: 258, flags: 2 }])
+    })
+    assert.equal(ownKeys.click(1, 2, true), 'shaman')
+    if (leaves === 'reset') ownKeys.reset()
+    else sets.choose('W A S D')
+    assert.equal(ownKeys.click(1, 2, true), undefined)
+  }
+})
+
+test('the page and the file agree after a change', { skip }, async () => {
+  const { ownKeys, shown } = await playing(file => {
+    setKeys(file, [1], [{ key: 87, flags: ANY }])
+    setKeys(
+      file,
+      [247],
+      [74, 120, 121].map(one => ({ key: one, flags: 0 }))
+    )
+  })
+  // W is free as soon as the camera has another key
+  const rowOf = (name: string) => ownKeys.list().find(one => one.name === name)!.action
+  assert.ok(ownKeys.change('move forward', event('F6', 'F6')))
+  assert.ok(ownKeys.change(rowOf('Pause'), event('KeyW')))
+  assert.equal(ownKeys.press(event('KeyW')) ?? 'row 15', 'row 15')
+  // A beacon is on I whatever is held, and scatter only with Ctrl
+  assert.ok(ownKeys.change(rowOf('Scatter people'), event('KeyI', 'i', { ctrlKey: true })))
+  assert.notEqual(ownKeys.press(event('KeyI', 'i', { ctrlKey: true })), 'beacon')
+  // Without a key it has none, also not the third one that the page does not show
+  assert.equal(ownKeys.press(event('F10', 'F10')), 'shaman')
+  ownKeys.clear('shaman')
+  ownKeys.clear('shaman', true)
+  assert.equal(shown('Select Shaman'), '')
+  for (const code of ['KeyJ', 'F9', 'F10'])
+    assert.notEqual(ownKeys.press(event(code, code)), 'shaman', code)
+})
+
+test(
+  '+ and - lie elsewhere on other keyboards, and are on the number pad too',
+  { skip },
+  async () => {
+    const { ownKeys, left } = await playing(() => {})
+    assert.deepEqual(left, [])
+    // The engine has the same there, so it is for the engine
+    for (const [code, types] of [
+      ['Equal', '='],
+      ['BracketRight', '+'],
+      ['Slash', '-'],
+      ['NumpadAdd', '+'],
+      ['NumpadSubtract', '-'],
+    ] as const)
+      assert.equal(ownKeys.press(event(code, types)), undefined, `${code} ${types}`)
+    // And what the player puts there works
+    const pause = ownKeys.list().find(({ name }) => name === 'Pause')!.action
+    const zoom = ownKeys.list().find(({ name }) => name === 'Zoom view in')!.action
+    ownKeys.clear(zoom)
+    assert.ok(ownKeys.change(pause, event('BracketRight', '+')))
+    assert.equal(ownKeys.press(event('BracketRight', '+')) ?? 'row 15', 'row 15')
+    // Something of its own on the number pad comes first there
+    const other = await playing(file => setKeys(file, [247], [{ key: 107, flags: 0 }]))
+    assert.equal(other.ownKeys.press(event('NumpadAdd', '+')), 'shaman')
+    assert.equal(other.ownKeys.press(event('BracketRight', '+')), undefined)
+  }
+)
+
+test('a button that went down for the engine comes up there', { skip }, async () => {
+  const { game, fire } = await playing(file => {
+    const { Actions } = file.ControlTable
+    for (const value of [120, 121]) {
+      const order = Actions.value256!.find(({ Value }) => Value === value)!
+      Actions.value256 = Actions.value256!.filter(one => one !== order)
+      Actions.value257!.push({ ...order, KeyValue: 257 })
+    }
+  })
+  const held = game.engine.address('keys_held') + 0xf0
+  const at = { clientX: 400, clientY: 200, shiftKey: false, ctrlKey: false, altKey: false }
+  fire('pointermove', 'none', at)
+  fire('mousedown', 'left', { ...at, button: 0 })
+  assert.equal(game.engine.bytes[held], 1)
+  fire('mouseup', 'left', { ...at, button: 0 })
+  assert.equal(game.engine.bytes[held], 0)
+})
+
+test('a second key without a first one can be taken away', { skip }, async () => {
+  const { ownKeys } = await mission()
+  const row = () => ownKeys.list().find(({ name }) => name === 'Pause')!
+  const { action } = row()
+  assert.ok(ownKeys.change(action, event('F6', 'F6'), true))
+  ownKeys.clear(action)
+  assert.deepEqual([row().key, row().second], ['', 'F6'])
+  ownKeys.clear(action, true)
+  assert.deepEqual([row().key, row().second], ['', ''])
+})
+
+test('a key that only the file has stays beside a new one', { skip }, async () => {
+  const { ownKeys, shown } = await playing(file => {
+    setKeys(file, [1], [{ key: 87, flags: ANY }])
+    setKeys(file, [15], [{ key: 104, flags: 0 }])
+  })
+  const { action } = ownKeys.list().find(({ name }) => name === 'Pause')!
+  assert.ok(ownKeys.change(action, event('F6', 'F6'), true))
+  assert.equal(shown('Pause'), 'Numpad8 or F6')
+  ownKeys.clear(action)
+  assert.deepEqual(ownKeys.press(event('Numpad8', '8')) === 'row 15', false)
+})
+
+test('a key that never came up does nothing more later', { skip }, async () => {
+  const { page, tick, game, fire, chosen, controls } = await playing(file => {
+    for (const value of [117, 256]) setKeys(file, [value], [{ key: 74, flags: 0 }])
+  })
+  game.globals.pointer_tool = 7
+  page.fire('keydown', event('KeyJ'))
+  tick(3)
+  controls.ownKeys.forget()
+  page.fire('keyup', event('KeyJ'))
+  tick(3)
+  game.globals.pointer_tool = 12
+  fire('keydown', 'KeyJ')
+  fire('keyup', 'KeyJ')
+  assert.equal(chosen(), 1)
+})
+
+test('a question and a box keep their keys', { skip }, async () => {
+  const { left, game, controls, fire, done } = await playing(file => {
+    setKeys(file, [21, 191], [])
+    setKeys(file, [15], [{ key: 13, flags: 0 }])
+  })
+  assert.deepEqual(left, [])
+  fire('keydown', 'Enter', { key: 'Enter' })
+  assert.deepEqual(done.splice(0), [15])
+  fire('keydown', 'Enter', { key: 'Enter' })
+  done.length = 0
+  game.globals.message_box_state = 2
+  for (const code of ['Enter', 'NumpadEnter'])
+    assert.equal(controls.ownKeys.press(event(code, 'Enter')), undefined)
+  fire('keydown', 'Enter', { key: 'Enter' })
+  assert.ok(!done.includes(15))
 })
 
 test('a key that works whatever is held leaves the others theirs', () => {

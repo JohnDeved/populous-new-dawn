@@ -334,7 +334,10 @@ test('a key that the game uses is not given to a mod', { skip }, async () => {
   // are bound like those of a mod
   const free = 'J K O U T F F6 Ctrl+B Shift+B Ctrl+7 7'.split(' ')
   const used = 'B G Y Z Shift+Z F8 1 Shift+1 W Ctrl+A Escape ArrowUp Space'.split(' ')
-  assert.deepEqual([...free, ...used].filter(actions.isTaken), used)
+  assert.deepEqual(
+    [...free, ...used].filter(key => actions.isTaken(key)),
+    used
+  )
   actions.bind('mine', { label: 'Mine', key: 'B' })
   assert.equal(actions.keys()[0]!.key, '')
 })

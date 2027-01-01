@@ -5,8 +5,9 @@
 const SECOND = ' (2)'
 const ROW = 'row '
 
+export const rowName = (action: number): string => ROW + action
 export const secondOf = (name: number | string): string =>
-  `${typeof name === 'number' ? ROW + name : name}${SECOND}`
+  `${typeof name === 'number' ? rowName(name) : name}${SECOND}`
 export const isSecond = (name: string): boolean => name.endsWith(SECOND)
 /** The action itself. */
 export const firstOf = (name: string): string =>

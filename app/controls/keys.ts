@@ -84,12 +84,13 @@ const codesOf = (places: string) => places.split(/\s+/).map(codeOf)
 export const MODIFIERS = new Set(
   codesOf('ShiftLeft ShiftRight ControlLeft ControlRight AltLeft AltRight')
 )
+/** What moves the camera at first. */
+const STEERS = new Set(
+  codesOf(`ArrowUp ArrowDown ArrowLeft ArrowRight Delete PageDown
+    Numpad2 Numpad4 Numpad6 Numpad7 Numpad8 Numpad9`)
+)
 /** Keys that do nothing when they go down, only while they are held: these, and what moves the camera. */
-export const HELD = new Set([
-  ...MODIFIERS,
-  ...codesOf(`ArrowUp ArrowDown ArrowLeft ArrowRight Delete PageDown
-    Numpad2 Numpad4 Numpad6 Numpad7 Numpad8 Numpad9`),
-])
+export const HELD = new Set([...MODIFIERS, ...STEERS])
 /** Keys that mean something together with Ctrl or Alt. The browser may use all others itself. */
 const WITH_CTRL = new Set([
   ...HELD,
@@ -218,6 +219,18 @@ export class Keys {
     return code === codeOf('Escape') ? undefined : code
   }
 
+  /** Whether this key moves the camera, whatever else is on it. */
+  movesCamera(place: string): boolean {
+    const way = this.moves.at(place)
+    return way === undefined ? STEERS.has(codes.get(place)!) : way !== ''
+  }
+
+  /** It is a code of the camera. */
+  steers = (code: number): boolean => STEERS.has(code)
+  /** What else this key does for the camera, as the codes of the engine. */
+  more = (place: string): number[] =>
+    this.types ? [] : this.moves.more(place).map(one => codes.get(one)!)
+
   /** Whether this key moves the camera, or opens the menu. */
   isOurs = (place: string): boolean => place === 'Escape' || this.moves.at(place) !== undefined
 
@@ -338,9 +351,9 @@ export class Keys {
   private find(place: string, typed: string): number | undefined {
     const { types } = this
     if (place === 'Tab' && !inMission(this.game)) return TAB
-    if (place === 'Tab') return this.hasTab && !types ? BUTTONS.Tab : undefined
     const moves = types ? undefined : this.moves.at(place)
-    if (moves) return codes.get(moves)
+    if (place === 'Tab' && !moves) return this.hasTab && !types ? BUTTONS.Tab : undefined
+    if (moves !== undefined) return codes.get(moves)
     if (place.startsWith('Digit')) return codes.get(place)
     if (typed === '+' || typed === '=' || SHIFTED_PLUS.has(place + typed)) return codeOf('Equal')
     if (typed === '-' || typed === '_') return codeOf('Minus')

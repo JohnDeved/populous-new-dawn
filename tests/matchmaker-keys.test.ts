@@ -17,6 +17,8 @@ const skip = !isBuilt() || !isPacked()
 const [CHOOSE, GOES, SELECTED, SHAMAN, BUILDING] = [0x2a, 0x8000, 0x80, 7, 2]
 const NONE = { shiftKey: false, ctrlKey: false, altKey: false, metaKey: false }
 const [LEFT, MIDDLE, FOURTH, FIFTH] = [0, 1, 3, 4]
+/** `pointer_tool` with a building, and actions: turn it, go to an alarm, and end the flight to a reward. */
+const [BUILDS, TURNS, ALARM, REWARD] = [7, 123, 89, 90]
 
 const rowOf = (controls: Controls, name: string) =>
   controls.ownKeys.list().find(one => one.name === name)!
@@ -175,6 +177,89 @@ test('a click with Alt does it too, with nothing in hand', { skip }, async () =>
     // The original gameplay has no such click
     assert.equal(goes(), improved)
     assert.equal(globals.pointer_tool, 0)
+  }
+})
+
+test('the space bar turns a building and takes one down, as in 1.5', { skip }, async () => {
+  const { game, controls, tap, tick, globals, pointAtBuilding, pointAtNothing } = await mission()
+  const space = () => tap('Space', { key: ' ' })
+  assert.ok(give(controls, 'Dismantle building', 'Space', ' '))
+  assert.deepEqual(
+    [shown(controls, 'Dismantle building'), shown(controls, 'Rotate building marker')],
+    ['Space', 'Space bar']
+  )
+  const done: number[] = []
+  game.hooks.add('process_cmd', { before: ({ args }) => void done.push(args[0]!) })
+  const building = pointAtBuilding()
+  const goes = () => (building.building_flags & GOES) !== 0
+  space()
+  tick(6)
+  assert.ok(goes())
+  space()
+  tick(6)
+  assert.ok(!goes())
+  assert.deepEqual(done, [])
+  // With one in hand it turns, also over an own building
+  globals.pointer_tool = BUILDS
+  space()
+  tick(6)
+  assert.ok(!goes())
+  assert.deepEqual(done, [TURNS])
+  globals.pointer_tool = 0
+  // And it ends a flight to a reward
+  const flight = game.engine.address('reward_sparkles') + 14
+  game.engine.bytes[flight] = 1
+  space()
+  tick(6)
+  game.engine.bytes[flight] = 0
+  assert.ok(!goes())
+  assert.deepEqual(done.splice(1), [REWARD])
+  // Elsewhere it is for what the original does, such as to go to an alarm
+  pointAtNothing()
+  space()
+  tick(6)
+  assert.ok(!goes())
+  assert.deepEqual(done, [TURNS, ALARM])
+  // What has no moment of its own would take it from the alarm
+  assert.ok(!give(controls, 'Select Shaman', 'Space', ' '))
+})
+
+test('what has its moment shares a key with anything, as in 1.5', { skip }, async () => {
+  const all = ['Rotate building marker', 'Dismantle building']
+  // One of ours, and one of the original
+  for (const [plain, code, key] of [
+    ['Select Shaman', 'F6', 'F6'],
+    ['Pause', 'KeyP', 'p'],
+  ] as const) {
+    const { game, controls, tap, tick, globals, selected, pointAtBuilding } = await mission()
+    for (const name of [...all, plain]) assert.ok(give(controls, name, code, key), name)
+    const event = { code, key, ...NONE }
+    const { action } = rowOf(controls, plain)
+    assert.deepEqual(controls.ownKeys.othersOn(event, action).toSorted(), all.toSorted())
+    // One press would do both in 1.5: letting go comes when the key comes up
+    assert.equal(controls.ownKeys.userOf(event, 'deselect one'), plain)
+    const done: number[] = []
+    game.hooks.add('process_cmd', { before: ({ args }) => void done.push(args[0]!) })
+    const press = () => (tap(code, { key }), tick(9))
+    const building = pointAtBuilding()
+    const goes = () => (building.building_flags & GOES) !== 0
+    press()
+    assert.deepEqual([goes(), selected().length, done], [true, 0, []], 'on the building')
+    press()
+    assert.ok(!goes())
+    globals.pointer_tool = BUILDS
+    press()
+    assert.deepEqual([goes(), selected().length, done], [false, 0, [TURNS]], 'one in hand')
+    globals.pointer_tool = 0
+    building.tribe ^= 1
+    press()
+    building.tribe ^= 1
+    if (plain === 'Pause') assert.ok(globals.session_flags & PAUSED)
+    else
+      assert.deepEqual(
+        selected().map(({ model }) => model),
+        [SHAMAN]
+      )
   }
 })
 

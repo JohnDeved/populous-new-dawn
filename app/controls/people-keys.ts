@@ -43,6 +43,8 @@ const KEPT = [0x12, 0x13]
 const KEEP_BUILDINGS = 0x4000000
 /** Bit of `pointer_target_flags`: there is something. `pointer_tool`: nothing in hand, and people are chosen. */
 const [HAS_TARGET, NOTHING, PEOPLE] = [1, 0, 12]
+/** `pointer_tool`: people are chosen, or their order is being given. */
+const COMMANDS = [PEOPLE, 16]
 /** The sound of a click that does something, and the ticks for which its target is marked. */
 const [CLICKS, MARKED] = [0x6a, 5]
 
@@ -287,21 +289,41 @@ export function createPeopleKeys(game: Game, fly: (person: Person) => void) {
     return true
   }
 
+  // As in version 1.5, so that other things can be on their keys (`Bound.when`)
+  const hasPeople = () =>
+    COMMANDS.includes(globals.pointer_tool) ||
+    // Somebody is chosen in a moment
+    wishes.length > 0 ||
+    [...waiting, ...given].some(one => one.joins)
+  const isOverOwn = () =>
+    globals.pointer_tool === NOTHING && !engine.call('reward_flying') && building() !== undefined
+
   const keys: { name: string; run: Action; bound: Bound }[] = [
     {
       name: 'deselect one',
       run: (_, down) => void (down && less(1)),
-      bound: { label: 'Deselect one', key: 'U', group: FOR_PEOPLE },
+      bound: { label: 'Deselect one', key: 'U', group: FOR_PEOPLE, when: hasPeople, onLetGo: true },
     },
     {
       name: 'deselect several',
       run: (_, down) => void (down && less(SEVERAL)),
-      bound: { label: 'Deselect five', key: 'Shift+U', group: FOR_PEOPLE },
+      bound: {
+        label: 'Deselect five',
+        key: 'Shift+U',
+        group: FOR_PEOPLE,
+        when: hasPeople,
+        onLetGo: true,
+      },
     },
     {
       name: 'take down',
       run: (_, down) => void (down && takeDown()),
-      bound: { label: 'Dismantle building', key: 'Shift+K', group: BUILDINGS },
+      bound: {
+        label: 'Dismantle building',
+        key: 'Shift+K',
+        group: BUILDINGS,
+        when: isOverOwn,
+      },
     },
     {
       name: 'idle',

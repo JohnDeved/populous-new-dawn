@@ -558,6 +558,13 @@ export interface Bound {
   withShift?: boolean
   /** Its heading on the page Controls. Without one it stands with the other keys. */
   group?: string
+  /**
+   * Its moment. Anything else can be on its key, and has it at all other times. Only what has the same moment cannot.
+   * While nothing else is there the key is for it alone.
+   */
+  when?: () => boolean
+  /** In version 1.5 it acts when the key comes up. So beside something that is always there one press would do both. */
+  onLetGo?: boolean
 }
 
 export interface Sound extends Part {
@@ -679,8 +686,20 @@ export interface OwnKeys {
   list(): readonly KeyRow[]
   /** False: this key cannot be had. Who had it gets the one that is free now. */
   change(action: number | string, event: KeyPress, isSecond?: boolean): boolean
-  /** The name of what this key is for now. */
-  userOf(event: KeyPress): string | undefined
+  /** The name of what has this key now, and cannot share it with this action. */
+  userOf(event: KeyPress, action: number | string): string | undefined
+  /** The names of all others on this key. They share it with this action. */
+  othersOn(event: KeyPress, action: number | string): readonly string[]
+  /**
+   * What a key does now that goes down, or comes up. The name of one of ours, or `row` and the number of one of the
+   * original. Empty: nothing, and the engine is not to have it either. Undefined: it is for the engine.
+   */
+  press(event: KeyPress): string | undefined
+  letGo(event: KeyPress): string | undefined
+  /** The same for a button that clicks, 0 to 2 as the browser counts them. Only a key file puts something there. */
+  click(button: number, held: number, down: boolean): string | undefined
+  /** No key comes up any more. */
+  forget(): void
   /** It has no key any more, or no second one. */
   clear(action: number | string, isSecond?: boolean): void
   /** As at first. `KeySets.keep` before that keeps those of the player. */
