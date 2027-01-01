@@ -89,7 +89,7 @@ export class Things {
   shownTurn = 0
   /** No turn has come since: everything stands, for example in a pause. */
   stands = false
-  /** Turns that the engine is ahead of the places here: 1 for a moment after each turn. */
+  /** Turns that the engine is ahead of the places here: 1 for a moment after each turn, with a crowd for up to two ticks. */
   ahead = 0
   private stale = true
   /** The same things are there, but their animations have gone on. */

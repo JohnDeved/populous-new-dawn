@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createCrowd, crowd, Hand } from '../app/developer/crowd.ts'
 import { checksum } from '../app/developer/recording.ts'
+import { comesSoon } from '../bridge/ahead.ts'
 import { isBuilt, isPacked, readProgram } from '../bridge/built.ts'
 import { Copy } from '../bridge/copy.ts'
 import { FIRST_DEMO } from '../bridge/demo.ts'
@@ -10,7 +11,7 @@ import { HEAP } from '../bridge/engine.ts'
 import { Game, MOST_OBJECTS } from '../bridge/game.ts'
 import { startMap } from '../bridge/match-start.ts'
 import { canSave, filesOf, recordPath, resume, saveApart, statePath } from '../bridge/save.ts'
-import { BOX_OPEN } from '../bridge/situation.ts'
+import { BOX_OPEN, MENUS } from '../bridge/situation.ts'
 import { createPlayer } from './original/player.ts'
 import { packedFiles } from './packs.ts'
 
@@ -258,18 +259,28 @@ test(
     game.tick({ turn: true })
     assert.ok(went(() => game.tick()))
     assert.ok(!went(() => game.goOn()))
+    // Who asks whether something comes soon asks about whole turns
+    game.tick({ turn: true })
+    comesSoon(game, 1, () => false)
+    assert.ok(!went(() => game.goOn()))
+    // On another screen it does not go on
+    game.tick({ turn: true })
+    const { interface_state } = game.globals
+    game.globals.interface_state = MENUS
+    assert.ok(!went(() => game.goOn()) && !went(() => game.finishTurn()))
+    game.globals.interface_state = interface_state
+    assert.ok(!went(() => game.goOn()))
+    // Nor is anything left for another mission, or the same one from its start
+    for (const begin of [() => game.restart(), () => game.start(MISSION, 'single')]) {
+      game.tick({ turn: true })
+      begin()
+      assert.ok(!went(() => game.goOn()))
+    }
     // A mod that has the turn for itself gets all of it
     let whole = 0
     game.hooks.add('main_loop_inner', { before: () => void whole++ })
     game.tick({ turn: true })
     assert.ok(!went(() => game.goOn()))
     assert.equal(whole, 1)
-    // Nor is anything left for another mission
-    game.tick({ turn: true })
-    game.crowd = false
-    game.start(MISSION, 'single')
-    game.goOn()
-    play(game, 20)
-    assert.ok(people(game) < 200)
   }
 )

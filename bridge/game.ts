@@ -355,6 +355,7 @@ export class Game {
   /** The engine sets up a mission or a demo. */
   private load(what: string, setUp: () => void): void {
     this.starting = what
+    this.next = 0
     this.shake = undefined
     this.withoutPanel = false
     try {
@@ -666,7 +667,6 @@ export class Game {
   /** Before the engine makes the lists of its objects: whether what comes now has room for a crowd. */
   setRoom(crowd: boolean): void {
     const { globals } = this
-    this.next = 0
     globals.session_flags_2 = (globals.session_flags_2 & ~CROWD) | (crowd ? CROWD : 0)
   }
 
@@ -784,8 +784,9 @@ export class Game {
 
   private playPart(many: number): void {
     const { engine, next } = this
-    // If it fails, it is over
+    // If it fails, it is over, and so it is when the mission has gone
     this.next = 0
+    if (this.globals.interface_state !== PLAYING) return
     engine.guarded(() => (this.next = engine.call('go_on_with_turn', next, many)))
   }
 

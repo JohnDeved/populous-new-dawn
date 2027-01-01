@@ -49,6 +49,7 @@ WORKERS = os.cpu_count() if os.environ.get('CI') else 2  # other work shares our
 # Longer than in the original, with room for the numbers of a crowd. So it lies behind the original's memory, and behind it
 # the objects with those numbers, see `more_objects` in records/objects.h. HEAP in bridge/engine.ts begins after them
 MOVED = {'object_by_id': 0xd10000}
+OURS = {'begin_turn', 'go_on_with_turn'}  # only in C++, and without an address in the original
 ARGUMENTS = 8  # as many as any function called through a pointer takes
 SHORT = {('i8', 's'): 'i8', ('i8', 'z'): 'u8', ('i16', 's'): 'i16', ('i16', 'z'): 'u16', ('i1', 'z'): 'u8'}
 
@@ -158,8 +159,7 @@ class Compiler:
         given = {}
         for source, (called, *_) in zip(sources, made):
             if source.suffix == '.cpp':
-                # Functions of our own are only in C++, and have no address
-                given |= {(name, part(source)): types for name, types in called.items() if name in self.address}
+                given |= {(name, part(source)): types for name, types in called.items() if name not in OURS}
         if not given:
             return
         names = sorted({name for name, _ in given})
