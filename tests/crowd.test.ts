@@ -30,6 +30,8 @@ const PLACE = 0x3d
 const AT_REST = 19
 /** `state` of who fights. */
 const FIGHTS = 25
+/** `class` and `model` of who has fallen. */
+const [HELPER, BODY] = [10, 12]
 /** And of who meets an enemy, and who follows an order. */
 const [MEETS, FOLLOWS] = [29, 10]
 
@@ -167,9 +169,10 @@ test('only missions that begin get a crowd: no match, demo or loaded game', { sk
   game.crowd = true
   game.start(MISSION, 'single')
   assert.equal(enter(), usual + MANY)
+  // Also if he comes back to it from the menu, it goes on and does not begin anew
   play(game, 5)
   const now = people(game)
-  assert.equal(enter(), now)
+  assert.ok(Math.abs(enter() - now) <= MANY / 100, `${people(game)} after ${now}`)
 
   resume(game, 1, save)
   assert.equal(game.objects, 2000)
@@ -367,6 +370,35 @@ test(
     assert.ok(inFights > 0.65 * all, `${inFights} of ${all} fight`)
     assert.ok(withThem > 0.9 * all, `${withThem} of ${all} fight or go there`)
     assert.ok(near > 2000, `${near} around the camera`)
+  }
+)
+
+test(
+  'the battle goes on: others come for those who fall, also after a minute',
+  { skip },
+  async () => {
+    const game = await newGame(undefined, WIDEST)
+    const part = createCrowd(game, 4000)
+    game.start(WIDEST, 'single')
+    part.mission!()
+    for (let i = 0; i < 800; i++) {
+      part.turn!()
+      play(game, 1)
+    }
+    let [all, fights, fallen] = [0, 0, 0]
+    game.each(one => {
+      if (one.class === PERSON) {
+        all++
+        fights += Number(one.state === FIGHTS || one.state === MEETS)
+      } else if (one.class === HELPER && one.model === BODY) fallen++
+    })
+    assert.ok(all > 3600 && all < 4400, `${all} people`)
+    assert.ok(fights > 0.5 * all, `${fights} of ${all} fight`)
+    // The original would still keep more than all of them
+    assert.ok(fallen < 2000, `${fallen} have fallen`)
+    // Neither tribe wins
+    const [own, other] = [0, 1].map(tribe => game.tribe(tribe).people_count) as [number, number]
+    assert.ok(Math.abs(own - other) < 400, `${own} against ${other}`)
   }
 )
 
