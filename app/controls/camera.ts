@@ -138,6 +138,8 @@ export class CameraMan {
   private readonly shown: Changing = { ...nowhere(), preset: 0 }
   /** The player zooms without steps, as in 2D-HD, and not from view to view. */
   isFree = false
+  /** He wants the views of the original there too. */
+  isOriginal = false
   readonly zoom = new Zoom()
   /** The land that stays at its place of the screen while the zoom changes. */
   private held: Held | undefined

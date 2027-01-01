@@ -1,5 +1,5 @@
 import { Places } from '../../bridge/places.ts'
-import type { Action, Actions, Bound } from '../parts.ts'
+import type { Action, Actions, Bound, KeyPress } from '../parts.ts'
 
 /** Where the browser keeps the keys that the player has chosen for these actions. */
 const PLACE = 'mod keys'
@@ -9,7 +9,7 @@ const MODIFIERS = ['Ctrl', 'Alt', 'Shift']
  * A key as `Bound.key` writes it. Letters count, wherever they lie, and all others by their place. Command is the Ctrl
  * of a Mac.
  */
-export function nameOf(event: KeyboardEvent): string {
+export function nameOf(event: KeyPress): string {
   const { code, key, ctrlKey, altKey, shiftKey, metaKey } = event
   const own = /^[a-z]$/i.test(key) ? key.toUpperCase() : code.replace(/^(Key|Digit)/, '')
   const held = [ctrlKey || metaKey, altKey, shiftKey]
@@ -46,7 +46,8 @@ export class OwnActions extends Places<Action> implements Actions {
     const wanted = inOrder(bound.key)
     const isFirst = ![...this.bound.values()].some(({ first }) => first === wanted)
     const first = isFirst && !this.isTaken(wanted) ? wanted : ''
-    const own = { bound, first, key: this.chosen(name) ?? (this.isUsed(first) ? '' : first) }
+    const isGone = this.isUsed(first) || this.isWished(first, name)
+    const own = { bound, first, key: this.chosen(name) ?? (isGone ? '' : first) }
     if (wanted && !own.key) {
       const user = this.isTaken(wanted) ? 'the game' : this.on(wanted)?.[1].bound.label
       if (user)
@@ -66,18 +67,25 @@ export class OwnActions extends Places<Action> implements Actions {
     return key && this.isUsed(key) ? undefined : key
   }
 
+  /** The player has given this key to another one, which may only come after this. */
+  private isWished = (wanted: string, name: string): boolean =>
+    wanted !== '' && Object.entries(read()).some(([other, key]) => other !== name && key === wanted)
+
   /** The action on this key. */
-  find(event: KeyboardEvent): string | undefined {
+  find(event: KeyPress): string | undefined {
     return this.bound.size ? this.on(nameOf(event))?.[0] : undefined
   }
   /** The action that this key does now. */
-  press(event: KeyboardEvent): string | undefined {
+  press(event: KeyPress): string | undefined {
     const found = this.find(event)
     if (found || !event.shiftKey) return found
     const key = nameOf(event)
     const [name, own] = this.on(key.replace('Shift+', '')) ?? []
     return own?.bound.withShift && !this.isTaken(key) ? name : undefined
   }
+  /** Whether one of them is on this key, whatever else has to be held. */
+  uses = (wanted: string): boolean =>
+    [...this.bound.values()].some(({ key }) => key.split('+').at(-1) === wanted.split('+').at(-1))
   private on = (wanted: string) =>
     wanted ? [...this.bound].find(([, { key }]) => key === wanted) : undefined
   private isUsed = (key: string) => key !== '' && (this.isTaken(key) || this.on(key) !== undefined)
@@ -93,7 +101,7 @@ export class OwnActions extends Places<Action> implements Actions {
   }
 
   /** Who had this key gets the one that is free now. */
-  change(name: string, event: KeyboardEvent): void {
+  change(name: string, event: KeyPress): void {
     const one = this.bound.get(name)
     if (!one) return
     const other = this.on(nameOf(event))

@@ -2,7 +2,6 @@ import type { Game, Pointed } from '../../bridge/game.ts'
 import { showsDemo } from '../../bridge/demo.ts'
 import { MOUSE } from '../../bridge/input.ts'
 import {
-  CHEATS_ON,
   DRAGS_BOX,
   GLOBE,
   HOLDS_ORDER,
@@ -20,17 +19,19 @@ import {
   TITLE_PAGE,
 } from '../../bridge/situation.ts'
 import { isInFront, onFront } from '../front.ts'
-import { hideAdvice, isFull, mayFill, toggleFull } from '../full-screen.ts'
-import type { Controls, Interface, Moment, Picture } from '../parts.ts'
+import { asksForFull, hideAdvice, isFull, mayFill, setFullKey, toggleFull } from '../full-screen.ts'
+import { keyOfButton } from '../mouse-keys.ts'
+import type { Controls, Interface, KeyPress, Moment, Picture } from '../parts.ts'
 import { OwnActions } from './actions.ts'
 import { carryOut, dropCast, holdsCast, isAtOnce } from './at-once.ts'
 import type { CameraMan, Held } from './camera.ts'
 import { BACK, type Drag, FORWARD, LEFT, merge, NO_DRAG, RIGHT } from './hands.ts'
 import { Hold } from './hold.ts'
-import { FIND, HELD, HIGHER, Keys, MODIFIERS, NEARER } from './keys.ts'
+import { HELD, HIGHER, Keys, MODIFIERS, NEARER } from './keys.ts'
 import { createOwnKeys } from './own-keys.ts'
 import { panelKeys } from './panel-keys.ts'
 import { isOnPage } from './page.ts'
+import { createPeopleKeys } from './people-keys.ts'
 import { createTouch, DRAG_END, DRAG_START } from './touch.ts'
 
 /** The game's own screen. Its last pixels scroll. */
@@ -64,6 +65,8 @@ const SELECTED = 0x80
 /** The browser's numbers of the mouse buttons. */
 const [FIRST, MIDDLE, SECOND] = [0, 1, 2]
 const BUTTONS = [MOUSE.left, MOUSE.middle, MOUSE.right]
+/** The name of the key for the full screen. */
+const FULL = 'full screen'
 /** The shorter side of a phone is less than this, in CSS pixels. */
 const PHONE = 600
 
@@ -86,6 +89,9 @@ interface Spot {
 interface Press extends Spot {
   ticks: number
 }
+
+/** A key of the browser that goes down, or a button that counts as one. */
+type PressedKey = KeyPress & Pick<KeyboardEvent, 'target' | 'repeat' | 'preventDefault'>
 
 /** Something that the player did since the last tick. */
 interface Event {
@@ -137,6 +143,8 @@ export function createControls(
   const buttons = new Set<number>()
   /** The first one is down since then. */
   let pressed: Press | undefined
+  /** That press has taken a building down, and was nothing else. */
+  let tookDown = false
   /** In this tick the engine finds what was there when it went down. */
   let asPressed = false
   /** The middle button is down. */
@@ -155,9 +163,8 @@ export function createControls(
   const hold = new Hold(game, picture, camera)
   /** The place of the key that zooms now. */
   let zooming: string | undefined
-  /** Held keys that the engine does not hear. */
-  const unheard = new Set<string>()
   let scrolls: Controls['edge'] = 'on'
+  let dragSpeed = 1
   /** In order. */
   const waiting: Event[] = []
   /** Codes of what went down, and no tick has seen it down yet. */
@@ -272,13 +279,18 @@ export function createControls(
     pushExtra(() => actions.get(name)?.(game, down), !down || actions.isAlways(name))
 
   /** A click happens where the pointer was, on the picture that the player saw. */
-  function click(button: number, down: boolean) {
+  function click(button: number, down: boolean, takesDown = false) {
     const { x, y } = pointer
     if (down && button === FIRST && interfaces.pressOwnRow(x, y)) return void buttons.delete(button)
     const code = BUTTONS[button]!
     const at = { x, y, pointed: look(), covered: interfaces.at(x, y) !== undefined }
     const from = button === FIRST && !down ? pressed : undefined
-    waiting.push({ at, from, code, down, act: () => game.mouse(code, down) })
+    const act = () => {
+      if (button === FIRST && down) tookDown = takesDown && !at.covered && people.click()
+      // The engine has not heard of the press then
+      if (button !== FIRST || !tookDown) game.mouse(code, down)
+    }
+    waiting.push({ at, from, code, down, act })
     if (button === FIRST) pressed = down ? { ...at, ticks: 0 } : undefined
   }
 
@@ -411,7 +423,6 @@ export function createControls(
   function forget() {
     keys.forget()
     zooming = undefined
-    unheard.clear()
     camera.zoom?.hold(0)
     const stopped = [...acting.values()]
     acting.clear()
@@ -471,8 +482,13 @@ export function createControls(
     game.action(HOME)
   }
 
-  actions.add('find', find)
-  for (const { name, run, bound } of panelKeys(game)) {
+  const people = createPeopleKeys(game)
+  actions.add('find', (_, down) => void (down && find()))
+  actions.bind('find', { label: 'Go to the selected', key: 'T', withShift: true })
+  // It works everywhere, so it is no action: see `asksForFull`
+  actions.bind(FULL, { label: 'Full screen', key: 'F', withShift: true })
+  setFullKey(event => actions.press(event) === FULL)
+  for (const { name, run, bound } of [...people.keys, ...panelKeys(game)]) {
     actions.add(name, run)
     actions.bind(name, bound)
   }
@@ -481,22 +497,24 @@ export function createControls(
   addEventListener(
     'keydown',
     event => {
-      if (isOnPage(event) || !keys.asksForFull(event)) return
+      if (isOnPage(event) || keys.types || !asksForFull(event)) return
       event.stopImmediatePropagation()
       event.preventDefault()
       if (!event.repeat) toggleFull()
     },
     true
   )
-  addEventListener('keydown', event => {
-    const { code: place, key: typed, metaKey, ctrlKey, altKey, repeat } = event
+  addEventListener('keydown', press)
+  addEventListener('keyup', release)
+  function press(event: PressedKey) {
+    const { code: place, key: typed, metaKey, repeat } = event
     // On a Mac no key comes up again while Command is held
     if (metaKey && typed !== 'Meta') return keys.forget().forEach(code => pushKey(code, false))
     if (isOnPage(event)) return
     // The statistics close with any key
     const isCalm = !(globals.level_flags_1 & STATISTICS_OPEN)
-    const isCheat = keys.cheats && place.startsWith('Digit')
-    const action = keys.types || showsDemo(game) || isCheat ? undefined : actions.press(event)
+    const isOurs = !keys.types && !showsDemo(game) && !keys.cheats
+    const action = isOurs ? actions.press(event) : undefined
     if (action && (actions.isAlways(action) || (isCalm && !locked()))) {
       event.preventDefault()
       if (!repeat && !acting.has(place)) {
@@ -510,21 +528,15 @@ export function createControls(
       const zooms = camera.isFree && !keys.types && !locked()
       const zoom =
         code !== undefined && zooms && isCalm ? keys.zoomOf(code, heldWith(event)) : undefined
-      const finds = !ctrlKey && !altKey && !keys.types && !keys.cheats && code === FIND
       if (zoom) {
         zooming = place
         if (zoom === 'leap') camera.leap()
         else camera.holdKey(zoom === 'higher' ? 1 : -1)
-        // The original has a cheat on it, which needs the key for cheats. But any key closes the statistics and ends
-        // the Rolling Demo
-      } else if (finds && globals.session_flags & CHEATS_ON && isCalm && !showsDemo(game)) {
-        unheard.add(place)
       } else if (code !== undefined) pushKey(code, true, typed)
-      if (finds) pushAction('find')
     }
     if (keys.takes(event)) event.preventDefault()
-  })
-  addEventListener('keyup', event => {
+  }
+  function release(event: Pick<KeyboardEvent, 'code' | 'preventDefault'>) {
     const action = acting.get(event.code)
     if (action && acting.delete(event.code)) return pushAction(action, false)
     const code = keys.release(event.code)
@@ -532,11 +544,11 @@ export function createControls(
       zooming = undefined
       return camera.holdKey(0)
     }
-    if (unheard.delete(event.code) || code === undefined) return
+    if (code === undefined) return
     pushKey(code, false)
     // Alt alone opens the browser's menu
     event.preventDefault()
-  })
+  }
   // Ctrl+W closes the page, and both are keys of the game
   addEventListener('beforeunload', event => {
     if (keys.anyDown) event.preventDefault()
@@ -576,7 +588,17 @@ export function createControls(
   })
   // A second button makes no pointerdown while the first is held, but a mousedown
   addEventListener('mousedown', event => {
-    const { button } = event
+    const { button, target } = event
+    const key = keyOfButton(event)
+    if (key) {
+      if (!playing()) return
+      // The browser would go back a page
+      event.preventDefault()
+      if (isOnPage(event) || keys.types) return
+      if (asksForFull(key)) toggleFull()
+      else if (!isMenuOpen(game)) press({ ...key, target, repeat: false, preventDefault() {} })
+      return
+    }
     // A pen like a finger makes clicks too
     if (!(button in BUTTONS) || isOnPage(event) || fills?.onButton || touch.used) return
     // Else the middle button scrolls the page
@@ -591,13 +613,20 @@ export function createControls(
       if (!locked()) startTurning()
       return
     }
-    click(button, true)
+    const { altKey, ctrlKey, shiftKey } = event
+    click(button, true, altKey && !ctrlKey && !shiftKey && isAtOnce(game))
     if (button === MIDDLE && playing()) {
       drags = true
       pointer.wayX = pointer.wayY = 0
     }
   })
-  addEventListener('mouseup', ({ button }) => {
+  addEventListener('mouseup', event => {
+    const { button } = event
+    const key = keyOfButton(event)
+    if (key) {
+      if (playing()) event.preventDefault()
+      return release({ code: key.code, preventDefault() {} })
+    }
     // One that went down near the land comes up for the engine
     if (globe && button !== MIDDLE && !buttons.has(button)) {
       const { ground } = globe.moved ? {} : picture.pick(globe.x, globe.y)
@@ -632,6 +661,8 @@ export function createControls(
     wheel.time = timeStamp
     if (interfaces.wheel(way * unit, notchesOf(way, rested)) || locked()) return
     if (camera.isFree) return camera.turnWheel(way, ctrlKey, landUnder(rested))
+    // The finger that holds the wheel down turns it by accident
+    if (drags) return
     if (deltaY * wheel.way < 0 || (wheel.done && rested)) {
       wheel.way = 0
       wheel.done = false
@@ -684,6 +715,8 @@ export function createControls(
     touch.mission()
     camera.mission()
     dropCast(game)
+    people.forget()
+    tookDown = false
     buttons.clear()
     pressed = undefined
     globe = undefined
@@ -704,6 +737,18 @@ export function createControls(
     },
     set edge(wanted) {
       scrolls = wanted
+    },
+    get originalCamera() {
+      return camera.isOriginal
+    },
+    set originalCamera(wanted) {
+      camera.isOriginal = wanted
+    },
+    get dragSpeed() {
+      return dragSpeed
+    },
+    set dragSpeed(wanted) {
+      dragSpeed = wanted
     },
     ownKeys,
     actions,
@@ -732,7 +777,9 @@ export function createControls(
       // The engine says in the next tick whether it is a drag, and which one
       const moves = free && (drags || pointer.wayX || pointer.wayY)
       const drag = moves ? globals.camera_drag : NO_DRAG
-      camera.move(dt, bits, drag as Drag, pointer.wayX, pointer.wayY)
+      // The original counts pixels, and has more of them where more of the world is seen
+      const far = dragSpeed * size.seen
+      camera.move(dt, bits, drag as Drag, pointer.wayX * far, pointer.wayY * far)
       if (drag || !drags) pointer.wayX = pointer.wayY = 0
     },
 
@@ -755,6 +802,7 @@ export function createControls(
       before = now
       // From a button of the control panel, or from others since the last tick
       carryOut(game)
+      people.step()
       while (waiting.length && !holdsCast(game)) {
         const event = waiting[0]!
         const { at, code, down, last } = event
@@ -801,7 +849,7 @@ export function createControls(
 }
 
 /** Shift, Ctrl and Alt as in `key_binding.modifiers`. */
-const heldWith = ({ shiftKey, ctrlKey, altKey }: KeyboardEvent) =>
+const heldWith = ({ shiftKey, ctrlKey, altKey }: KeyPress) =>
   Number(shiftKey) + 2 * Number(ctrlKey) + 4 * Number(altKey)
 
 /** A coordinate of the pointer. On the edge the engine scrolls, so only a real one counts. */

@@ -4,9 +4,9 @@
  */
 import type { Game } from '../../bridge/game.ts'
 import type { Records } from '../../bridge/names.ts'
-import type { OwnKeys } from '../parts.ts'
-import type { OwnActions } from './actions.ts'
-import { hears, type Keys, NO_KEY } from './keys.ts'
+import type { KeyPress, OwnKeys } from '../parts.ts'
+import { nameOf as keyName, type OwnActions } from './actions.ts'
+import { BUTTONS, hears, type Keys, NO_KEY } from './keys.ts'
 
 /** Where the browser keeps them. */
 const PLACE = 'own keys'
@@ -64,7 +64,7 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
         HELD.some(held => hears(one, held) && hears(wanted, held))
     )
 
-  /** W, A, S and D move the camera again, so what was on them gets back what it had at first. */
+  /** Other keys move the camera now, so what was on them gets back what it had at first. */
   function putBack() {
     for (const row of rows()) {
       const first = defaults.get(row.action)!
@@ -110,10 +110,11 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
   function keyOf(row: Row): string {
     const code = keys.codeOf(row)
     if (code === NO_KEY || !keys.reaches(code)) return ''
+    const button = Object.keys(BUTTONS).find(one => BUTTONS[one] === code)
     const names = engine.address('key_names')
     const name = engine.data.getInt16(names + 2 * keys.pressed(code), true)
     const needed = MODIFIERS.filter((_, i) => (row.modifiers >> i) & 1)
-    const word = name < 0 ? game.text(-name) : String.fromCharCode(name)
+    const word = button ?? (name < 0 ? game.text(-name) : String.fromCharCode(name))
     return [...needed, capital(word)].join(' ')
   }
 
@@ -150,11 +151,22 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
       const place = own.length > 1 ? own : `${/\d/.test(own) ? 'Digit' : 'Key'}${own}`
       const held = MODIFIERS.reduce((sum, one, i) => sum | (Number(words.includes(one)) << i), 0)
       const code = keys.heard(place, own)
-      return keys.isOurs(place, held) || (code !== undefined && isHeard(code, held))
+      return keys.isOurs(place) || (code !== undefined && isHeard(code, held))
     }
+
+  /** The camera gets this key, unless something else is on it. */
+  function moveWith(action: Parameters<typeof keys.moves.change>[0], event: KeyPress): boolean {
+    const uses = (key: string) => actions?.uses(key) ?? false
+    if (!keys.canMove(event, letter => uses(letter.toUpperCase())) || uses(keyName(event)))
+      return false
+    keys.moves.change(action, event)
+    putBack()
+    return true
+  }
 
   return {
     list: () => [
+      ...keys.moves.list(),
       ...rows().map(row => ({
         action: row.action,
         // Most are like TOGGLE_VIEW
@@ -164,6 +176,7 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
       ...(actions?.keys() ?? []),
     ],
     change(action, event) {
+      if (keys.moves.has(action)) return moveWith(action, event)
       const { code: place, key, shiftKey, ctrlKey, altKey, metaKey } = event
       const code = keys.heard(place, key)
       if (code === undefined) return false
@@ -181,6 +194,10 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
       return row !== undefined && !actions?.find(event) && change(row, code, needed)
     },
     clear(action) {
+      if (keys.moves.has(action)) {
+        keys.moves.clear(action)
+        return putBack()
+      }
       if (typeof action === 'string') return actions?.clear(action)
       const row = rows().find(one => one.action === action)
       if (!row) return
@@ -188,6 +205,7 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
       keep()
     },
     reset() {
+      keys.moves.reset()
       for (const row of rows()) Object.assign(row, defaults.get(row.action))
       keep()
       actions?.reset()

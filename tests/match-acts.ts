@@ -179,6 +179,29 @@ export function acts(hand: Hand): Record<string, Act> {
     'release guards': [() => key('N'), 'release guards', 'nothing'],
     'call to arms': [() => key('B'), 'to arms', 'nothing'],
 
+    // As in version 1.5
+    'let one go': [
+      () => (drag([-5, 10], [1, 13]), hand.ownKey('deselect one')),
+      'box; choose in panel warrior',
+      'chosen preacher+spy',
+    ],
+    'let five go': [
+      () => (drag([-5, 10], [1, 13]), hand.ownKey('deselect several')),
+      'box; choose in panel warrior; choose in panel preacher; choose in panel spy; let go',
+      'nothing',
+    ],
+    'take a building down with a key': [
+      () => (point('hut'), run(150), hand.ownKey('take down')),
+      'tear down hut',
+      'nothing',
+    ],
+    'and with Alt': [withKey('Alt', () => click('hut')), 'tear down hut', 'nothing'],
+    'and go on with it': [
+      () => holding('Alt', () => (click('hut'), click('hut'))),
+      'tear down hut; tear down hut',
+      'nothing',
+    ],
+
     // People are chosen
     'one more': [
       () => (click('brave'), holding('Ctrl', () => click('warrior'))),

@@ -55,6 +55,8 @@ Before a game it stands below the title. During a mission it stands on the left 
 | Direct3D Options | gone |
 | No row: quiet mode (`session_flags_2` 8), game speed, scrolling at the edge, own keys | Hints and alarms, Speed, Edge scrolling, Keys |
 
+**Camera** on Controls is only there with 2D-HD. Free is its own zoom, Original has the views of 1998 (`controls.md`, 2.6). A look does not change it, because it belongs to the hands.
+
 **Gameplay** on Game is the choice between Original and Improved (`improved`, bit 0x40000000 of `session_flags_2`, which the original never reads). Improved is the standard. It repairs bugs that can stop a game: `engine/README.md`, "Where the two may differ". And orders happen at once, not with the turns: `app/docs/controls.md`, chapter 4.1. Recorded games keep it with the other bits. The speed test, recordings that do not name it and the judge play without it.
 
 **A new player is asked first** (`app/windows/first/`): Classic or Modern graphics, that is the look Original or 2D-HD, and then the gameplay. New is a browser that keeps no setting yet. He is asked before whatever he came for: the title page, a mission in the address, the link of a match. Nobody is asked before a scene, a recorded game or a speed test, when he comes back into a room or a match where he has been, or while a program drives the page (`navigator.webdriver`, or `?nowelcome` in the address). `?welcome` asks again. If a file of it does not come, the game comes without it.

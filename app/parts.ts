@@ -503,6 +503,10 @@ export interface Controls extends Part {
   originalKeys: boolean
   /** Whether the edge of the screen scrolls: always, only if the page fills the screen, or never. */
   edge: 'on' | 'full' | 'off'
+  /** The views of the original, also where the player could zoom without steps, as in 2D-HD. */
+  originalCamera: boolean
+  /** How far the view goes while the middle button drags it, 1 as in the original. */
+  dragSpeed: number
   readonly ownKeys: OwnKeys
   /** Another window is in front: the game stands still, unless others play too. */
   readonly away: boolean
@@ -638,6 +642,12 @@ export type ArtName =
   | 'handle'
   | 'handle-lit'
 
+/** A key that goes down, or a button at the side of a mouse, see app/mouse-keys.ts. */
+export type KeyPress = Pick<
+  KeyboardEvent,
+  'code' | 'key' | 'shiftKey' | 'ctrlKey' | 'altKey' | 'metaKey'
+>
+
 /** The keys of the player's own, for the page that changes them. */
 export interface OwnKeys {
   /**
@@ -646,7 +656,7 @@ export interface OwnKeys {
    */
   list(): readonly { action: number | string; name: string; key: string; group?: string }[]
   /** False: this key cannot be had. Who had it gets the one that is free now. */
-  change(action: number | string, event: KeyboardEvent): boolean
+  change(action: number | string, event: KeyPress): boolean
   /** It has no key any more. */
   clear(action: number | string): void
   reset(): void

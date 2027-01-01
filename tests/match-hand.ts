@@ -325,8 +325,9 @@ export async function createHand() {
       return (last = { [what]: id, ground: { x, y } })
     }
   }
+  let altKey = false
   const mouse = (down: boolean, button = LEFT) =>
-    page.fire(down ? 'mousedown' : 'mouseup', { button })
+    page.fire(down ? 'mousedown' : 'mouseup', { button, altKey })
   function fire(key: string, down: boolean) {
     const code = key.length > 1 ? key : /\d/.test(key) ? `Digit${key}` : `Key${key}`
     page.fire(down ? 'keydown' : 'keyup', { code: MODIFIERS[key] ?? code, key })
@@ -349,7 +350,9 @@ export async function createHand() {
   function holding(keys: string, act: () => void) {
     const all = keys.split('+')
     for (const key of all) fire(key, true)
+    altKey = all.includes('Alt')
     act()
+    altKey = false
     for (const key of all) fire(key, false)
     run(REST)
   }

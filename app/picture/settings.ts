@@ -142,7 +142,7 @@ export function graphicsSettings(picture: Picture, pace?: Pace): Setting[] {
       page: PAGE,
       group: WORLD,
       label: 'View',
-      hint: 'How much of the world fits on the screen. The original showed more with a higher resolution.',
+      hint: 'How much of the world fits on the screen, as with the resolutions of the original: 800 x 600 is 125 %, 1024 x 768 is 160 % and 1280 x 1024 is 200 %.',
       range: {
         from: 1,
         to: 2,

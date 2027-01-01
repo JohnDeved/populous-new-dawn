@@ -262,6 +262,15 @@ test('two spells never have the same key after a reload', () => {
     assert.deepEqual(keys(), ['7', 'W'])
     actions.reset()
     assert.deepEqual(keys(), ['', '7'])
+    // A new action that comes before it does not take the key that the player has chosen
+    kept['mod keys'] = JSON.stringify({ blast: 'U' })
+    const later = new OwnActions()
+    later.bind('deselect one', { label: '', key: 'U' })
+    later.bind('blast', { label: '', key: '' })
+    const both = () => later.keys().map(({ key }) => key)
+    assert.deepEqual(both(), ['', 'U'])
+    later.gameHasOtherKeys()
+    assert.deepEqual(both(), ['', 'U'])
   } finally {
     if (before) Object.defineProperty(globalThis, 'localStorage', before)
   }
@@ -273,10 +282,12 @@ test('Command is Ctrl here too', { skip }, async () => {
   assert.equal(nameOf(controls, 'Hut').key, 'Ctrl+B')
 })
 
-test('the first keys of spells are not free for a mod', { skip }, async () => {
+test('the first keys of our own actions are not free for a mod', { skip }, async () => {
   const { controls } = await mission()
-  controls.actions!.bind('mine', { label: 'Mine', key: '7' })
-  assert.equal(nameOf(controls, 'Mine').key, '')
+  for (const key of ['7', 'T', 'F', 'U', 'K']) {
+    controls.actions!.bind('mine', { label: 'Mine', key })
+    assert.equal(nameOf(controls, 'Mine').key, '', key)
+  }
 })
 
 test('all spells and buildings have a name of their own', { skip }, async () => {

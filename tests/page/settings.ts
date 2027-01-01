@@ -549,7 +549,7 @@ if (runs('keys')) {
     force: true,
   })
   await page.keyboard.press('ArrowUp')
-  say((await row()) === 'Edge scrolling', 'from a grey one to the row before', await row())
+  say((await row()) === 'Drag speed', 'from a grey one to the row before', await row())
 
   // The scroll bar
   const top = () => page.evaluate(() => document.querySelector('.pop-list > div')!.scrollTop)
@@ -586,12 +586,12 @@ if (runs('keys')) {
   say((await field('Pause').textContent()) === 'Key or', 'a key field waits')
   await page.keyboard.press('ArrowUp')
   say((await field('Pause').textContent()) === 'Taken', 'the camera keeps its keys')
-  await page.keyboard.press('u')
-  say((await field('Pause').textContent()) === 'U', 'U can be had')
+  await page.keyboard.press('o')
+  say((await field('Pause').textContent()) === 'O', 'O can be had')
   await page.screenshot({ path: 'work/settings-own-keys.png' })
   await field('Pause').click()
   await page.keyboard.press('Escape')
-  say((await field('Pause').textContent()) === 'U', 'Esc gives up, and the page stays')
+  say((await field('Pause').textContent()) === 'O', 'Esc gives up, and the page stays')
   // B goes from Call To Arms to the hut. The first time with the mouse, then with the keys
   await field('Hut').click()
   await page.keyboard.press('b')
@@ -648,12 +648,12 @@ if (runs('keys')) {
     await page.waitForTimeout(400)
   }
   await close()
-  say((await pauses('u')) && !(await pauses('p')), 'Pause is on U')
+  say((await pauses('o')) && !(await pauses('p')), 'Pause is on O')
   await load(page, 1)
   await pause(page)
   await page.keyboard.press('Escape')
   await page.waitForTimeout(400)
-  say(await pauses('u'), 'Pause is on U after a reload')
+  say(await pauses('o'), 'Pause is on O after a reload')
   await pause(page)
   await openOptions(page, false)
   await press(page, '.pop-tabs button', 'Controls', false)
@@ -661,7 +661,7 @@ if (runs('keys')) {
   say((await field('Pause').textContent()) === 'P', 'Reset gives it back')
   say((await field('Call to arms').textContent()) === 'B', 'and what had none')
   await close()
-  say((await pauses('p')) && !(await pauses('u')), 'Pause is on P')
+  say((await pauses('p')) && !(await pauses('o')), 'Pause is on P')
   await page.context().close()
 }
 

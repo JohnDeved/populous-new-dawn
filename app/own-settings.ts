@@ -219,7 +219,7 @@ const SAME_FOR_ALL = 'The same for all players in a match.'
 export interface Wishes {
   game: Game
   settings: Settings
-  controls: Pick<Controls, 'originalKeys' | 'edge'>
+  controls: Pick<Controls, 'originalKeys' | 'originalCamera' | 'edge' | 'dragSpeed'>
   sound: Pick<Sound, 'behind'>
   /** Of what fingers press, 1 for the usual size. */
   size(of: number): void
@@ -290,11 +290,25 @@ export function addSettings(wishes: Wishes): Part {
   })
 
   settings.add({
+    name: 'original camera',
+    page: 'Controls',
+    group: 'Camera',
+    label: 'Camera',
+    hint: 'Original has the fixed views and the calm horizon of 1998. The other looks always have them.',
+    choices: [
+      [false, 'Free'],
+      [true, 'Original'],
+    ],
+    standard: false,
+    set: value => void (controls.originalCamera = value),
+    shown: value => value('2d-hd') !== 'off',
+  })
+  settings.add({
     name: 'original keys',
     page: 'Controls',
     group: 'Camera',
     label: 'Move with',
-    hint: 'The arrows always move it. With the original keys S is for statistics and D scatters.',
+    hint: 'The arrows always move it, and below you can choose other keys. With the original keys S is for statistics and D scatters.',
     choices: [
       [false, 'W A S D'],
       [true, 'Original keys'],
@@ -318,6 +332,16 @@ export function addSettings(wishes: Wishes): Part {
     set: value => void (controls.edge = value),
   })
   settings.add({
+    name: 'drag speed',
+    page: 'Controls',
+    group: 'Camera',
+    label: 'Drag speed',
+    hint: 'How far the view goes while you hold the mouse wheel down and move.',
+    range: { from: 0.5, to: 3, step: 0.1, show: value => `${Math.round(100 * value)} %` },
+    standard: 1,
+    set: value => void (controls.dragSpeed = value),
+  })
+  settings.add({
     name: 'touch size',
     page: 'Controls',
     group: 'Touch',
@@ -333,7 +357,7 @@ export function addSettings(wishes: Wishes): Part {
     page: 'Graphics',
     group: 'Screen',
     label: 'Full screen',
-    hint: 'Also with F.',
+    hint: 'It also has a key, see Controls.',
     standard: false,
     set(value: boolean) {
       // A browser only does it for a click or a key, not when the page starts

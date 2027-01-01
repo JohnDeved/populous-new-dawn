@@ -102,6 +102,8 @@ export class SpeedTest implements Controls, Hand {
   readonly away = false
   originalKeys = false
   edge = 'off' as const
+  originalCamera = false
+  dragSpeed = 1
   readonly ownKeys = { list: () => [], change: () => false, clear() {}, reset() {} }
   readonly fingers = false
   readonly game: Game

@@ -491,7 +491,7 @@ async function start() {
     camera.follow(guide?.look, guide?.seat)
     const view = camera.at(tickPart, turnPart)
     const { seen, hd } = picture.looks
-    camera.isFree = hd !== 'off' && !look.exact
+    camera.isFree = hd !== 'off' && !look.exact && !camera.isOriginal
     const screen = screenOf(window, {
       // The other screens are always as large as they can be, as in the original
       ...(playing && {
