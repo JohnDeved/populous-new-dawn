@@ -21,7 +21,8 @@ import {
   type Still,
   untimed,
 } from './speedreport.ts'
-import type { Hand, Station } from './stations.ts'
+import { crowd, Hand } from './crowd.ts'
+import type { Station } from './stations.ts'
 
 /** Ticks: a scene settles down, then it is measured. 40 are a second. */
 const [SETTLES, HOLDS] = [60, 160]
@@ -43,8 +44,6 @@ const [WIDEST, QUALITY] = [1600, 0.85]
 
 /** Cells. */
 const CELL = 512
-/** `object.class` of people. */
-const PERSON = 1
 /** Bits of `input_lock_owners`: a flight of the camera. */
 const FLIES = 0xc0
 /**
@@ -97,7 +96,7 @@ const resolutionOf = ({ looks, autoSharpness }: Picture) =>
  * The same short games on every machine, in place of the player's hands. It counts ticks and not
  * time, so a slow machine plays the same games, only longer.
  */
-export class SpeedTest implements Controls, Hand {
+export class SpeedTest implements Controls {
   /** It goes on without a player. */
   readonly away = false
   originalKeys = false
@@ -122,8 +121,7 @@ export class SpeedTest implements Controls, Hand {
   /** The state of the engine before the first scene. */
   private readonly before: Copy
   private watch: Watch | undefined
-  /** Memory of the engine for a place on the map. */
-  private readonly place: number
+  private readonly hand: Hand
   private readonly box = createBox()
   private readonly says = addText(this.box)
   private station: Station
@@ -145,7 +143,7 @@ export class SpeedTest implements Controls, Hand {
     this.needs = needs
     this.game = needs.game
     this.station = needs.stations[0]!
-    this.place = needs.game.engine.allocate(8)
+    this.hand = new Hand(needs.game)
     this.before = new Copy(needs.game)
   }
 
@@ -228,6 +226,7 @@ export class SpeedTest implements Controls, Hand {
     // Blue still counts as attacked, and the same battle goes another way
     this.before.put()
     setUp(needs.game, { frames: 0, milliseconds: 0 })
+    needs.game.crowd = Boolean(station.crowd)
     await needs.play(station.mission)
     const loaded = performance.now()
     // `deliver` counts its ticks
@@ -283,12 +282,13 @@ export class SpeedTest implements Controls, Hand {
       const { player } = game
       const { at } = station
       if (at) {
-        this.point(at[0], at[1])
-        game.engine.call('request_camera_focus', this.place, at[2], 1)
+        this.hand.point(at[0], at[1])
+        game.engine.call('request_camera_focus', this.hand.place, at[2], 1)
       }
       const cell = (place: number) => (place & 0xffff) / CELL
       const [x, y] = at ?? [cell(player.camera_x), cell(player.camera_y)]
-      station.begin?.(this, x, y)
+      station.begin?.(this.hand, x, y)
+      if (station.crowd) crowd(this.hand, station.crowd, x, y)
     }
     if (station.look === '2D-HD') this.lead(tick)
     station.move?.(game)
@@ -309,27 +309,6 @@ export class SpeedTest implements Controls, Hand {
     needs.camera.zoom.go(target, tick && typeof zoom !== 'number' ? SOFT : 0)
     needs.picture.sky.runs = false
     needs.picture.sky.hour = hour
-  }
-
-  create(model: number, tribe: number, x: number, y: number): void {
-    this.point(x, y)
-    this.game.engine.call('create_object', PERSON, model, tribe, this.place)
-  }
-
-  cast(spell: number, x: number, y: number): void {
-    const { place } = this
-    this.point(x, y)
-    this.game.engine.call('create_spell_effects', spell, 1, place, place, place)
-  }
-
-  /** Writes a place into the memory of the engine, on the ground. */
-  private point(x: number, y: number): void {
-    const { place } = this
-    const { engine } = this.game
-    engine.data.setUint16(place, x * CELL, true)
-    engine.data.setUint16(place + 2, y * CELL, true)
-    const height = engine.call('calc_point_height', (x * CELL) & 0xffff, (y * CELL) & 0xffff)
-    engine.data.setUint16(place + 4, height, true)
   }
 
   /** The last picture once more, in a new moment without time. */

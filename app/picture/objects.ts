@@ -1,4 +1,4 @@
-import type { Game } from '../../bridge/game.ts'
+import { type Game, MOST_OBJECTS as IDS } from '../../bridge/game.ts'
 import type { Part } from '../parts.ts'
 import { offsets } from './banks.ts'
 import type { Stage } from './stage.ts'
@@ -8,8 +8,6 @@ import { cellOf, REACH } from './view.ts'
 const CELLS = 128
 /** Numbers of a frame. */
 export const FRAME = 6
-/** Ids of objects are smaller than this. */
-const IDS = 2000
 /** Farther than this in a turn is a jump: three cells. The shots of spells fly 1400. */
 const JUMP = 1536
 
@@ -24,8 +22,12 @@ const AT_PLACE = (1 << DEBRIS) | (1 << INSECTS) | (1 << FROM_BELOW) | (1 << TORN
 const [HIDDEN, UPRIGHT, OWN_SCALE] = [0x10, 0x20, 0x200]
 /** Fields of a model without a name in the record `object`. */
 const [SCALE, TILT, ROLL] = [0x68, 0x6c, 0x6e]
+/** See `Things.crowd`, and the seconds in which it comes or goes. */
+const [CROWD, FOLLOWS] = [[800, 1200], 1] as const
 /** `object.class` of sparks and the like. Their records are used again in the same turn. */
 const SPARK = 7
+/** `object.model` of the dust that fighting people raise, and of eight puffs so many are left out in a crowd. */
+const [DUST, TOO_MANY] = [3, 6]
 /** `object.flags3`: moves smoothly between two turns. */
 const SMOOTH = 0x100
 /** `level_flags`: only cells with the flag are seen. */
@@ -39,16 +41,25 @@ const SEEN = 8
  */
 export class Things {
   count = 0
+  /** So many of them are people. */
+  private people = 0
+  /** In an array, because a fraction in a field is garbage. */
+  private readonly much = new Float64Array(1)
   /** Address of the object, its id, how it is drawn, its draw type's address, and `cellOf`. */
   address = new Int32Array(512)
   id = new Uint16Array(512)
   kind = new Uint8Array(512)
   type = new Int32Array(512)
   cell = new Uint16Array(512)
-  /** Where a person or effect was painted last, see `painted`. */
-  frame = new Float32Array(512 * FRAME)
-  /** Counts up whenever the list was made anew. */
+  /** See `frame`. */
+  private frames = new Float32Array(512 * FRAME)
+  /** Works out the frames of those whom the graphics card has placed. */
+  private owed: (() => void) | undefined
+  /** Counts up whenever the list was made anew, or what is in it has gone on. */
   version = 0
+  /** Counts up after each turn, and if somebody else is there or in another cell. Most ticks change neither. */
+  moves = 0
+  private hasMoved = false
 
   /** By id: where the object is at the end of the shown turn, and its way in that turn. */
   readonly x = new Float32Array(IDS)
@@ -80,9 +91,13 @@ export class Things {
   shownTurn = 0
   /** No turn has come since: everything stands, for example in a pause. */
   stands = false
-  /** Turns that the engine is ahead of the places here: 1 for a moment after each turn. */
+  /** Turns that the engine is ahead of the places here: 1 for a moment after each turn, with a crowd for up to two ticks. */
   ahead = 0
   private stale = true
+  /** The same things are there, but their animations have gone on. */
+  private goesOn = false
+  /** So many were in the game after the last tick. */
+  private objects = 0
   private cellX = 0
   private cellY = 0
   private readonly around = circle(REACH)
@@ -98,17 +113,65 @@ export class Things {
     this.types = game.engine.address('draw_types')
   }
 
+  /**
+   * How much of a crowd is around the camera: 0 up to 800 people, 1 from 1200 on. There people lose little things that
+   * nobody misses among so many, and they fade, so that nobody sees them go.
+   */
+  get crowd(): number {
+    return this.much[0]!
+  }
+
+  /** A picture comes so many seconds after the last one. The crowd follows slowly, or things would jump with the camera. */
+  follow(dt: number): void {
+    const { much, people } = this
+    const wanted = Math.min(Math.max((people - CROWD[0]) / (CROWD[1] - CROWD[0]), 0), 1)
+    const most = dt / FOLLOWS
+    much[0] = Math.min(Math.max(wanted, much[0]! - most), much[0]! + most)
+  }
+
+  /**
+   * Counts up three times in a turn, and once in a whole crowd (`crowd` 1). What many people make dear, and what nobody
+   * sees move from picture to picture, is only done then. With 60 pictures a second or more that is never in the one
+   * after a turn, which has most to do.
+   */
+  beat(turnPart: number): number {
+    const early = Number(turnPart >= 0.2)
+    // A crowd is shown a tick later, and the engine works on the next turn from about the middle of this one on
+    if (this.crowd === 1) return 3 * (this.shownTurn + early)
+    return 3 * this.shownTurn + early + Number(turnPart >= 0.5) + Number(turnPart >= 0.8)
+  }
+
   /** A new mission: forget all places. */
   mission(): void {
     this.known.fill(0)
+    this.much[0] = 0
     this.shownTurn = -1
     this.turn()
   }
 
   /** The engine has moved on. */
   tick(): void {
-    this.stale = true
     this.ahead = this.game.state.turn - this.shownTurn
+    const { object_count, secondary_object_count } = this.game.globals
+    const many = object_count + secondary_object_count
+    // Between two turns a click can make something, such as a plan
+    const isNew = !this.ahead && many !== this.objects
+    this.objects = many
+    // In a crowd what a turn has changed can wait for `turn`. It follows a tick later, and makes the list anew
+    if (this.crowd === 1 && !isNew) this.goesOn = true
+    else this.stale = true
+  }
+
+  /** The list stays, only who does not exist any more is nothing. */
+  private forgetGone(): void {
+    const { count, id, address, kind, known } = this
+    const { data } = this.game.engine
+    const table = this.game.globals.object_by_id
+    for (let i = 0; i < count; i++) {
+      const at = address[i]!
+      const isSame = data.getUint32(table + 4 * id[i]!, true) === at
+      if (!isSame || known[id[i]!] !== this.keyOf(at)) kind[i] = 0
+    }
   }
 
   /** The shown time has reached the last turn: take over where everything goes. */
@@ -121,12 +184,12 @@ export class Things {
     this.ahead = 0
     const { data } = this.game.engine
     const table = this.game.globals.object_by_id
-    for (let id = 1; id < IDS; id++) {
+    for (let id = 1, end = this.game.objects; id < end; id++) {
       const address = data.getUint32(table + 4 * id, true)
       if (address) this.take(id, address, several)
       else this.known[id] = 0
     }
-    this.stale = true
+    this.stale = this.hasMoved = true
   }
 
   /** No turn was played, as in a pause: everything stays at the end of its way. */
@@ -134,7 +197,7 @@ export class Things {
     this.stands = true
     const { dx, dy, dheight, dangle, dtilt, droll, dscale } = this
     for (const way of [dx, dy, dheight, dangle, dtilt, droll, dscale]) way.fill(0)
-    this.stale = true
+    this.stale = this.hasMoved = true
   }
 
   /** Where an object is shown, found by `locate`. An array, because fractions in fields are garbage. */
@@ -171,7 +234,7 @@ export class Things {
     bucket: number,
     share: number
   ): void {
-    const { frame } = this
+    const { frames: frame } = this
     const at = FRAME * i
     frame[at] = x
     frame[at + 1] = y
@@ -181,23 +244,45 @@ export class Things {
     frame[at + 5] = share
   }
 
+  /** Where each person or effect was painted last, see `painted`. */
+  get frame(): Float32Array {
+    const { owed } = this
+    this.owed = undefined
+    owed?.()
+    return this.frames
+  }
+
+  /** Some frames are only worked out if somebody asks for them in this picture: this does it. */
+  owe(frames: () => void): void {
+    this.owed = frames
+  }
+
   /** A new picture begins. */
   clear(): void {
-    this.frame.fill(0, 0, FRAME * this.count)
+    this.owed = undefined
+    this.frames.fill(0, 0, FRAME * this.count)
   }
 
   /** Make the list for the cell under the camera, if something has changed. */
   gather(cellX: number, cellY: number): void {
-    if (!this.stale && cellX === this.cellX && cellY === this.cellY) return
-    this.stale = false
+    if (!this.stale && cellX === this.cellX && cellY === this.cellY) {
+      if (this.goesOn) this.version++
+      // In a crowd a turn is played in parts, and not only in ticks
+      if (this.goesOn || (this.ahead && this.crowd === 1)) this.forgetGone()
+      this.goesOn = false
+      return
+    }
+    this.stale = this.goesOn = false
     this.cellX = cellX
     this.cellY = cellY
     this.version++
-    this.count = 0
+    const before = this.count
+    this.count = this.people = 0
     const { game, at, around, types, isDrawn } = this
     const { data, bytes } = game.engine
     const cells = game.state.cells
     const table = game.globals.object_by_id
+    const missing = TOO_MANY * this.crowd
     const fog = bytes[game.engine.address('level_flags')]! & FOG
     for (let i = 0; i < around.length; i += 2) {
       const column = (cellX + around[i]! + CELLS) & (CELLS - 1)
@@ -213,7 +298,11 @@ export class Things {
         const next = data.getUint16(address + at.cell_next, true)
         let type = types + bytes[address + at.draw_type]! * DRAW_TYPE
         let kind = bytes[type]!
-        if (!(data.getUint16(address + at.render_flags, true) & HIDDEN)) {
+        const isOut =
+          id % 8 < missing &&
+          bytes[address + at.class] === SPARK &&
+          bytes[address + at.model] === DUST
+        if (!isOut && !(data.getUint16(address + at.render_flags, true) & HIDDEN)) {
           if (kind === LINKED) {
             // Shows the model of another object, for example of a vehicle that carries it
             id = data.getUint16(address + LINK, true)
@@ -226,14 +315,20 @@ export class Things {
         id = next
       }
     }
+    if (this.hasMoved || this.count !== before) this.moves++
+    this.hasMoved = false
   }
 
   private add(id: number, address: number, kind: number, type: number, cell: number): void {
     if (this.known[id] !== this.keyOf(address) || this.hasJumped(id, address)) {
       this.take(id, address, false)
+      this.hasMoved = true
     }
     if (this.count === this.id.length) this.grow()
     const i = this.count++
+    if (kind === PERSON) this.people++
+    if (this.address[i] !== address || this.cell[i] !== cell || this.kind[i] !== kind)
+      this.hasMoved = true
     this.id[i] = id
     this.address[i] = address
     this.kind[i] = kind
@@ -333,7 +428,7 @@ export class Things {
     this.kind = twice(this.kind)
     this.type = twice(this.type)
     this.cell = twice(this.cell)
-    this.frame = twice(this.frame)
+    this.frames = twice(this.frames)
   }
 }
 
@@ -371,8 +466,9 @@ export function objects({ banks, sorted, things, view }: Stage): Part {
       things.tick()
     },
     turn: () => things.turn(),
-    draw() {
+    draw({ dt }) {
       things.gather(view.cell.value.x, view.cell.value.y)
+      things.follow(dt)
       things.clear()
       sorted.clear()
     },

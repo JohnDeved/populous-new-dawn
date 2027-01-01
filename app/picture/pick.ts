@@ -160,6 +160,7 @@ export class Pointer {
   /** Can the pointer be on this thing, and has it not gone since the last picture? */
   private isPointed(i: number): boolean {
     const { things, game } = this.stage
+    if (!things.kind[i]) return false
     const { data } = game.engine
     const address = things.address[i]!
     if (data.getUint32(game.globals.object_by_id + 4 * things.id[i]!, true) !== address)

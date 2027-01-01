@@ -16,6 +16,7 @@ import {
   BOX_CLOSES,
   BOX_OPENS,
   CREDITS,
+  CROWD,
   CHEATS_ON,
   GLOBE,
   isBookOpen,
@@ -85,11 +86,18 @@ const TILED_LAND = 3
 const [BOX_BEGINS, BOX_ENDS] = [0x6a, 0x6c]
 /** Bit of `load_level_flags`: the ground shakes in this tick. */
 const SHAKES = 0x20
+/** Bit of `level_flags_1`: the objects take their step now, `early_visit`. */
+const STEPS = 0x40
+/** Bytes of `ghost0_mem`. */
+const TABLE = 0x10000
 /** Bytes of the table of moving tiles, `tile_animations`. */
 const TILES_SIZE = 500
 /** Cells from the middle of the map to its edge. */
 const WHOLE_MAP = 64
-const OBJECTS = 2000
+/** Numbers of objects lie below this, in the original and with a crowd: `most_objects`, `most_in_crowd`. */
+const [OBJECTS, IN_CROWD] = [2000, 24_576]
+/** For tables with a place for each object. */
+export const MOST_OBJECTS = IN_CROWD
 /** No `landscape_bank` has this number. */
 const NO_LAND = 0xff
 /** `change_display_setting`: one of the five views of the land. */
@@ -141,6 +149,15 @@ export class Game {
   private readonly readFile: ReadFile
   /** The records of the tribes before the first level. Each level leaves something in them. */
   unusedTribes = new Uint8Array()
+  /**
+   * Missions that `start` begins from now on have room for thousands of people. The original has room for 1,999
+   * objects, trees and houses too. Such a mission cannot be saved. Matches, demos and loaded games never have it.
+   */
+  crowd = false
+  /** With a crowd: into so many parts a turn is divided, see `goOn`. */
+  turnParts = 1
+  /** Address of the object that takes the next step in the turn, while only a part of it is played. */
+  private next = 0
   /** What is being loaded now, such as a mission. */
   private starting: string | undefined
   private readonly input: Input
@@ -219,6 +236,8 @@ export class Game {
   restore(image: Image): void {
     this.engine.reserve(Math.max(...image.map(part => part.address + part.content.length)))
     for (const { address, content } of image) this.engine.bytes.set(content, address)
+    // A memory of the original has this table in another place, see MOVED in engine/wasm.py. It never changes
+    if (!this.object(1)) this.engine.call('init_object_table')
   }
 
   /** Set the memory up as the original does when it starts, from its files. */
@@ -240,6 +259,7 @@ export class Game {
     this.load(`Mission ${mission}`, () => {
       this.endDemo()
       this.input.start()
+      this.setRoom(this.crowd)
       if (how === 'single') {
         this.write('level_number', mission)
         this.run('start_single_level')
@@ -249,6 +269,7 @@ export class Game {
         this.engine.call('start_campaign_level', mission)
         this.engine.call('set_interface_state_2_3', PLAYING)
       }
+      this.beginCrowd()
       // The menu may still be open, over a mission that ends here
       this.run('leave_pause_menu')
       this.engine.call('release_frame_limit', 0xff)
@@ -266,6 +287,7 @@ export class Game {
       // A list that runs already would not begin again
       this.endDemo()
       this.input.start()
+      this.setRoom(false)
       this.engine.call('start_demo', 0)
       this.run('stop_music', 'set_interface_state_3_1')
       this.setUp()
@@ -293,7 +315,7 @@ export class Game {
   }
 
   private setUp(): void {
-    this.run('load_landscape_colors')
+    this.loadColours()
     this.openTiles()
     this.write('landscape_mode', TILED_LAND)
     this.engine.call('update_cell_shading', 0, WHOLE_MAP)
@@ -302,6 +324,28 @@ export class Game {
     this.engine.call('set_draw_mode', this.read('draw_mode'), 0)
     this.run('queue_order_packet', 'clear_staged_packets')
     if (this.read('sound_on')) this.run('turn_sound_on')
+  }
+
+  /** One of the tables lies where a crowd has its orders. Nobody needs that one, and the mission may go on already. */
+  private loadColours(): void {
+    const { engine, isCrowd } = this
+    const table = engine.address('ghost0_mem')
+    const orders = isCrowd && engine.bytes.slice(table, table + TABLE)
+    this.run('load_landscape_colors')
+    if (orders) engine.bytes.set(orders, table)
+  }
+
+  /**
+   * A level has just begun, and its land may have put the table there. Whoever starts a level in another way than `start`
+   * and `restart` has to do this too.
+   */
+  private beginCrowd(): void {
+    if (this.isCrowd) this.run('begin_crowd')
+  }
+
+  /** The mission that runs has room for a crowd. */
+  get isCrowd(): boolean {
+    return this.objects === MOST_OBJECTS
   }
 
   /**
@@ -328,6 +372,7 @@ export class Game {
       this.run('stop_sounds_at_once')
       const { flags } = this.view('level_header', globals.level_header)
       engine.call('start_level', globals.landscape_bank, globals.current_obj_num, flags)
+      this.beginCrowd()
       this.run('clear_pause_text')
       const text = engine.data.getUint32(globals.texts + 4 * GENERATING, true)
       engine.call('show_status_text', text, 16, -1, 0)
@@ -338,6 +383,9 @@ export class Game {
   /** The engine sets up a mission or a demo. */
   private load(what: string, setUp: () => void): void {
     this.starting = what
+    this.next = 0
+    // An error in the step of an object has left it
+    this.globals.level_flags_1 &= ~STEPS
     this.shake = undefined
     this.withoutPanel = false
     try {
@@ -383,6 +431,7 @@ export class Game {
   tick({ turn = false, controls = () => {}, camera = () => this.run(...CAMERA) } = {}): void {
     this.lastScreen = this.globals.interface_state
     if (this.lastScreen !== PLAYING) return this.step(controls)
+    this.finishTurn()
     this.engine.guarded(() => {
       this.beginPicture()
       this.input.open()
@@ -640,11 +689,29 @@ export class Game {
     return address ? this.view(record, address) : undefined
   }
 
+  /** All numbers of objects are smaller. */
+  get objects(): number {
+    return this.globals.session_flags_2 & CROWD ? IN_CROWD : OBJECTS
+  }
+
+  /** Before the engine makes the lists of its objects: whether what comes now has room for a crowd. */
+  setRoom(crowd: boolean): void {
+    const { globals } = this
+    globals.session_flags_2 = (globals.session_flags_2 & ~CROWD) | (crowd ? CROWD : 0)
+  }
+
   /** Visit all objects of a class, or all. */
   each(visit: (object: Records['object']) => void, kind?: number): void {
-    for (let id = 1; id < OBJECTS; id++) {
-      const object = this.object(id)
-      if (object?.class && (!kind || object.class === kind)) visit(object)
+    const [at] = this.engine.description.records.object!.fields.find(
+      ([, , name]) => name === 'class'
+    )!
+    for (let id = 1, end = this.objects; id < end; id++) {
+      // First its class: to make the record of each of thousands takes long
+      // And each time anew where the memory is: `visit` may ask for more of it
+      const { bytes, data } = this.engine
+      const address = data.getUint32(this.globals.object_by_id + 4 * id, true)
+      const own = address && bytes[address + at]!
+      if (own && (!kind || own === kind)) visit(this.view('object', address))
     }
   }
 
@@ -715,8 +782,42 @@ export class Game {
       }
       this.run('step_demo_playback')
       if (!(this.read('session_flags') & NO_SCRIPTS)) this.run('process_tribes')
-      this.run('step_countdown', 'main_loop_inner')
+      this.run('step_countdown')
+      this.finishTurn()
+      if (this.inParts) this.next = this.engine.call('begin_turn', this.partOfTurn)
+      else this.run('main_loop_inner')
     }
+  }
+
+  /** Not if a mod has taken over the turn. */
+  private get inParts(): boolean {
+    const { engine, turnParts } = this
+    if (turnParts < 2 || !this.isCrowd) return false
+    return engine.occupant('main_loop_inner') === engine.original('main_loop_inner')
+  }
+  private get partOfTurn(): number {
+    return Math.ceil(this.globals.object_count / this.turnParts)
+  }
+
+  /**
+   * A turn of thousands takes longer than one picture should. So with a crowd a tick plays only the first part of it,
+   * and each picture until the next one another part. See `turnParts`.
+   */
+  goOn(): void {
+    if (this.next) this.playPart(this.partOfTurn)
+  }
+
+  /** The rest of it, before anything needs the whole turn. */
+  finishTurn(): void {
+    if (this.next) this.playPart(MOST_OBJECTS)
+  }
+
+  private playPart(many: number): void {
+    const { engine, next } = this
+    // If it fails, it is over, and so it is when the mission has gone
+    this.next = 0
+    if (this.globals.interface_state !== PLAYING) return
+    engine.guarded(() => (this.next = engine.call('go_on_with_turn', next, many)))
   }
 
   private run(...names: string[]): void {

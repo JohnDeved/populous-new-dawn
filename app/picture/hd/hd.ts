@@ -758,6 +758,12 @@ export class Hd {
     })()
   }
 
+  /** As `sorted`, for a person who is only his picture. */
+  readonly person = (kind: Node<'float'>, entry: Entry): Node<'vec4'> => {
+    const all = this.card(kind, entry).toVar()
+    return both(all, vec4(entry.distance, 0, 0, 1).mul(all.a))
+  }
+
   /** People, effects and all else in the sorted list. */
   readonly sorted = (kind: Node<'float'>, entry: Entry): Node<'vec4'> => {
     const all = Fn(() => {

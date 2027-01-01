@@ -22,6 +22,7 @@ import { createControls } from './controls/controls.ts'
 import { createNumbers } from './controls/numbers.ts'
 import { listen } from './developer/console.ts'
 import { createSaveList } from './developer/saves.ts'
+import { createCrowd, WIDEST } from './developer/crowd.ts'
 import { createMissions } from './developer/missions.ts'
 import { createPerformance, showPerformance } from './developer/performance.ts'
 import { startOf, unpackMemory } from './developer/recording.ts'
@@ -120,8 +121,12 @@ async function start() {
   const scene = address.get('scene')
   const watched = address.get('watch')
   const recording = watched ? await loadRecording(watched) : undefined
+  /** So many more people, see `createCrowd`. */
+  const crowd = Math.max(Number(address.get('crowd')), 0)
+  const isBattle = crowd > 0 && !address.has('levels') && !address.has('missions')
   /** The mission to begin with. Without a number the program starts with its title page. */
-  const first = recording?.mission ?? (update.comesBack ? 0 : Number(address.get('mission')))
+  const asked = Number(address.get('mission') ?? (isBattle ? WIDEST : 0))
+  const first = recording?.mission ?? (update.comesBack ? 0 : asked)
   /** The campaign goes on from there: the star map comes, and not the mission. */
   const onMap =
     address.has('campaign') &&
@@ -194,6 +199,7 @@ async function start() {
   add('sound', sound)
   if (address.has('state')) add('state', createState(game))
   if (address.has('numbers')) add('numbers', createNumbers())
+  if (crowd && !test && !player) add('crowd', createCrowd(game, crowd))
 
   const watch = createPerformance(game, { picture, interface: interfaces, controls, sound })
   add('performance', watch)
@@ -262,7 +268,8 @@ async function start() {
       steady: Boolean(test ?? player),
     })
   )
-  const isGame = !scene && !test && !player
+  // Nor can a report play a crowd again: it has no place for all of its people
+  const isGame = !scene && !test && !player && !crowd
   /** The last picture, for one that is drawn once more. */
   let shown: Moment | undefined
   const reports = createReports({

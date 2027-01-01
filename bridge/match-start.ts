@@ -58,6 +58,7 @@ export function startMap(game: Game, plan: MatchPlan): void {
   game['load'](`Map ${map}`, () => {
     game.endDemo()
     game['input'].start()
+    game.setRoom(false)
     run('reset_tribe_names')
     for (let tribe = 0; tribe < 4; tribe++) {
       const name = state.tribe_names + tribe * TRIBE_NAME

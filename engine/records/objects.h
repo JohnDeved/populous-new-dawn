@@ -27,6 +27,7 @@ enum class Kind : u8 {
 
 constexpr int object_kinds = 12;
 constexpr int most_objects = 2000;       // with number 0, which is none
+constexpr int most_in_crowd = 24576;     // the same with SessionFlag2::crowd
 constexpr int first_high_object = 640;   // below it lie buildings, plans and trees, whose numbers must be small
 constexpr int first_short_lived = 1840;  // smoke, splashes and the like
 
@@ -110,7 +111,9 @@ enum class Flag4 : u32 {
   keeps_state_on_landing = 0x2000,
   hypnotised = 0x4000,
   unknown_20000 = 0x20000,      // smoke of a flame that still grows
+  newly_converted = 0x40000,    // to this tribe, and not sent home yet
   reserved = 0x100000,          // enough attackers or carriers
+  reserved_by_shooter = 0x200000,
   unknown_400000 = 0x400000,    // what fire and storms leave behind
   may_wade_to_boat = 0x800000,  // people
   wades_from_boat = 0x1000000,  // until he stands on firm ground
@@ -347,6 +350,12 @@ extern "C" {
 
   extern i32 fall_damage;
 }
+
+/**
+ * Ours: the objects of a crowd from number `most_objects` on. They lie behind the memory of the original and behind the
+ * table `object_by_id`, which has another place in the browser because it is longer there, see wasm.py.
+ */
+inline Object *more_objects() { return reinterpret_cast<Object *>(0xd28000); }
 
 /** The object with this number, or none. It may be dead already. */
 inline Object *find(ObjectId id) { return object_by_id[u16(id)]; }

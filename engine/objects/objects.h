@@ -6,6 +6,11 @@
 extern "C" {
   /** One turn. */
   void main_loop_inner();
+#ifdef __wasm__
+  /** Ours, for a crowd: the same turn in parts. So many objects take their step, and who is next comes back. */
+  Object *begin_turn(i32 many);
+  Object *go_on_with_turn(Object *next, i32 many);
+#endif
   /** Build all lists and counts anew, and pay mana every fourth turn. What runs before it sees the last count. */
   void recount_tribes();
   void clear_queued_flags();

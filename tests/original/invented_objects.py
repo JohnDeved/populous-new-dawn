@@ -1,12 +1,13 @@
-"""Situations for invented.py: how objects begin and end, their pictures, triggers with rewards, and guards."""
+"""Situations for invented.py: how objects begin and end, their pictures, triggers with rewards, guards, and places to rest."""
 import struct
+from itertools import islice
 
 import host
 from names import address, offset, size
 from original import OBJECTS, STATE
 from player import BUILDING, PERSON, SCENERY, VEHICLE
 
-GENERAL, EFFECT, HELPER = 6, 7, 10
+GENERAL, EFFECT, PLAN, HELPER = 6, 7, 9, 10
 MODELS = {1: 9, 2: 20, 3: 8, 4: 5, 5: 20, 6: 12, 7: 94, 8: 9, 9: 1, 10: 20, 11: 22}
 # Effects that delete_object knows
 EFFECTS = (3, 0x33, 0x3D, 0x41, 0x4A, 0x4B, 0xB, 0x12, 0x15, 0x1B, 0x20, 0x4F, 1, 34)
@@ -640,4 +641,150 @@ def around_shaman(s):
     s.call('main_loop_inner')
 
 
-TOPICS = dict(objects=objects, triggers=triggers, guards=guards)
+def resting(s):
+    """Places to rest: cells where some or all are taken, steep ground, and anchors within buildings."""
+    begin(s)
+    people = s.objects[PERSON]
+    for _ in range(10):
+        person = s.one(people)
+        home = s.cell(s.one(s.objects[BUILDING])) if s.chance(2) else s.any_cell()
+        s.point(person + offset('person', 'anchor_x'), home)
+        s.set('person', 'heading', person, s.below(2048))
+        s.set('person', 'resting_slot', person, s.below(256))
+        s.set('person', 'physics', person, s.one((s.get('person', 'physics', person), s.below(21))))
+        is_full = s.chance(3)  # but for the last place
+        for i, other in enumerate(s.random.sample(people, min(len(people), s.one((0, 5, 20, 40))))):
+            cell = home if is_full else s.near(home, s.one((0, 2, 4)))
+            move(s, other, cell)
+            s.set('person', 'assignment', other, s.get('person', 'assignment', other) & ~1 | (not s.chance(5)))
+            s.set('person', 'resting_cell', other, cell & 0xFEFE if not s.chance(6) else s.any_cell())
+            s.set('person', 'resting_slot', other, s.below(16) << 4 | (1 + i % 5 if is_full else s.below(8)))
+        s.call('find_resting_slot', person)
+
+
+def limit(s, model, name):
+    """A number of a building's type, or a little less or more."""
+    full = s.get('building_type', name, address('building_types') + model * size('building_type'))
+    return max(full + s.one((-9, -1, -1, 0, 0, 1)), 0)
+
+
+def idle(s):
+    """People without work, with building sites, huts and a home near and far."""
+    begin(s)
+    people = s.objects[PERSON]
+    idle_states = [i for i in range(46) if s.o.u8(address('person_state_types') + 5 * i + 1) & 2]
+    for tribe in range(4):
+        s.set('tribe', 'player_type', s.row('tribes', 'tribe', tribe), s.one((0, 1, 1)))
+    for at in s.random.sample(s.objects[SCENERY], s.one((0, 4, 12))):  # sites
+        building = s.one(s.objects[BUILDING])
+        become(s, at, PLAN, 0, tribe=s.below(4))
+        model = s.one((1, 2, 3, 4, 7, 13))
+        put_fields(s, 'building_plan', at, building_model=model, worker_count=limit(s, model, 'builders_wanted'),
+                   building=s.one((0, 1999, s.ident(building), s.ident(building))))
+        move(s, at, s.any_cell())
+    for at in s.objects[BUILDING]:
+        if not s.chance(3):
+            put_fields(s, 'building', at, state=s.one((1, 1, 2, 2, 2, 3)), inside=limit(s, s.get('building', 'model', at), 'slots'))
+    for _ in range(25):
+        s.set('game_state', 'game_flags', STATE, s.one((0, 0, 0, 4, 0x10, 0x14, 0x14, 0x14, 0x20)))
+        put_global(s, 'load_level_flags', s.one((0, 0, 0, 0x4000000)))
+        person = s.one(people)
+        put_fields(s, 'person', person, model=s.one((1, 2, 2, 2, 2, 3, 4, 5, 6, 7)), idle_turns=s.one((0, 255, 256, 256, 300, 300, 900)),
+                   state=s.one(idle_states) if not s.chance(8) else s.below(46), tribe=s.below(4),
+                   vehicle=0 if not s.chance(10) else 1)
+        s.set('person', 'flags4', person, s.get('person', 'flags4', person) & ~0x40000 | s.one((0, 0, 0x40000)))
+        near = s.one(s.objects[BUILDING] if not s.chance(3) else s.objects[SCENERY])
+        if not s.chance(4):
+            s.set('person', 'tribe', person, s.get('object', 'tribe', near))
+        move(s, person, s.near(s.cell(near), s.one((2, 20, 40, 100))))
+        s.call('find_idle_work', person)
+
+
+def orders(s):
+    """Orders whose target is gone, and buildings that are to be taken apart while people have orders for them."""
+    begin(s)
+    people = s.objects[PERSON]
+    things = people + s.objects[BUILDING] + s.objects[SCENERY]
+    free = iter(ORDERS)  # each only once, or the count of them would be wrong
+    for _ in range(6):
+        building = s.one(s.objects[BUILDING])
+        for number in islice(free, s.one((1, 4, 12))):
+            person, target = s.one(people), building if s.chance(3) else s.one(things)
+            command = s.one((3, 6, 6, 7, 7, 8, 10, 10, 11, 11, 19, 22, 25, 25, 26, 27, 27, 28))
+            order(s, number, command, 0, person)
+            at = s.row('orders', 'order', number)
+            place = s.cell(target) if not s.chance(4) else s.any_cell()
+            put_fields(s, 'order', at, flags=s.one((0, 0, 0, 1, 0x20)), a=s.ident(target), b=place & 0xFEFE,
+                       references=s.one((1, 1, 2, 3)))
+            if command in (11, 25):
+                put_fields(s, 'order', at, a=place & 0xFEFE)
+                if s.chance(2):  # a guard post there
+                    post = s.one(s.objects[SCENERY])
+                    become(s, post, HELPER, 16, 16, tribe=s.below(4))
+                    move(s, post, place)
+            put_fields(s, 'person', person, state=s.one((10, 10, 10, 19)), immediate_order=s.one((0, 0, number)))
+        for at in s.random.sample(things, 5):
+            s.set('object', 'flags2', at, s.get('object', 'flags2', at) | s.one((0, 0, 1)))
+        for tribe in range(4):
+            row = s.row('tribes', 'tribe', tribe)
+            total = s.below(4)
+            s.set('tribe', 'staged_total', row, total)
+            for i in range(total):
+                put_fields(s, 'order', row + offset('tribe', 'staged_orders') + 10 * i, command=s.one((3, 7, 8, 26, 27, 28)),
+                           flags=s.one((0, 0, 1)), a=s.ident(s.one(things)) if not s.chance(5) else 0)
+        within = s.random.sample(people, s.below(4))
+        put_fields(s, 'building', building, inside=len(within), state=2, smoke=s.one((0, 0, s.ident(s.one(things)))))
+        for i in range(6):
+            s.set('building', 'occupants', building, s.ident(within[i]) if i < len(within) else 0, i)
+        s.call('set_dismantling', building, s.below(2))
+        s.call('cancel_invalid_orders')
+
+
+def targets(s):
+    """Many people of all tribes close together, with fights, buildings and plans, and some who choose whom to attack."""
+    begin(s)
+    people = s.objects[PERSON]
+    scratch, fights = s.scratch, []
+    for _ in range(8):
+        # With a wild person in a fight the original damages its own memory, see engine/README.md
+        for fight in fights:
+            for i in range(6):
+                s.set('fight', 'members', fight, 0, i)
+        s.set('game_state', 'game_flags', STATE, s.one((0, 0, 0, 2)))
+        for tribe in range(4):
+            s.set('game_state', 'alliances', STATE, s.one((1 << tribe, 1 << tribe, 1 << tribe | 1 << s.below(4))), tribe)
+            s.set('tribe', 'player_type', s.row('tribes', 'tribe', tribe), s.one((1, 2)))
+        middle = s.cell(s.one(s.objects[BUILDING] if s.chance(2) else people))
+        around = s.random.sample(people, min(len(people), s.one((3, 12, 40, 90))))
+        for at in around:
+            move(s, at, s.near(middle, s.one((1, 3, 6))))
+            put_fields(s, 'person', at, model=s.one((1, 2, 2, 3, 3, 4, 5, 6, 6, 7, 8)), tribe=s.one((0, 0, 1, 1, 2, 3, 255)),
+                       life=s.one((0, 50, 50, 50, 50)), fight=0, vehicle=0 if not s.chance(8) else 1, state=s.one((10, 10, 19, 25, 29, 23)),
+                       disguise=s.one((0, 0, 0x40, 0x80, 0x41)))
+            s.set('object', 'flags2', at, 0x20000 | s.one((0, 0, 0, 0, 0, 0x800000, 0x10000)))
+            s.set('object', 'flags4', at, 0x20000000 | s.one((0, 0, 0, 0x100000, 0x200000, 0x300000, 0x1000, 0x400, 0x2000000)))
+            put_fields(s, 'object', at, reaction_timer=s.below(8), reaction_duration=s.below(3))
+        for fight in s.random.sample(s.objects[SCENERY], s.one((0, 2, 5))):
+            one, other = s.random.sample(range(4), 2)
+            fights.append(fight)
+            become(s, fight, HELPER, s.one((8, 8, 8, 9)), 1, tribe=255, reaction_timer=s.below(8))
+            move(s, fight, s.near(middle, 3))
+            s.set('object', 'flags4', fight, 0x20000000 | s.one((0, 0, 0x100000, 0x200000)))
+            put_fields(s, 'fight', fight, tribe_a=one, tribe_b=other, winner=255, centre=s.one((0, s.ident(s.one(around)))))
+            members = [p for p in around if s.get('person', 'tribe', p) in (one, other)][:s.one((1, 3, 6))]
+            for i, member in enumerate(members):
+                s.set('fight', 'members', fight, s.ident(member), i)
+                s.set('person', 'fight', member, s.ident(fight))
+        for who in s.random.sample(around, min(len(around), 6)):
+            put_fields(s, 'person', who, model=s.one((2, 3, 5, 6, 6, 6, 7, 8)), life=50, tribe=s.below(4))
+            extent = s.one((2, 6, 12, 20))
+            order = struct.pack('<BBhHHBB', s.one((19, 19, 21, 21)), s.one((0, 2, 0x10, 0x12, 0x30)), 1, 0,
+                                s.near(middle, 2) & 0xFEFE, extent, s.one((extent, 2, 8)))
+            s.o.write(scratch, order)
+            if s.get('person', 'model', who) in (6, 8):
+                s.call('select_firewarrior_target', who, scratch, scratch + 16, s.below(2))
+            else:
+                s.call('select_combat_target', who, scratch, scratch + 16)
+
+
+TOPICS = dict(objects=objects, triggers=triggers, guards=guards, resting=resting, idle=idle, orders=orders, targets=targets)

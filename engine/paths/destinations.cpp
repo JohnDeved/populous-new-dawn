@@ -1,4 +1,5 @@
 // Where a person wants to go, and the choice of a route there.
+#include "orders/orders.h"
 #include "paths/paths.h"
 #include "vehicles/vehicles.h"
 
@@ -38,6 +39,18 @@ static bool wants_route(const Object &person) {
   return person.as_person.vehicle == ObjectId::none || !person.has(Flag4::boarding);
 }
 
+/**
+ * In a crowd hundreds set out after an enemy in each turn. So many of a tribe get a new route, and the others go straight
+ * on. The enemy stands before them, as a rule. Who does not get there asks again. All who were sent somewhere get theirs.
+ */
+constexpr i32 crowd_searches = 40;
+
+static bool goes_straight_on(const Object &person) {
+  if (!has(SessionFlag2::crowd) || game_state.path_searches_of_tribe[i32(person.tribe)] <= crowd_searches) return false;
+  const Order *const order = current_order(person);
+  return order && order->is(OrderCommand::attack_area_by_itself);
+}
+
 /** Take a shared or a new route. False when there is none. */
 static bool plan_route(Object &person) {
   const Cell &own_cell = cell_of(person);
@@ -52,7 +65,7 @@ static bool plan_route(Object &person) {
   const HalfCell start = ends.start.half_cell(), goal = ends.goal.half_cell();
   RoutePoint from{start.x, start.y, 0, 0}, to{goal.x, goal.y, 0, 0};
   i16 number = reusable_person_route(&person, &from, &to);
-  if (number == 0) number = build_person_route(&person, &from, &to, 0);
+  if (number == 0 && !goes_straight_on(person)) number = build_person_route(&person, &from, &to, 0);
   person.recovery_counter = 0;
   if (ends.goal_is_moved) person.set(Flag4::goal_was_moved);
   if (number == 0) return false;

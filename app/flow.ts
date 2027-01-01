@@ -96,6 +96,8 @@ export function createFlow(needs: Needs): Flow {
   const { game, files, parts, controls, camera, leaves, prepare, around, fail, rescue } = needs
   const { globals, engine } = game
   let clock = new Clock()
+  /** Time of the picture before. */
+  let before = 0
   let ready = false
   let loads = false
   let booted = false
@@ -198,7 +200,9 @@ export function createFlow(needs: Needs): Flow {
       await Promise.all(parts.map(part => part.screen?.()))
     }
     another = false
-    clock = new Clock(Math.floor(1000 / globals.turns_per_second))
+    // A crowd is shown a tick later, so that there are always some pictures between a turn and its places
+    const late = game.isCrowd ? game.tickLength : 0
+    clock = new Clock(Math.floor(1000 / globals.turns_per_second), late)
   }
 
   /**
@@ -313,6 +317,9 @@ export function createFlow(needs: Needs): Flow {
   /** Plays the ticks that are due, and the next one if the controls cannot wait. */
   function step(time: number) {
     if (!ready) return
+    game.turnParts = partsOf(game.tickLength / Math.max(time - before, 1))
+    before = time
+    let hasTick = false
     const hurries = () => controls.hurries === true
     for (const due of clock.advance(time, () => game.tickLength, hurries)) {
       const inMission = globals.interface_state === PLAYING
@@ -322,9 +329,11 @@ export function createFlow(needs: Needs): Flow {
         ahead = true
       }
       if (due === SHOW_TURN) {
+        game.finishTurn()
         if (inMission) for (const part of parts) part.turn?.()
         continue
       }
+      hasTick = true
       tick(inMission ? due : { turn: false })
       if (wanted) wanted()
       else if (globals.exit_requested) {
@@ -339,6 +348,7 @@ export function createFlow(needs: Needs): Flow {
       // Somebody can also have asked for something else on the way
       if (!ready) return
     }
+    if (!hasTick) game.goOn()
     if (globals.interface_state === PLAYING) controls.hear?.()
   }
 
@@ -372,3 +382,10 @@ export function createFlow(needs: Needs): Flow {
     },
   }
 }
+
+/**
+ * So many parts a turn of a crowd has, if so many pictures come in a tick. With three pictures or more the last part is
+ * done before the next tick: there the list of all people is made, which takes as long as a part.
+ */
+export const partsOf = (pictures: number): number =>
+  pictures <= 1 ? 1 : Math.max(Math.floor(pictures + 0.1), 2)

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { MOST_OBJECTS } from '../../bridge/game.ts'
 import { type Banks, unpackPictures } from './banks.ts'
 import { Sorted } from './sorted.ts'
 import { cellOf, paintOf, STEP } from './view.ts'
@@ -24,6 +25,22 @@ test('things are painted from back to front, whatever the order in which they co
   const names = Array.from({ length: count }, (_, i) => data[16 * i + 15]! - 16)
   // The bucket behind first. Then the later row, and of two at one place the later one
   assert.deepEqual(names, [3, 2, 1, 5, 4, 6, 7])
+})
+
+test('in a crowd the last of all things still keeps its place', () => {
+  const list = new Sorted({} as Banks)
+  const last = cellOf(45, 45)
+  const add = (name: number, step: number, order: number) => {
+    list.begin(1800, last, step, order)
+    list.triangle(name, 0, 1)
+  }
+  add(1, STEP.sprite, MOST_OBJECTS - 1)
+  add(2, STEP.sprite, 3)
+  add(3, STEP.sprite + 1, 0)
+  list.finish()
+  const { data, count } = list.buffer
+  const names = Array.from({ length: count }, (_, i) => data[16 * i + 15]! - 16)
+  assert.deepEqual(names, [3, 1, 2])
 })
 
 test('a thing that fades takes all of its entries with it, and not the next thing', () => {

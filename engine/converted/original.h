@@ -7309,7 +7309,7 @@ void split_melee_group(int param_1);
 uint firewarrior_range(T_object *object);
 void relocate_fight(T_object *param_1,char param_2);
 void start_combat_response(T_person *person);
-undefined4 detect_combat_threat(T_person *param_1,undefined2 param_2,int param_3,int param_4,char param_5,char param_6);
+byte detect_combat_threat(T_person *param_1,undefined2 param_2,int param_3,int param_4,char param_5,char param_6);
 undefined4 detect_preacher_threat(T_person *param_1,undefined2 param_2,int param_3,int param_4,undefined4 param_5, char param_6,undefined4 *param_7,char param_8,undefined4 *param_9);
 bool firewarrior_loaded(int param_1);
 void enter_fight_state(T_object *object);

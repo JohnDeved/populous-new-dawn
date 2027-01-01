@@ -37,6 +37,7 @@ import {
   StreamDrawUsage,
   Vector2,
 } from 'three/webgpu'
+import { MOST_OBJECTS as IDS } from '../../../bridge/game.ts'
 import { MAP } from '../ground.ts'
 import type { Stage } from '../stage.ts'
 import { way } from '../view.ts'
@@ -99,7 +100,6 @@ const [SECOND, LASTS] = [12, 22]
 const [RUNS, FLIES] = [12, 12]
 /** Who flies higher than this does not reach the ground. */
 const HIGH = 700
-const IDS = 2048
 /** Bit of a type of vehicles. */
 const BALLOON = 1
 /** Fields of a force: kind, power, reach, place, where it began, when it was last there, its object. */
@@ -347,7 +347,7 @@ export class Forces {
     const { bytes, data } = game.engine
     const { at } = things
     const { object_by_id: table } = game.globals
-    for (let id = 1; id < IDS; id++) {
+    for (let id = 1, end = game.objects; id < end; id++) {
       const address = data.getUint32(table + 4 * id, true)
       const before = this.model[id]!
       this.model[id] = 0

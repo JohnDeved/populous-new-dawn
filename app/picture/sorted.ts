@@ -1,3 +1,4 @@
+import { MOST_OBJECTS } from '../../bridge/game.ts'
 import {
   attribute,
   ceil,
@@ -46,7 +47,7 @@ import { Finished } from './finished.ts'
 import type { Hd } from './hd/hd.ts'
 import { type Layer, PASS, type Stage } from './stage.ts'
 import { twice } from './twice.ts'
-import { paintOf, type View } from './view.ts'
+import { paintOf, STEP, STEPS, type View } from './view.ts'
 
 /**
  * Numbers per entry: 3 corners, 3 texture places, paint depth, opacity, tint, kind. Opacity 0
@@ -58,7 +59,7 @@ const TURNED = 4
 /** Added to the kind of a picture that is not in its own size, in exact pictures. */
 const BLENDED = 8
 /** The kind of a finished picture, see `Finished`. With opacity it is one more. */
-const FINISHED = -2
+export const FINISHED = -2
 /** From this kind on an entry is a triangle with a model tile, and its tint is its light. */
 export const TILE_KIND = 16
 /** Kinds behind the tiles and white: a strip of lightning, and an insect in the colour of its tint. */
@@ -79,13 +80,15 @@ export const [AS_IT_IS, STANDS, LIES, SIDE, DARK, SOUL, SHINES] = [0, 1, 2, 3, 4
  */
 export const faceOf = (triangle: number, angle: number): number =>
   -1 - triangle - ((angle >> 3) & 255) / 256
+/** In 2D-HD: the dark spot under the feet, as part of his width, and how dark it is. */
+export const FOOT = { width: 0.95, height: 0.42, above: 0.62, opacity: 0.9 }
 /** People throw their shadow from so far below their feet, or it would begin beside them. */
 const SUNK = 9
 /** Numbers for that per entry: place on the map or depths of three corners, and one of these. */
 const SPOTS = 4
 /** The light of a strip rises from its sides to its middle, the calculated texture of 004b7de0. */
 const STRIP_SIDE = 0.2
-const WHITE = -1
+export const WHITE = -1
 /** For 2D-HD: the light of a face of a model. Under the pointer it has more, up to twice as much. */
 export const FACE = 32
 /** There so much of its own colour is added to it at the most, over all light. */
@@ -99,8 +102,8 @@ export const RED = COLOUR + 256
 /** The tint of an entry with a tile is the light of its last corner times this, and that of the others. */
 export const LAST = 1024
 const BUCKETS = 3585
-/** Room for the things of a cell with the same step. */
-const ORDERS = 4096
+/** Room for the things of a cell with the same step: all that are in the game. With more, `place` has too few bits. */
+const ORDERS = MOST_OBJECTS
 
 /**
  * Everything half transparent, back to front, for one draw call. Things come in any order,
@@ -128,7 +131,7 @@ export class Sorted {
   private spots = new Float32Array()
   private readonly spot = new Float64Array(SPOTS)
   private isLit = false
-  /** Only for 2D-HD: what is found there is one picture in its own colours. */
+  /** What is found there is one picture in its own colours. Not for exact pictures and round outlines. */
   finished: Finished | undefined
 
   /** `room`: for so many entries at first. */
@@ -195,7 +198,7 @@ export class Sorted {
     this.spot[3] = AS_IT_IS
     this.shown[0] = 1
     this.start[thing] = this.used
-    const place = (this.place[thing] = (cell * 16 + step) * ORDERS + order)
+    const place = (this.place[thing] = (cell * STEPS + step) * ORDERS + order)
     this.paint[0] = paintOf(bucket, cell, step)
     // A layer adds its things in the order of their places, so this is short
     let before = -1
@@ -262,6 +265,83 @@ export class Sorted {
     this.corner(at, 1, x + box[2]!, y, mirrored ? left : right, top)
     const bottom = top + finished.height[place]!
     this.corner(at, 2, x, y + box[3]!, mirrored ? right : left, bottom)
+  }
+
+  /** For `person`: where he stands, the boxes of his picture and of the spot under him, how much of him
+   * shows, and how dark the spot is. */
+  readonly stood = new Float64Array(13)
+  /**
+   * All of a person who is only his picture, as `begin`, `light`, `dark` and `whole` would add him one by one. There
+   * are thousands of them in a crowd, and that takes a third of the time.
+   */
+  person(bucket: number, cell: number, order: number, place: number, mirrored: boolean): void {
+    const { stood } = this
+    this.begin(bucket, cell, STEP.sprite, order)
+    const isLit = this.isLit
+    const dark = stood[12]!
+    const at = this.room(isLit && dark ? 2 : 1)
+    const { entries, spots } = this
+    const paint = this.paint[0]!
+    const share = stood[11]!
+    let to = at
+    if (isLit && dark) {
+      const x = stood[7]!
+      const y = stood[8]!
+      const right = x + stood[9]!
+      const bottom = y + stood[10]!
+      entries[to] = x
+      entries[to + 1] = y
+      entries[to + 2] = right
+      entries[to + 3] = y
+      entries[to + 4] = x
+      entries[to + 5] = bottom
+      entries[to + 6] = 0
+      entries[to + 7] = 0
+      entries[to + 8] = 1
+      entries[to + 9] = 0
+      entries[to + 10] = 0
+      entries[to + 11] = 1
+      entries[to + 12] = paint
+      entries[to + 13] = dark * share
+      entries[to + 14] = WHITE
+      entries[to + 15] = SPOT
+      const on = to / 4
+      spots[on] = stood[0]!
+      spots[on + 1] = stood[1]!
+      spots[on + 2] = stood[2]!
+      spots[on + 3] = DARK
+      to += STRIDE
+    }
+    if (isLit) {
+      const on = to / 4
+      spots[on] = stood[0]!
+      spots[on + 1] = stood[1]!
+      spots[on + 2] = stood[2]!
+      spots[on + 3] = STANDS
+    }
+    const finished = this.finished!
+    const first = finished.left[place]!
+    const last = first + finished.width[place]!
+    const left = mirrored ? last : first
+    const top = finished.top[place]!
+    const x = stood[3]!
+    const y = stood[4]!
+    entries[to] = x
+    entries[to + 1] = y
+    entries[to + 2] = x + stood[5]!
+    entries[to + 3] = y
+    entries[to + 4] = x
+    entries[to + 5] = y + stood[6]!
+    entries[to + 6] = left
+    entries[to + 7] = top
+    entries[to + 8] = mirrored ? first : last
+    entries[to + 9] = top
+    entries[to + 10] = left
+    entries[to + 11] = top + finished.height[place]!
+    entries[to + 12] = paint
+    entries[to + 13] = share
+    entries[to + 14] = WHITE
+    entries[to + 15] = FINISHED
   }
 
   /** Left, top, width and height of what is added. */
@@ -439,6 +519,15 @@ export class Sorted {
     entries[entry + 6 + 2 * corner + 1] = v
   }
 
+  /** The same from an array: its place on the screen and in the picture, from `at` on. */
+  cornerOf(entry: number, corner: number, from: Float64Array, at: number): void {
+    const { entries } = this
+    entries[entry + 2 * corner] = from[at]!
+    entries[entry + 2 * corner + 1] = from[at + 1]!
+    entries[entry + 6 + 2 * corner] = from[at + 2]!
+    entries[entry + 6 + 2 * corner + 1] = from[at + 3]!
+  }
+
   /** Bring all into the order of painting. */
   finish(): void {
     const { buffer, entries, head, next, start, spots } = this
@@ -462,13 +551,19 @@ export class Sorted {
     buffer.count = to / STRIDE
   }
 
-  private entry(opacity: number, tint: number, kind: number): number {
+  /** Room for so many entries: where the first one begins. */
+  private room(many: number): number {
     const at = this.used
-    this.used += STRIDE
+    this.used += many * STRIDE
     if (this.used > this.entries.length) {
       this.entries = twice(this.entries)
       if (this.isLit) this.spots = twice(this.spots)
     }
+    return at
+  }
+
+  private entry(opacity: number, tint: number, kind: number): number {
+    const at = this.room(1)
     const { entries, spots, spot } = this
     if (this.isLit) for (let i = 0; i < SPOTS; i++) spots[at / 4 + i] = spot[i]!
     entries[at + 12] = this.paint[0]!
@@ -479,24 +574,31 @@ export class Sorted {
   }
 }
 
-/** Draws the list of the world. Last of its layers. */
-export function sorted(stage: Stage): Layer {
-  const { mods } = stage
-  const drawing = new SortedDrawing(stage.sorted, stage, seen => {
+/** What mods make of a colour that is multiplied by its opacity. */
+export const shadeOf =
+  (mods: Stage['mods']) =>
+  (seen: Node<'vec4'>): Node<'vec4'> => {
     if (!mods.shaded('sorted')) return seen
     const { a } = seen
     return vec4(mods.colour('sorted', seen.rgb.div(a.max(0.001))).mul(a), a)
-  })
+  }
+
+/** Draws the list of the world. Last of its layers. */
+export function sorted(stage: Stage): Layer {
+  const drawing = new SortedDrawing(stage.sorted, stage, shadeOf(stage.mods))
   drawing.mesh.name = 'sorted list'
   stage.scene.add(drawing.mesh)
   const { looks } = stage
   const restyle = () => {
     const { hd } = stage
     const { sorted: list } = stage
-    if (list.lit !== Boolean(hd)) list.lit = Boolean(hd)
-    // Round outlines and people of one size are drawn from the bytes of the original
-    const isFinished = hd && looks.spritePixels && looks.byDistance
-    if (!isFinished) {
+    // With light people have no painted shadow, so all of them become other pictures
+    if (list.lit !== Boolean(hd)) {
+      list.lit = Boolean(hd)
+      list.finished?.forget()
+    }
+    // Exact pictures and round outlines are drawn from the bytes of the original
+    if (stage.exact || !looks.spritePixels) {
       list.finished?.dispose()
       list.finished = undefined
     } else list.finished ??= new Finished(stage.renderer, stage.banks)
@@ -603,9 +705,25 @@ export class SortedDrawing {
 }
 
 /** What an entry needs to be lit. */
-interface Lit {
+export interface Lit {
   hd: Hd
   view: View
+}
+
+/** The numbers of an entry in a shader, four by four as they lie in the buffer, and its spot for the light. */
+export type Entry = Record<'places' | 'middle' | 'source' | 'look' | 'spot', Node<'vec4'>>
+const numbersOf = (name: string) => attribute<'vec4'>(name, 'vec4')
+const inBuffer = (): Entry => {
+  // Only asked for with light, because there is no such buffer without
+  return {
+    places: numbersOf('places'),
+    middle: numbersOf('middle'),
+    source: numbersOf('source'),
+    look: numbersOf('look'),
+    get spot() {
+      return numbersOf('spot')
+    },
+  }
 }
 
 /** Which corner of an entry a vertex is: 0 1 2, 2 1 3. */
@@ -633,28 +751,25 @@ function coverOf(
   })()
 }
 
-/** The shadows of people: their pictures as upright cards that face the sun. */
-function createCaster(
+/** The shadows of people: their pictures as upright cards that face the sun. `read` gives the entry. */
+export function createCaster(
   banks: Banks,
   half: Node<'vec2'>,
   { hd, view }: Lit,
-  finished?: Finished
+  finished?: Finished,
+  read = inBuffer
 ): NodeMaterial {
   const material = new NodeMaterial()
   const uv = varying(vec2(0))
   const kind = varying(float(0))
   const high = varying(vec4(0))
   material.vertexNode = Fn(() => {
-    const places = attribute<'vec4'>('places', 'vec4')
-    const middle = attribute<'vec4'>('middle', 'vec4')
-    const source = attribute<'vec4'>('source', 'vec4')
-    const spot = attribute<'vec4'>('spot', 'vec4')
+    const { places, middle, source, look, spot } = read()
     const corner = cornerNode().toVar()
     const right = corner.equal(1).or(corner.equal(3))
     const low = corner.greaterThan(1)
     const place = vec2(select(right, places.z, places.x), select(low, middle.y, places.y))
     uv.assign(vec2(select(right, source.x, middle.z), select(low, source.w, middle.w)))
-    const look = attribute<'vec4'>('look', 'vec4')
     kind.assign(look.w)
     const foot = view.worldPoint(spot.xy, spot.z).toVar()
     const bent = view.bend(foot).toVar()
@@ -678,7 +793,8 @@ function createCaster(
   return material
 }
 
-function createMaterial(
+/** `people` gives the entries if they are not in the buffer, and then all are finished pictures of people. */
+export function createMaterial(
   banks: Banks,
   half: Node<'vec2'>,
   exact: boolean,
@@ -686,7 +802,8 @@ function createMaterial(
   margin: Node<'float'> | undefined,
   shaded: SortedDrawing['shade'],
   world?: Lit,
-  finished?: Finished
+  finished?: Finished,
+  people?: () => Entry
 ): NodeMaterial {
   const [uv, look] = [varying(vec2(0)), varying(vec4(0))]
   /** Place on the flat world, distance from the eye and kind of light. */
@@ -701,10 +818,9 @@ function createMaterial(
   const bounds = margin && varying(vec4(0))
   const material = new NodeMaterial()
   material.vertexNode = Fn(() => {
-    const places = attribute<'vec4'>('places', 'vec4')
-    const middle = attribute<'vec4'>('middle', 'vec4')
-    const source = attribute<'vec4'>('source', 'vec4')
-    const kind = attribute<'vec4'>('look', 'vec4').w
+    const entry = people ? people() : inBuffer()
+    const { places, middle, source, look: given } = entry
+    const kind = given.w
     let isQuad = kind.lessThan(TILE_KIND).or(kind.equal(STRIP))
     if (world) isQuad = isQuad.or(kind.greaterThanEqual(SPOT))
     // 0 1 2, 2 1 3. The fourth corner follows from the others, a triangle has none
@@ -717,8 +833,7 @@ function createMaterial(
         select(corner.equal(1), b, select(corner.equal(2), c, fourth))
       )
     }
-    const read = of(middle.zw, source.xy, source.zw).toVar()
-    const given = attribute<'vec4'>('look', 'vec4')
+    const texel = of(middle.zw, source.xy, source.zw).toVar()
     const { z: tint } = given
     const light = select(corner.equal(2), floor(tint.div(LAST)), mod(tint, LAST))
     const isTile = kind.greaterThanEqual(TILE_KIND).and(kind.lessThan(STRIP))
@@ -737,12 +852,12 @@ function createMaterial(
       ).mul(select(kind.lessThan(TILE_KIND), 1, 0))
       const size = vec2(places.z.sub(places.x), middle.y.sub(places.y))
       place.addAssign(more)
-      read.addAssign(more.mul(last.sub(first)).div(max(size, 0.0001)))
+      texel.addAssign(more.mul(last.sub(first)).div(max(size, 0.0001)))
     }
-    uv.assign(read)
+    uv.assign(texel)
     const [x, y] = [place.x.div(half.x).sub(1), float(1).sub(place.y.div(half.y))]
     if (world && point && falls && card && upright && face) {
-      const spot = attribute<'vec4'>('spot', 'vec4')
+      const { spot } = entry
       const deep = select(corner.equal(0), spot.x, select(corner.equal(1), spot.y, spot.z))
       const foot = world.view.worldPoint(spot.xy, spot.z).toVar()
       const depth = select(isTile, deep, world.view.bend(foot).z).toVar()
@@ -766,7 +881,7 @@ function createMaterial(
       const texels = source.w.sub(middle.w).div(max(middle.y.sub(places.y), 0.0001))
       upright.assign(vec2(stood.a, y.sub(row).mul(half.y).mul(texels.abs())))
     }
-    return vec4(x, y, attribute<'vec4'>('look', 'vec4').x, 1)
+    return vec4(x, y, given.x, 1)
   })()
 
   const { store, colours } = banks
@@ -865,7 +980,16 @@ function createMaterial(
    * `resized` of a finished picture. Where a pixel covers two texels one read is between them, so that the
    * card blends as much of each as the pixel covers.
    */
-  const ready = (from: Finished) =>
+  const ready = (from: Finished) => (bounds ? readyInAnySize(from) : readyInOneSize(from))
+  /** The same as `picture`: the card blends the texels on both sides of a seam. */
+  const readyInOneSize = (from: Finished) =>
+    Fn(() => {
+      const seam = floor(uv.add(0.5))
+      const place = seam.add(uv.sub(seam).div(fwidth(uv).max(0.0001)).clamp(-0.5, 0.5))
+      const seen = texture(from.texture, place.div(STORE)).level(float(0))
+      return tinted(seen, look.z).mul(look.y)
+    })()
+  const readyInAnySize = (from: Finished) =>
     Fn(() => {
       const size = fwidth(uv).max(0.0001).toVar()
       const low = max(uv.sub(size.div(2)), bounds!.xy).toVar()
@@ -926,12 +1050,18 @@ function createMaterial(
     return vec4(textureLoad(colours, ivec2(int(look.z), int(0)), int(0)).rgb, 1).mul(seen)
   })
   const seen = Fn(() => {
+    if (people && finished) return shaded(ready(finished))
     const kind = floor(look.w.add(0.5)).toVar()
     // Branches, because `select` would work out all of them. The whole entry is of one kind
     const all = vec4(0).toVar()
-    If(kind.lessThan(TILE_KIND), () => {
-      all.assign((margin ? resized : picture)(kind, look.z).mul(look.y))
-    })
+    const stored = () => void all.assign((margin ? resized : picture)(kind, look.z).mul(look.y))
+    const first = finished
+      ? If(kind.lessThan(0), () => void all.assign(ready(finished))).ElseIf(
+          kind.lessThan(TILE_KIND),
+          stored
+        )
+      : If(kind.lessThan(TILE_KIND), stored)
+    first
       .ElseIf(kind.lessThan(STRIP), () => void all.assign(tile()))
       .ElseIf(kind.equal(STRIP), () => void all.assign(strip()))
       .Else(() => void all.assign(insect()))
@@ -941,7 +1071,7 @@ function createMaterial(
   const atEdge = (hd: Hd) => {
     const mirrored = dFdx(uv.x).sign()
     const { x, y } = hd.toSide
-    const kind = floor(look.w.add(0.5))
+    const kind = people ? float(FINISHED) : floor(look.w.add(0.5))
     const empty = (right: Node<'float'>, up: Node<'float'>) =>
       coverOf(banks, finished, kind, uv.add(vec2(right.mul(mirrored), up.negate()))).oneMinus()
     return max(
@@ -950,11 +1080,12 @@ function createMaterial(
     )
   }
   if (world && point && falls && card && upright && face) {
-    const kind = floor(falls.y.mul(100).add(0.5)).div(100)
+    const kind = people ? float(STANDS) : floor(falls.y.mul(100).add(0.5)).div(100)
     const which = floor(look.w.add(0.5))
-    material.fragmentNode = world.hd.sorted(kind, {
+    material.fragmentNode = world.hd[people ? 'person' : 'sorted'](kind, {
       side: Fn(() => shaded(tile(true)))(),
       seen: Fn(() => {
+        if (people) return seen()
         const all = vec4(0).toVar()
         const others = If(kind.equal(DARK), () => {
           const near = max(uv.sub(0.5).mul(2).length().oneMinus(), 0)
@@ -962,8 +1093,6 @@ function createMaterial(
         }).ElseIf(which.equal(PLUME), () => {
           all.assign(world.hd.smoke.seen(uv, look.z, falls.z).mul(look.y))
         })
-        if (finished)
-          others.ElseIf(which.lessThan(0), () => void all.assign(shaded(ready(finished))))
         others.Else(() => void all.assign(seen()))
         return all
       })(),

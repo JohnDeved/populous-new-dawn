@@ -1,14 +1,6 @@
 /** The scenes of the speed test. Each plays the same game, whatever was before it. */
 import type { Game } from '../../bridge/game.ts'
-
-/** What a scene can do with the world. */
-export interface Hand {
-  readonly game: Game
-  /** Makes a person. Cells of the map, as everywhere here. */
-  create(model: number, tribe: number, x: number, y: number): void
-  /** The effects of a spell, without a Shaman. */
-  cast(spell: number, x: number, y: number): void
-}
+import type { Hand } from './crowd.ts'
 
 export interface Station {
   name: string
@@ -23,6 +15,8 @@ export interface Station {
   /** Only for 2D-HD: the time of the day, and the place of the free zoom, see app/controls/zoom.ts. */
   hour?: number
   zoom?: number | ((tick: number) => number)
+  /** So many more people in one large battle, more than the original has room for: see crowd.ts. */
+  crowd?: number
   begin?(hand: Hand, x: number, y: number): void
   /** With every tick. */
   move?(game: Game): void
@@ -80,6 +74,9 @@ const HD = { look: '2D-HD', hour: 9, zoom: 0 } as const
 const CLEAR = { '2d-hd weather': 'clear' }
 const DAY = { ...HD, mission: 10, set: CLEAR } as const
 
+const FULL = { mission: LARGEST, look: 'Original', at: FIELD } as const
+const HD_FULL = { ...HD, mission: LARGEST, at: FIELD, hour: 16, set: CLEAR } as const
+
 const TESTED: Station[] = [
   {
     name: 'Town',
@@ -111,6 +108,10 @@ const TESTED: Station[] = [
     at: FIELD,
     begin: battle,
   },
+  { ...FULL, name: 'Crowd 0', about: 'the same place without more people' },
+  { ...FULL, name: 'Crowd 1000', about: '1,000 more people', crowd: 1000 },
+  { ...FULL, name: 'Crowd 2000', about: '2,000 more people', crowd: 2000 },
+  { ...FULL, name: 'Crowd 4000', about: '4,000 more people', crowd: 4000 },
   {
     name: 'Fire',
     about: 'nine large spells on the town',
@@ -207,6 +208,12 @@ const TESTED: Station[] = [
     set: CLEAR,
     begin: battle,
   },
+  { ...HD_FULL, name: 'HD crowd 0', about: 'the same place without more people' },
+  { ...HD_FULL, name: 'HD crowd 1000', about: '1,000 more people', crowd: 1000 },
+  { ...HD_FULL, name: 'HD crowd 2000', about: '2,000 more people', crowd: 2000 },
+  { ...HD_FULL, name: 'HD crowd 4000', about: '4,000 more people', crowd: 4000 },
+  { ...HD_FULL, name: 'HD crowd 8000', about: '8,000 more people', crowd: 8000 },
+  { ...HD_FULL, name: 'HD crowd 14000', about: '14,000 more people', crowd: 14_000 },
   {
     ...HD,
     name: 'HD fire',
