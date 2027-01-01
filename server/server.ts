@@ -569,7 +569,10 @@ export class Match extends DurableObject<Env> {
       const result = about.health?.result ?? health?.result
       if (health) about.health = { ...health, ...(result && { result }) }
       // Only for the records. All can leave in the turn of the end, and then nothing else tells of it
-      if (health?.result === 'won' && !player.out) this.finish()
+      if (health?.result === 'won' && !player.out && !this.isWon) {
+        this.finish()
+        this.keepReplay()
+      }
       return this.note()
     }
     if (playing) return
@@ -763,11 +766,12 @@ export class Match extends DurableObject<Env> {
       const about = this.aboutOf(id)
       about.out ??= this.turn
       const others = room!.seats.flatMap(one => (one && !one.out && one.team !== team ? one : []))
-      const isAlone = others.length > 0 && !others.some(one => this.players(one.id).length)
+      const isGone = (one: Player) => !this.players(one.id).length && this.turn - one.heard > ALONE
+      const isAlone = others.length > 0 && others.every(isGone)
       // The last ones only close the page of a match that is over. Who has nobody to play against does not give up
       if (!this.isWon && how === 'gave up' && isAlone)
         for (const one of others) this.aboutOf(one.id).how ??= 'gone'
-      else if (!this.isWon) about.how ??= how
+      else if (!this.isWon) about.how = how
     } else {
       room!.seats[seat] = null
       this.changed()
@@ -869,7 +873,9 @@ export class Match extends DurableObject<Env> {
     if (this.turn >= LONGEST) for (const line of this.lines()) this.refuse(line, 'over')
     if (!this.players().length || !left.length || !(isHeard || isDecided)) {
       this.timer = undefined
-      return this.mark()
+      this.mark()
+      // Maybe for good, and a place where nobody is forgets the sums
+      return this.keepReplay()
     }
     const late = Date.now() - this.began - (this.turn + 1) * LENGTH
     if (late > 1000) this.began += late
@@ -878,6 +884,7 @@ export class Match extends DurableObject<Env> {
       this.decided = turn
       this.finish()
       this.note()
+      this.keepReplay()
     }
     if (turn % MINUTE === 0) this.note(true)
     if (turn % MARK === 0) this.mark()
@@ -974,15 +981,14 @@ export class Match extends DurableObject<Env> {
   private finish() {
     this.isWon = true
     this.ended ||= Date.now()
-    this.keepReplay()
   }
   /** His line has ended while he plays. */
   private broke({ id, out }: Player) {
     if (this.room!.playing && !out && !this.isWon) this.aboutOf(id).breaks++
   }
   /**
-   * So that the match can be played again. At its end, and once more when the room goes: a page can say too early that
-   * it has won. Nothing of it can reach the match, as in `note`.
+   * So that the match can be played again. When it is won or decided, when its clock stops, and when the room goes:
+   * each can be the last one. Nothing of it can reach the match, as in `note`.
    */
   private keepReplay() {
     const { room, env } = this
@@ -1003,7 +1009,13 @@ export class Match extends DurableObject<Env> {
         out: seats.map(one => one?.out ?? false),
       }
       const time = seats.find(Boolean)?.time
-      const turns = this.began ? this.turn : Math.max(...this.log.map(turnOf))
+      // An object that is built again stands at a turn that nobody has played
+      const turns = this.began
+        ? this.turn
+        : this.log.reduce(
+            (last, order) => Math.max(last, turnOf(order)),
+            this.store.get<{ turn: number }>('clock')!.turn
+          )
       const all = { room: room.record.id, turns, time, plan, orders: this.log, sums: this.allSums }
       this.ctx.waitUntil(keep(env.RECORDS, all).catch(() => {}))
     } catch {}

@@ -82,7 +82,12 @@ function ask(query: string): Record<string, unknown>[] {
         '--command',
         query,
       ],
-      { cwd: import.meta.dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
+      {
+        cwd: import.meta.dirname,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+        maxBuffer: 2 ** 26,
+      }
     )
   } catch (error) {
     const { stdout = '', stderr = '' } = error as { stdout?: string; stderr?: string }
@@ -121,25 +126,35 @@ function tell(asked: string) {
 }
 
 interface Kept {
-  id: string
+  room: string
   turns: number
   time: number | null
   plan: string
-  /** As hexadecimal numbers. */
-  orders: string
-  sums: string
+  /** Bytes. */
+  orders: number
+  sums: number
 }
-const numbers = (hex: string) => gunzipSync(Buffer.from(hex, 'hex'))
+/** So many bytes at once. Each is two letters, and a text of D1 can have 2 MB. */
+const PART = 900_000
+function bytesOf({ room, ...lengths }: Kept, what: 'orders' | 'sums') {
+  const parts = Array.from({ length: Math.ceil(lengths[what] / PART) }, (_, i) => {
+    const part = `hex(substr(${what}, ${1 + i * PART}, ${PART}))`
+    const [row] = ask(`SELECT ${part} AS part FROM replays WHERE room = '${room}'`)
+    return Buffer.from(row!.part as string, 'hex')
+  })
+  return gunzipSync(Buffer.concat(parts))
+}
 /** A match in the form of bridge/match-file.ts, in the folder work. */
 function saveReplay(id: string) {
+  if (/[^\da-f-]/.test(id)) return console.log('That is no ID')
   const [row] = ask(
-    `SELECT substr(room, 1, 8) AS id, replays.turns AS turns, time, plan, hex(orders) AS orders, hex(sums) AS sums FROM replays
-     JOIN rooms ON rooms.id = room WHERE room LIKE '${id.replace(/[^\da-f-]/g, '')}%' ORDER BY began DESC LIMIT 1`
+    `SELECT room, replays.turns AS turns, time, plan, length(orders) AS orders, length(sums) AS sums FROM replays
+     JOIN rooms ON rooms.id = room WHERE room LIKE '${id}%' ORDER BY began DESC LIMIT 1`
   ) as unknown as Kept[]
   if (!row) return console.log('There is no such match')
   const { version, out, ...plan } = JSON.parse(row.plan) as MatchFile['plan'] &
     Pick<MatchFile, 'version' | 'out'>
-  const [given, heard] = [numbers(row.orders), numbers(row.sums)]
+  const [given, heard] = [bytesOf(row, 'orders'), bytesOf(row, 'sums')]
   const orders = Array.from({ length: given.length / 20 }, (_, i) => [
     given.readUInt32LE(20 * i),
     ...given.subarray(20 * i + 4, 20 * i + 20),
@@ -151,7 +166,7 @@ function saveReplay(id: string) {
   const file: MatchFile = { version, plan, turns: row.turns, result: undefined, out, orders, sums }
   const folder = new URL('../work/', import.meta.url)
   mkdirSync(folder, { recursive: true })
-  const name = `match-${row.id}.json.gz`
+  const name = `match-${row.room.slice(0, 8)}.json.gz`
   writeFileSync(new URL(name, folder), gzipSync(JSON.stringify(file)))
   const released = row.time ? new Date(row.time * 1000).toISOString() : 'an unknown time'
   console.log(`${orders.length} orders in ${row.turns} turns, version ${version} of ${released}`)

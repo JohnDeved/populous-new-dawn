@@ -172,7 +172,7 @@ async function packed(bytes: Uint8Array<ArrayBuffer>): Promise<ArrayBuffer> {
   const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'))
   return new Response(stream).arrayBuffer()
 }
-/** Writes it down, or what came after the last time. An object that is built again has the orders, and no sums. */
+/** Writes it down, or what came after the last time. An object that is built again has all orders, and only newer sums. */
 export async function keep(db: Database, one: Replay): Promise<void> {
   const all = new Uint8Array(one.orders.length * 20)
   for (const [i, order] of one.orders.entries()) all.set(order, 20 * i)
@@ -184,17 +184,10 @@ export async function keep(db: Database, one: Replay): Promise<void> {
     db
       .prepare(
         `INSERT INTO replays VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (room) DO UPDATE SET
-         turns = ?2, orders = ?5, sums = CASE WHEN ?7 THEN ?6 ELSE sums END WHERE ?2 >= turns`
+         turns = ?2, plan = ?4, orders = ?5,
+         sums = CASE WHEN length(?6) > length(sums) THEN ?6 ELSE sums END WHERE ?2 >= turns`
       )
-      .bind(
-        one.room,
-        one.turns,
-        one.time ?? null,
-        JSON.stringify(one.plan),
-        orders,
-        known,
-        one.sums.size
-      ),
+      .bind(one.room, one.turns, one.time ?? null, JSON.stringify(one.plan), orders, known),
   ])
 }
 

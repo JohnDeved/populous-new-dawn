@@ -262,6 +262,58 @@ test('who leaves before the end has given up, and who is silent is gone', () => 
   }
 })
 
+test('a match that everybody leaves open is kept whole, and a page cannot write it again and again', async () => {
+  const kept = records()
+  const place = new Place(kept.db)
+  const { a, b } = begin(place)
+  a.order(0x55)
+  for (let i = 1; i <= 30; i++) {
+    answer(5, a, b)
+    a.sum(60 * i - 12, i)
+  }
+  const { batches } = kept
+  for (let i = 0; i < 100; i++) b.say({ health: { on: 'x', result: 'won' } })
+  await packs()
+  assert.ok(kept.batches - batches <= 2, `${kept.batches - batches}`)
+  answer(10, a, b)
+  const turn = a.turn()
+  for (const page of [a, b]) page.gone()
+  pass(1000)
+  await packs()
+  const row = () => kept.replays()[0] as { turns: number; sums: Uint8Array }
+  const first = row()
+  assert.ok(first.turns >= turn && first.turns <= turn + 12, `${first.turns} ${turn}`)
+  assert.equal(gunzipSync(first.sums).length, 30 * 8)
+  place.restart()
+  pass(3_700_000)
+  await place.match.alarm()
+  await packs()
+  assert.deepEqual([row().turns, row().sums], [first.turns, first.sums])
+})
+
+test('a short break of the others does not excuse who gives up, and who comes back is not gone', () => {
+  const kept = records()
+  const place = new Place(kept.db)
+  const a = place.join('ann', { new: '1' })
+  const [b, c] = [place.join('bob'), place.join('cat')]
+  for (const one of [a, b, c]) one.ready()
+  a.say({ start: true })
+  answer(5, a, b, c)
+  for (const one of [b, c]) one.gone()
+  answer(2, a)
+  a.say({ leave: true })
+  const [d, e] = ['bob', 'cat'].map(name => place.join(name, { played: '1' })) as [Page, Page]
+  answer(5, d, e)
+  const how = () => kept.people().map(one => one.how)
+  assert.deepEqual(how(), ['gave up', null, null])
+  // Long enough away, and then back
+  e.gone()
+  answer(40, d)
+  d.say({ leave: true })
+  pass(5000)
+  assert.deepEqual(how(), ['gave up', null, 'gone'])
+})
+
 test('who waits for somebody that has gone, and then leaves, has not given up', () => {
   const kept = records()
   const { a, b } = begin(new Place(kept.db))
