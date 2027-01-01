@@ -34,7 +34,7 @@ What the players of the Matchmaker play with, as far as we know it. It is a prog
 1. Each key has a list. An entry fits if it is for this event, going down or coming up, if Shift, Ctrl and Alt are as it wants, and if its condition holds.
 2. **The first one that fits gets the press, and no other.** What stands behind an entry that always fits never works.
 3. When the key comes up, the same begins again with the entries for that. So a key can do one thing going down and another coming up. **Letting go of one or five comes when the key comes up**, all other keys of a player when they go down.
-4. What moves the camera is asked apart from that (0x4d3eb0), for each entry. So W can move and cast at once, and one key can move and turn.
+4. What moves the camera is asked apart from that (0x4d3eb0), in each tick and for each entry. So W can move and cast at once, and one key can move and turn. Here Shift, Ctrl and Alt must be just as the entry says, or it says any (64). The bits for not looking at them do not count. So D can move, and turn while Ctrl is held.
 
 A new key goes behind the others in the list (0x4d36e0) [P]. When the program reads the file it takes its internal entries out (`Flags` 4) and puts them behind all others. So the keys of a player always come before these, such as the one that ends the spinning view with the space bar.
 

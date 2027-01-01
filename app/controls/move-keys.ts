@@ -3,6 +3,7 @@
  * for the original keys.
  */
 import type { KeyPress } from '../parts.ts'
+import { ANY_HELD, type Hold } from './first-fit.ts'
 import { CAMERA } from './groups.ts'
 import { letterAt } from './layout.ts'
 import { firstOf, isSecond, secondOf } from './second.ts'
@@ -25,7 +26,10 @@ const ways = Object.keys(WAYS) as Way[]
 const names = [...ways, ...ways.map(secondOf)]
 const wayOf = (name: string) => WAYS[firstOf(name) as Way]
 
-/** The place of a key, and what it types. No place: the player wants none. */
+/**
+ * The place of a key, and what it types. No place: the player wants none. With Shift, Ctrl or Alt it stands behind
+ * them, such as `Ctrl+KeyD`. Then it counts while just these are held, and the key alone is for something else.
+ */
 type Key = readonly [place: string, name: string]
 type Chosen = Partial<Record<string, Key>>
 const NONE: Key = ['', '']
@@ -33,8 +37,49 @@ const NONE: Key = ['', '']
 const nameOf = (place: string, typed = '') =>
   typed.length === 1 && typed !== ' ' ? typed.toUpperCase() : place.replace(/^(Key|Digit)/, '')
 
+/** In the order of the other keys, with their bits as in `key_binding.modifiers`. */
+const MODIFIERS = [
+  ['Ctrl', 2],
+  ['Alt', 4],
+  ['Shift', 1],
+] as const
+const withHeld = (own: string, held: number) =>
+  [...MODIFIERS.filter(([, bit]) => held & bit).map(([name]) => name), own].join('+')
+/** What is held with a key. Command is the Ctrl of a Mac. */
+export const heldWith = ({
+  shiftKey,
+  ctrlKey,
+  altKey,
+  metaKey,
+}: Pick<KeyPress, 'shiftKey' | 'ctrlKey' | 'altKey' | 'metaKey'>): number =>
+  Number(shiftKey) + 2 * Number(ctrlKey || metaKey) + 4 * Number(altKey)
+/** The key alone, and what has to be held with it. */
+export function apart(place: string): { own: string; held: number } {
+  const words = place.split('+')
+  const own = words.pop()!
+  return {
+    own,
+    held: MODIFIERS.reduce((sum, [name, bit]) => sum + (words.includes(name) ? bit : 0), 0),
+  }
+}
+const placeWith = (event: KeyPress) => withHeld(event.code, heldWith(event))
+/** With Shift or Alt a key can type another sign. */
+const nameWith = (event: KeyPress) =>
+  nameOf(event.code, heldWith(event) && !/^[a-z]$/i.test(event.key) ? '' : event.key)
+
 /** As the player's keyboard has it. */
-const shown = ([place, name]: Key) => letterAt(place) ?? name
+const shown = ([place, name]: Key) => {
+  const { own, held } = apart(place)
+  return withHeld(letterAt(own) ?? name, held)
+}
+const bitsOf = (held: number) => MODIFIERS.filter(([, bit]) => held & bit).length
+
+/** What a key file has there. With nothing that fits the place is free, or is none of the camera's any more. */
+function holdsAt(given: ReadonlyMap<string, readonly Hold[]>, place: string, held: number) {
+  const here = given.get(place) ?? []
+  const fits = here.filter(({ flags }) => flags & ANY_HELD || flags === held)
+  return [...new Set(fits.map(({ way }) => way))]
+}
 
 export class MoveKeys {
   private chosen: Record<'modern' | 'original', Chosen> = { modern: {}, original: {} }
@@ -67,17 +112,35 @@ export class MoveKeys {
 
   has = (action: number | string): action is string => names.some(name => name === action)
   /** What a key file says instead, see first-fit.ts. Empty: a key that moves the camera at first does not here. */
-  given = (): ReadonlyMap<string, readonly string[]> | undefined => undefined
+  given = (): ReadonlyMap<string, readonly Hold[]> | undefined => undefined
   /** One of them has another key. */
   changed = (): void => {}
-  /** The key of the keypad that this place is for the engine. */
-  at = (place: string): string | undefined => {
+  /** The key of the keypad that this place is for the engine, while these of Shift, Ctrl and Alt are held. */
+  at = (place: string, held = 0): string | undefined => {
     const given = this.given()
-    const here = given?.get(place)
-    return given ? here && (here[0] ?? '') : this.byPlace.get(place)
+    if (given) return holdsAt(given, place, held)[0]
+    const alone = this.byPlace.get(place)
+    const exact = held ? this.byPlace.get(withHeld(place, held)) : alone
+    if (exact !== undefined || alone === undefined) return exact
+    // The key is for the camera alone. So with Shift too it turns as fast as it moves
+    const near = [...this.byPlace]
+      .map(([one, way]) => ({ ...apart(one), way }))
+      .filter(one => one.own === place && (one.held & held) === one.held)
+      .toSorted((a, b) => bitsOf(b.held) - bitsOf(a.held))
+    return near[0]!.way
   }
   /** A key file can have several on one key, such as to move and to turn. */
-  more = (place: string): readonly string[] => this.given()?.get(place)?.slice(1) ?? []
+  more = (place: string, held = 0): readonly string[] => {
+    const given = this.given()
+    return given ? holdsAt(given, place, held).slice(1).filter(Boolean) : []
+  }
+  /** One of them has just this key. */
+  isOn = (place: string, held: number): boolean => this.byPlace.has(withHeld(place, held))
+  /** Which one has just this key, as the first of its two. */
+  userOf = (event: KeyPress): string | undefined => {
+    const name = names.find(one => this.keyOf(one)[0] === placeWith(event))
+    return name && firstOf(name)
+  }
 
   list = () =>
     ways.map(way => ({
@@ -88,16 +151,17 @@ export class MoveKeys {
       group: CAMERA,
     }))
 
-  /** The places of its keys. */
+  /** The places of its keys, see `Key`. */
   placesOf = (name: string): string[] =>
     [name, secondOf(name)].map(one => this.keyOf(one)[0]).filter(Boolean)
 
   /** Who had this key gets the one that is free now. */
-  change(name: string, { code, key }: KeyPress): void {
-    const other = names.find(one => this.keyOf(one)[0] === code)
+  change(name: string, event: KeyPress): void {
+    const place = placeWith(event)
+    const other = names.find(one => this.keyOf(one)[0] === place)
     const before = this.keyOf(name)
     if (other) this.own[other] = before
-    this.own[name] = [code, nameOf(code, key)]
+    this.own[name] = [place, nameWith(event)]
     this.keep()
   }
   clear(name: string): void {
@@ -112,7 +176,7 @@ export class MoveKeys {
     for (const name of names) {
       delete this.own[name]
       const key = keys.get(name)
-      const wanted: Key = key ? [key.code, nameOf(key.code, key.key)] : NONE
+      const wanted: Key = key ? [placeWith(key), nameWith(key)] : NONE
       if (this.keyOf(name)[0] !== wanted[0]) this.own[name] = wanted
     }
     this.keep()

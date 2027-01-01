@@ -44,8 +44,8 @@ const LISTS = 261
 const HELD = 2
 /** `Function`: an own building is under the pointer, and one is in hand. */
 const HAS_MOMENT = [22, 25]
-/** `ShiftFlags`: any. */
-const ANY = 0x40
+/** `ShiftFlags`: any, and Ctrl. */
+const [ANY, CTRL] = [0x40, 2]
 /** `KeyModifier` for what is needed of Shift, Ctrl and Alt, and for any. */
 const [CHOICES, CHOICE_ANY] = [[0, 3, 1, 5, 2, 6, 4, 7], 8]
 /** How many of Shift, Ctrl and Alt it does not look at. */
@@ -307,8 +307,13 @@ export function setKeys(
   const goes = (one: Entry) => counts(one) && !(one.KeyValue !== 0 && isWanted(one))
   for (const list of Object.values(Actions)) remove(list, goes)
   remove(HoldActions, goes)
-  for (const { key, flags } of fresh)
-    add(file, { ...like, KeyValue: key, ShiftFlags: flags, KeyModifier: choiceOf(flags) })
+  // Some move and some turn while Ctrl is held. The first number never does
+  const valueOf = (flags: number) =>
+    like.ActionFlags & HELD && flags & CTRL ? values[0]! : like.Value
+  for (const { key, flags } of fresh) {
+    const Value = valueOf(flags)
+    add(file, { ...like, Value, KeyValue: key, ShiftFlags: flags, KeyModifier: choiceOf(flags) })
+  }
   const free = like.ActionFlags & HELD ? 0 : places.length - wanted.length
   for (let i = 0; i < free; i++)
     add(file, { ...like, KeyValue: 0, ShiftFlags: ANY, KeyModifier: CHOICE_ANY })

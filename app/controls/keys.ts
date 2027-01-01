@@ -5,7 +5,7 @@ import type { Records } from '../../bridge/names.ts'
 import { inMission, RUNS } from '../../bridge/situation.ts'
 import type { KeyPress } from '../parts.ts'
 import { hasLetter, placeOfLetter } from './layout.ts'
-import { MoveKeys } from './move-keys.ts'
+import { heldWith, MoveKeys } from './move-keys.ts'
 
 /** The scan codes from 1 on, by the browser's names for the places of the keys. */
 const PLACES =
@@ -126,6 +126,8 @@ export class Keys {
   private combined = new Set<number>()
   /** Those that move the camera. */
   readonly moves = new MoveKeys()
+  /** Keys that are down, by place, and for each the codes of the camera that it is for the engine now, mostly none. */
+  private readonly steering = new Map<string, readonly number[]>()
   /** The player has chosen the key below Escape for something else. */
   private noCheats = false
   /** Keys of the original for a step nearer or higher, and for the world view. */
@@ -148,8 +150,12 @@ export class Keys {
     this.switched?.()
   }
 
-  mission(): void {
+  private drop(): void {
     this.down.clear()
+    this.steering.clear()
+  }
+  mission(): void {
+    this.drop()
     this.learn()
   }
 
@@ -220,27 +226,57 @@ export class Keys {
   }
 
   /** Whether this key moves the camera, whatever else is on it. */
-  movesCamera(place: string): boolean {
-    const way = this.moves.at(place)
+  movesCamera(place: string, held: number): boolean {
+    const way = this.moves.at(place, held)
     return way === undefined ? STEERS.has(codes.get(place)!) : way !== ''
   }
 
   /** It is a code of the camera. */
   steers = (code: number): boolean => STEERS.has(code)
-  /** What else this key does for the camera, as the codes of the engine. */
-  more = (place: string): number[] =>
-    this.types ? [] : this.moves.more(place).map(one => codes.get(one)!)
+  /**
+   * A key has gone down or come up: what the engine has to hear of the keys that the player has given the camera. Some
+   * count only with Shift, Ctrl or Alt. As in version 1.5 it does not matter which of the two goes down first.
+   */
+  steer(held: number, { down, up }: { down?: string; up?: string } = {}) {
+    const before = this.steered
+    if (down !== undefined && !this.types) this.steering.set(down, [])
+    if (up !== undefined) this.steering.delete(up)
+    for (const place of this.steering.keys()) {
+      const ways = [this.moves.at(place, held), ...this.moves.more(place, held)]
+      this.steering.set(
+        place,
+        ways.flatMap(way => (way ? codes.get(way)! : []))
+      )
+    }
+    const now = this.steered
+    const fresh = (down !== undefined && this.steering.get(down)) || []
+    // The arrows and the keypad say the same by themselves
+    const isHeld = (code: number) => [...this.down.values()].includes(code)
+    return {
+      down: now.filter(code => fresh.includes(code) || !before.includes(code)),
+      up: before.filter(code => !now.includes(code) && !isHeld(code)),
+    }
+  }
+  private get steered(): number[] {
+    return [...new Set([...this.steering.values()].flat())]
+  }
 
   /** Whether this key moves the camera, or opens the menu. */
-  isOurs = (place: string): boolean => place === 'Escape' || this.moves.at(place) !== undefined
+  isOurs = (place: string, held: number): boolean =>
+    place === 'Escape' || this.moves.at(place) !== undefined || this.moves.isOn(place, held)
 
   /**
    * Whether the camera can have this key. Not if something else of the game is on it, with Shift or without, unless
    * that has another letter then, and the letter is free. `isUsed` says it for a letter that the game does not know.
    */
-  canMove({ code: place, key: typed }: KeyPress, isUsed: (letter: string) => boolean): boolean {
-    const code = this.heard(place, typed)
+  canMove(event: KeyPress, isUsed: (letter: string) => boolean): boolean {
+    const { code: place, key: typed } = event
+    const [code, held] = [this.heard(place, typed), heldWith(event)]
+    // With Ctrl it can have what it has alone anyway
+    if (held && this.moves.at(place)) return true
     if (code === undefined || HELD.has(code) || CHEATS.has(place)) return false
+    // And what nothing else hears while this is held
+    if (held) return !this.hasRow(code, held)
     const isTaken = this.hasRow(code)
     const other = [...LETTERS].find(([, theirs]) => code === codeOfLetter(theirs))?.[0]
     // The other letter itself stands for it already
@@ -249,9 +285,15 @@ export class Keys {
     return !isTaken || !(isUsed(other) || this.moves.at(`Key${other.toUpperCase()}`))
   }
   /** The game does something with it. */
-  private hasRow(code: number): boolean {
+  private hasRow(code: number, held?: number): boolean {
     const rows = this.game.list('default_key_bindings', 'key_binding')
-    return rows.some(row => row.key && !(row.gate & CHEAT) && this.codeOf(row) === code)
+    return rows.some(
+      row =>
+        row.key &&
+        !(row.gate & CHEAT) &&
+        this.codeOf(row) === code &&
+        (held === undefined || hears(row, held))
+    )
   }
 
   /** What this letter stands for, while the camera has the key that was it. */
@@ -288,16 +330,19 @@ export class Keys {
   }
 
   get anyDown(): boolean {
-    return this.down.size > 0
+    return this.down.size > 0 || this.steered.length > 0
   }
 
   /**
    * Scan code of a key that goes down. Nothing if the original does not know it. But any key ends the
    * Rolling Demo, so there it counts as one that does nothing else.
    */
-  press(place: string, typed: string): number | undefined {
+  press(place: string, typed: string, held = 0): number | undefined {
     const ends = showsDemo(this.game) && !BROWSERS.has(place)
-    const known = this.cheat(place) ?? this.find(place, typed.toLowerCase())
+    // What is the camera's alone is for nobody else with Ctrl either
+    const way = this.moves.at(place, held) ?? this.moves.at(place)
+    const moves = !this.types && way !== undefined
+    const known = this.cheat(place) ?? (moves ? undefined : this.find(place, typed.toLowerCase()))
     const code = known ?? (ends ? TAB : undefined)
     if (code !== undefined) this.down.set(place, code)
     return code
@@ -320,6 +365,7 @@ export class Keys {
   takes({ code: place, ctrlKey, altKey }: Pick<KeyPress, 'code' | 'ctrlKey' | 'altKey'>): boolean {
     // Tab would leave the page. Without a mission it goes through the buttons there
     if (place === 'Tab') return this.game.globals.interface_state_3 === RUNS
+    if (this.steering.get(place)?.length) return true
     const code = this.down.get(place)
     return (
       code !== undefined &&
@@ -332,13 +378,14 @@ export class Keys {
   release(place: string): number | undefined {
     const code = this.down.get(place)
     this.down.delete(place)
-    return [...this.down.values()].includes(code!) ? undefined : code
+    const others = [...this.down.values(), ...this.steered]
+    return code === undefined || others.includes(code) ? undefined : code
   }
 
   /** No key comes up any more. Gives the scan codes of those that were down. */
   forget(): number[] {
-    const held = [...this.down.values()]
-    this.down.clear()
+    const held = [...new Set([...this.down.values(), ...this.steered])]
+    this.drop()
     return held
   }
 
