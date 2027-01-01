@@ -180,7 +180,7 @@ export class Eyes {
       kinds: {},
       shots: {},
       shotsAt: -1e9,
-      idle: { at: -1e9, braves: 0, housed: 0 },
+      idle: { at: -1e9, braves: 0, housed: 0, soldiers: {} },
     }
     this.panel = panel
     const { people, things, dots } = this
@@ -246,17 +246,20 @@ export class Eyes {
       )
   }
 
-  /** Two numbers of the tab Followers. Only the hand may ask, when it has opened the tab for it. */
+  /** Numbers of the tab Followers. Only the hand may ask, when it has opened the tab for it. */
   countIdle(): void {
     const { game, panel, seen, world } = this
     let [braves, housed] = [0, 0]
+    const soldiers: Panel['idle']['soldiers'] = {}
     game.each(({ tribe, model, address }) => {
-      if (tribe !== world.me || MODELS[model - 1] !== 'brave') return
+      const kind = MODELS[model - 1]
+      if (tribe !== world.me || !kind || kind === 'shaman') return
       const row = game.engine.call('classify_follower_task', address)
-      if (row === IDLE) braves++
-      if (row === HOUSED) housed++
+      if (kind !== 'brave') soldiers[kind] = (soldiers[kind] ?? 0) + Number(row === IDLE)
+      else if (row === IDLE) braves++
+      else if (row === HOUSED) housed++
     }, PERSON)
-    panel.idle = { at: seen.now, braves, housed }
+    panel.idle = { at: seen.now, braves, housed, soldiers }
   }
   /** As he has last seen it. Undefined: it is gone, as far as he knows. */
   latest(id: number): Someone | Thing | undefined {

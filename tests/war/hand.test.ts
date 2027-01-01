@@ -24,8 +24,8 @@ const [TRAP, SEA] = [
 ]
 /** Bits of `person.selection_flags`: chosen, and in the first group. */
 const [CHOSEN, FIRST] = [0x80, 2]
-/** `person.order_state`: he builds, and he attacks one target. Commands of orders: he fetches wood, he builds. */
-const [BUILDS, ATTACKS, WOOD, PLAN] = [6, 28, 7, 6]
+/** `person.order_state`: he builds. Commands of orders: he fetches wood, he builds, he attacks one target. */
+const [BUILDS, WOOD, PLAN, ATTACK] = [6, 7, 6, 28]
 /** Bit of `person.flags2`: he is in a house. */
 const INSIDE = 0x800000
 /** Bits of `held_input_flags`: Shift and Alt. */
@@ -77,6 +77,12 @@ function peopleOf(game: Game, seat = 0) {
   }, PERSON)
   return all
 }
+/** What he has been told to do, one after the other. */
+const commandsOf = (game: Game, { orders }: { orders: number }) =>
+  [0, 1, 2, 3]
+    .map(i => game.engine.data.getUint16(orders + 2 * i, true))
+    .filter(Boolean)
+    .map(id => game.view('order', game.state.orders + id * game.sizeOf('order')).command)
 const cells = (all: Place[]) => new Set(all.map(({ x, y }) => `${x >> 9} ${y >> 9}`)).size
 /** Somebody new, out of nothing. */
 function create({ engine }: Game, model: number, { x, y }: Place, seat = 0): void {
@@ -186,6 +192,8 @@ test('A Tower where he wants it and who is in it, Firewarriors apart from each o
           yield* me.look(there)
         }
         count()
+        yield* me.look('idle')
+        assert.deepEqual(me.seen.panel.idle.soldiers, { preacher: 1, firewarrior: 6 })
         const { id, model } = tower()!.guard!
         assert.equal(model, 'preacher')
         assert.equal(me.seen.people.get(id)!.does, 'stands')
@@ -204,17 +212,15 @@ test('A Tower where he wants it and who is in it, Firewarriors apart from each o
         yield* me.look(there)
         assert.equal(tower()!.guard?.id, id, 'the guard has left his Tower')
 
-        // Not the nearest one
-        for (const far of [3, 5]) create(game, WARRIOR, aside(camp, 0, far), 1)
+        // Not the nearest one. They stand too far away to begin a fight
+        for (const far of [6, 8]) create(game, WARRIOR, aside(camp, 0, far), 1)
         yield* me.look(camp)
         const enemies = () => [...me.seen.people.values()].filter(one => one.tribe === 1)
         while (enemies().length < 2) yield* me.wait(100)
         const target = nearest(enemies(), camp)[1]!
-        yield* works('at him', me.send({ group: 1 }, target))
+        yield* works('at him', me.send(shooters, target))
         yield* me.wait(500)
-        const aims = own(FIREWARRIOR).filter(one => one.order_state === ATTACKS)
-        // Who shoots already goes on with that first
-        assert.ok(aims.length > 3, `only ${aims.length} of 6`)
+        for (const one of own(FIREWARRIOR)) assert.ok(commandsOf(game, one).includes(ATTACK))
         while (enemies().length) yield* me.wait(1000)
 
         const [{ towers, stood, manned, trained, shot, ground, crowded }, theirs] = sides as [
@@ -222,7 +228,8 @@ test('A Tower where he wants it and who is in it, Firewarriors apart from each o
           Tally,
         ]
         assert.deepEqual([towers, stood, manned, trained], [1, 3, 2, 6])
-        assert.deepEqual(shot, { Warriors: 2 })
+        // One of them can come so near that he dies in a fight
+        assert.ok(shot['Warriors'])
         assert.equal(theirs.dead, 2)
         assert.ok(crowded > 2 && ground >= 6)
         isDone = true
@@ -238,11 +245,6 @@ test('A tree and then a plan, who sits in a house, and a school and then a place
   const hand = await play(6, (me, game) => {
     const { home } = me.world
     const chosen = () => peopleOf(game).filter(one => one.selection_flags & CHOSEN)
-    const commands = ({ orders }: { orders: number }) =>
-      [0, 1, 2, 3]
-        .map(i => game.engine.data.getUint16(orders + 2 * i, true))
-        .filter(Boolean)
-        .map(id => game.view('order', game.state.orders + id * game.sizeOf('order')).command)
     const mine = (what: 'plan' | 'house', house: House) =>
       [...me.seen.things.values()].find(
         one =>
@@ -261,7 +263,7 @@ test('A tree and then a plan, who sits in a house, and a school and then a place
       )
       yield* works('tree and plan', me.send({ kind: 'brave', count, from: 'idle' }, [tree!, plan]))
       assert.equal(chosen().length, count)
-      for (const one of chosen()) assert.deepEqual(commands(one), [WOOD, PLAN])
+      for (const one of chosen()) assert.deepEqual(commandsOf(game, one), [WOOD, PLAN])
       for (;;) {
         yield* me.look(plan)
         yield* me.wait(1000)

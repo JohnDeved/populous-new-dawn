@@ -81,8 +81,16 @@ export interface Panel {
   shots: Partial<Record<Spell, number>>
   shotsAt: number
   shaman?: { life: number }
-  /** Braves without work, and those who sit in houses. Only `look('idle')` brings it up to date. */
-  idle: { at: number; braves: number; housed: number }
+  /**
+   * Braves without work, those who sit in houses, and soldiers without work. Who preaches, fights or stands in a Tower is
+   * busy. Only `look('idle')` brings it up to date.
+   */
+  idle: {
+    at: number
+    braves: number
+    housed: number
+    soldiers: Partial<Record<Model, number>>
+  }
 }
 /**
  * Everything that he knows now. The eyes keep it. A new picture comes 6 times a second, and he knows of it after his
