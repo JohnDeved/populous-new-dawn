@@ -23,6 +23,7 @@ The name comes from the Stone Heads of the game.
 | `engine/` | The rules of the original program in C, step by step in small C++, with its names and records |
 | `docs/original/` | One short document per system of the original program |
 | `docs/version-1.5.md` | What we know of version 1.5 of the community, which the players of the Matchmaker use |
+| `docs/version-1.5-keys.md` | Its key file by hand, for players, with the numbers of all actions |
 | `bridge/` | The engine as WebAssembly, and the one connection to it |
 | `app/` | The browser part: picture, interface, controls, sound, saves, mods |
 | `mods/` | Mods that come with the page, for now one example |

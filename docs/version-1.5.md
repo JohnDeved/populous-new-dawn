@@ -25,22 +25,7 @@ What the players of the Matchmaker play with, as far as we know it. It is a prog
 - **I** shows the ally a place, **K** writes to the own team only [P] [M].
 - A key for two actions: each can have several rows [P], and the page warns of it [M].
 
-**Actions.** Up to 67 they have the numbers of the original. Then the order is the same, but some are gone: those with 93 and 95 in the original are 8 less here, 96 to 99 are 7 less, and 123 to 206 are 6 less. Its own ones [P]:
-
-| Number | Action |
-| --- | --- |
-| 88 | message to the team |
-| 110 | dismantle the building under the pointer |
-| 215 | beacon |
-| 216, 218 | quit, full screen |
-| 219, 220, 226 | a look at a thing, report a bug, picture of the screen |
-| 227 to 246 | the spells: our number of the spell + 225, so 227 is Blast and 246 Teleport |
-| 247 | Shaman |
-| 248 to 255 | Hut, Guard Tower, Temple, Spy, Warrior and Firewarrior Training Hut, Boat House, Balloon Hut |
-| 256, 257 | deselect one, deselect several |
-| 258, 259 | all followers, all idle |
-| 260 to 264 | all Braves, Warriors, Preachers, Firewarriors, Spies |
-| 265 to 267 | on `.` `,` and O, unknown |
+**Actions.** All numbers and names are in [version-1.5-keys.md](version-1.5-keys.md), from the function of the program that names them (0x4ce4f0) [P]. Up to 67 they are those of the original. Then the order is the same, but some are gone: those with 93 and 95 in the original are 8 less here, 96 to 99 are 7 less, and 123 to 206 are 6 less. Its own ones are 88, 110, 215 to 220 and 226 to 264. 62 and 63 are called SPEED UP and SPEED DOWN, but are slower and faster in the original.
 
 ## 3. The key file
 
@@ -67,6 +52,8 @@ What the players of the Matchmaker play with, as far as we know it. It is a prog
 - `keyCount` may be wrong.
 - Entries with `Flags` 4 that are missing come back.
 - It does not look at what stands behind `ControlTable`.
+- An entry stays in the list where it stands, also if its `KeyValue` is for another.
+- If a line of an entry is missing, it refuses the file.
 
 What we do with these files is in [controls.md](../app/docs/controls.md), 5.3.
 
