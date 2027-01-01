@@ -425,27 +425,20 @@ export function addSettings(wishes: Wishes): Part {
     name: 'old screen',
     page: 'Graphics',
     group: 'Screen',
-    label: 'Picture',
-    hint: '4:3 is the screen of 1998, with black bars beside it.',
-    choices: [
-      [false, 'Fit screen'],
-      [true, '4:3'],
-    ],
+    label: '4:3 picture',
+    hint: 'The shape of the screens of 1998, with black bars beside it.',
     standard: false,
     set: shape,
   })
   settings.add({
-    name: 'wide panel',
+    // The name that players know from version 1.5
+    name: 'enhanced scaling',
     page: 'Graphics',
     group: 'Screen',
-    label: 'Control panel',
-    hint: 'Wide has larger buttons. On a wide screen the original stretches it like that.',
-    choices: [
-      [false, 'Usual'],
-      [true, 'Wide'],
-    ],
-    standard: false,
-    set: widen,
+    label: 'Enhanced wide screen scaling',
+    hint: 'Off stretches the control panel, as the original does: its buttons are wider.',
+    standard: true,
+    set: (value: boolean) => widen(!value),
     missing: () => (isWide() ? undefined : 'Only for a picture that is wider than 4:3.'),
   })
   addAll(FROM_ORIGINAL.graphics)

@@ -58,7 +58,7 @@ await page.goto(`${process.env.PAGE ?? 'http://localhost:5173/'}?scene=${scene}&
 await page.waitForFunction(() => 'drawn' in globalThis)
 await page.evaluate(
   ([widened, shaped]) => {
-    settings.set('wide panel', widened)
+    settings.set('enhanced scaling', !widened)
     settings.set('old screen', shaped)
   },
   [wide, old]

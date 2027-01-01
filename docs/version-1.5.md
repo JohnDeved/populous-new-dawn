@@ -16,8 +16,8 @@ What the players of the Matchmaker play with, as far as we know it. It is a prog
 - 30, 60 or as many pictures as possible. Animation, camera and scrolling should keep their speed [M], but the tracker has open points: the speed of the camera depends on the pictures per second and on the resolution, and up and down drift at many pictures [M].
 - Any resolution, also wide ones, with a scaling for the interface [M].
 - **More pixels show more of the world,** as in the original. Its views are the unchanged file of the original, `VCONFIG0.DAT` [P]. Each resolution of the original has its own. Every wide one we tried, from 1280 x 720 to 3840 x 2160, gets the view for 640 x 400 [E], with more land drawn around it, and nothing makes it larger [P]. So the lines decide: 720 are 1.5 times as much as 480, and 1080 are 2.25 times. That is our setting View with 150 % and 225 %. What its choice "Scaling" changes we have not looked at.
-- **"Enhanced Wide Screen Scaling"** is about the control panel [S]. Off, the panel is as much wider as the screen is, as in the original: 200 of 1280 pixels. On, its pixels are square: 150 of 1280. Ours has square pixels, and the other one is the setting Control panel with Wide.
-- **Many players of matches use 4:3** with black bars [S]. That is our setting Picture with 4:3.
+- **"Enhanced Wide Screen Scaling"** is about the control panel [S]. Off, the panel is as much wider as the screen is, as in the original: 200 of 1280 pixels. On, its pixels are square: 150 of 1280. We have a setting with the same name that does the same, and it is on at first.
+- **Many players of matches use 4:3** with black bars [S]. That is our setting 4:3 picture.
 
 ## 2. Camera and keys
 
