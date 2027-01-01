@@ -71,7 +71,7 @@ Movement is a set of bits per picture: 1 forward, 2 back, 4 left, 8 right, 16 tu
 - Holding still stops at once. After release the last 25 ms glide on.
 - A press does nothing in the world view, with Shift, Ctrl or Alt held, and on the control panel (run). Other buttons that are held do not matter: it starts beside them, and its own release ends it (run). In a browser that needs `mousedown` and `mouseup`, because there is only one `pointerdown` for all buttons together.
 - **Pixels are pixels of the 640 x 480 picture.** Divide the pointer movement by (view height / 480), or a 4K screen flies four times as fast.
-- **More of the world, more way:** the original counts the pixels of its own resolution, so at 800 x 600 a drag over the whole screen goes 1.25 times as far. We multiply by `Screen.seen`, and by the setting Drag speed.
+- **More of the world, more way:** the original counts the pixels of its own resolution, so at 800 x 600 a drag over the whole screen goes 1.25 times as far. So do our units, which are as much smaller, and we multiply by the setting Drag speed.
 - While the button holds the original's camera the wheel does nothing. It is easily turned by the finger that holds it.
 - Per picture: `step = movement * 12 * (1 + k)`. For the glide use the sum of the last 25 ms, not of the last picture, because mice report less often than 144 times per second (`Glide.drag`).
 
@@ -461,7 +461,7 @@ W, A, S, D, Q and E move the camera from the start. What the original has on the
 
 Set of keys on the page Controls changes all keys at once (`app/controls/key-sets.ts`): W A S D, the original, which 1.5 also begins with, and the letters beside W, A, S, D for spells, with or without the buttons at the side of a mouse. That last layout is the one of a 1.5 player whose file goes around.
 
-**Own** is what the player has made himself. The browser keeps it when he chooses a set, with the keys of mods, and "Own" brings it back. In "Play as in" that is the camera too. It keeps the last ones only: who changes a key of a set has own keys again, and leaves those the next time. "Save" is for more.
+**Own** is what the player has made himself. When a set, a file or Reset takes its place the browser keeps it, with the keys of mods, and "Own before" brings it back. In "Play as in" that is the camera too. It keeps three, and a file is for more.
 
 **Save and Open** use `key_def.json` of 1.5 (`app/controls/key-file.ts`). [version-1.5.md](../../docs/version-1.5.md), 3, has its format and what the code of 1.5 does with it.
 
@@ -469,7 +469,9 @@ Set of keys on the page Controls changes all keys at once (`app/controls/key-set
 - We read versions 16 and 17 and write 17, the only one that 1.5 takes today. So a file that goes around comes out as one that works again.
 - **What is in a file and not here stays in it,** such as the key for a picture of the screen. So does a key that could not be taken, until the player changes that action, or another one gets or loses the key. A file of today that nobody changes comes out byte by byte as it came in. `tests/key-file.test.ts` checks that.
 - What we have and 1.5 has not stands behind it as `Stonehead`, where 1.5 does not look.
-- The page says which keys it could not take: a third one for the same action, one that two want, Esc, F5 and F11, and the buttons that click.
+- The page says which keys it could not take: a third one for the same action, one that two want, Esc, F5 and F11, and the buttons that click. It also names what 1.5 has and we do not, and keys for the camera on arrows and the number pad, if the player has changed them.
+- **Letters for the camera** are those on the keys. The camera goes by places, and a file by letters, so `layout.ts` asks the browser for the player's keyboard. Only Chromium tells it. Elsewhere a French or German keyboard gets Z, Q, W, A and Y of an American one.
+- **Dismantle** is Alt and a click in the first file of 1.5, which works here anyway. A key that somebody has given it is ours for it too.
 - **Mods keep their keys,** unless the set or the file wants the same one. Then the page names them.
 
 **Any** (`ShiftFlags` 0x40): a key that works whatever is held. Only a file brings it. One that wants just what is held comes first.

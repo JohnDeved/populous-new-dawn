@@ -846,8 +846,8 @@ export function createControls(
       // The engine says in the next tick whether it is a drag, and which one
       const moves = free && (drags || pointer.wayX || pointer.wayY)
       const drag = moves ? globals.camera_drag : NO_DRAG
-      // The original counts pixels, and has more of them where more of the world is seen
-      const far = controls.dragSpeed * size.seen
+      // In units, which are smaller where more of the world is seen, as the pixels of the original
+      const far = controls.dragSpeed
       camera.pace = controls.moveSpeed
       camera.spin = controls.turnSpeed * (controls.turnsFaster && keys.shift ? 2 : 1)
       camera.move(dt, bits, drag as Drag, pointer.wayX * far, pointer.wayY * far)

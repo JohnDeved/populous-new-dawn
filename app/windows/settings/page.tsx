@@ -72,8 +72,8 @@ export function SettingsPage(given: Given) {
     setChosen(name)
   }
   function reset(which: readonly Setting[], keys: boolean) {
+    if (keys) ownKeys.reset(settings.get('original camera') === true)
     for (const { name, standard } of which) settings.set(name, standard)
-    if (keys) ownKeys.reset()
     setCount(count => count + 1)
   }
   return (
@@ -163,45 +163,61 @@ function Look({ settings, presets }: Pick<Given, 'settings' | 'presets'>) {
   )
 }
 
+/** What he has made himself now, and before that. */
+const OWNS = [OWN, 'Own before', 'Own before that', 'Own long ago']
+/** What of his own there is to choose. If he has own ones now, those that are kept come behind them. */
+function ownsOf({ kept }: KeySets, hasOwn: boolean) {
+  const before = Number(hasOwn)
+  return {
+    names: OWNS.slice(0, before + kept),
+    /** Which of the kept ones this is. Below 0: what he has now. */
+    placeOf: (name: string) => OWNS.indexOf(name) - before,
+  }
+}
+const hasOriginalCamera = (settings: Settings) => settings.get('original camera') === true
+
 /** What the hands of a player know: the camera and the keys at once. */
 const HABITS = { Stonehead: false, 'Version 1.5': true } as const
 function Habit({ settings, sets }: { settings: Settings; sets: KeySets }) {
-  const [gone, setGone] = useState<readonly string[]>([])
+  const [said, setSaid] = useState<readonly string[]>([])
   const [ours, theirs] = sets.names
   const isSame = (isOld: boolean) =>
     sets.now === (isOld ? theirs : ours) &&
     // Only 2D-HD has another one
     (settings.get('2d-hd') === 'off' || settings.get('original camera') === isOld)
   const now = Object.entries(HABITS).find(([, isOld]) => isSame(isOld))?.[0] ?? OWN
+  const owns = ownsOf(sets, now === OWN)
   function choose(name: string) {
     const isOld = HABITS[name as keyof typeof HABITS]
-    if (isOld === undefined) {
-      if (now === OWN) return
-      const own = sets.bringOwn()
-      setGone(own.gone)
-      settings.set('original camera', own.camera)
-      return settings.set('original keys', sets.isOriginal)
-    }
-    setGone(sets.choose((isOld ? theirs : ours)!, settings.get('original camera') === true))
-    settings.set('original camera', isOld)
+    const camera = hasOriginalCamera(settings)
+    if (isOld === undefined && owns.placeOf(name) < 0) return
+    const own = isOld === undefined ? sets.bringOwn(owns.placeOf(name), camera) : undefined
+    const gone = own?.gone ?? sets.choose((isOld ? theirs : ours)!, camera)
+    setSaid([
+      ...(isOld ? ['How much you see is View on the page Graphics: 150 % is 1280 x 720.'] : []),
+      ...(gone.length ? [`These keys are gone: ${gone.join(', ')}`] : []),
+    ])
+    settings.set('original camera', own?.camera ?? isOld)
     // The last one draws the page with the new keys
-    settings.set('original keys', isOld)
+    settings.set('original keys', sets.isOriginal)
   }
   return (
     <>
       <Row
         label="Play as in"
-        hint="Camera and keys at once. Version 1.5 is the one of the community, with the camera of 1998."
+        hint="Camera and keys at once. Version 1.5 is the one of the community, with the camera of 1998. Your own keys stay in this list."
       >
         <Dropdown
           value={now}
-          choices={[...Object.keys(HABITS), ...(now === OWN || sets.hasOwn ? [OWN] : [])].map(
-            name => [name, name] as const
-          )}
+          choices={[...Object.keys(HABITS), ...owns.names].map(name => [name, name] as const)}
           onChange={choose}
         />
       </Row>
-      {gone.length > 0 && <Text small>These keys are gone: {gone.join(', ')}</Text>}
+      {said.map(line => (
+        <Text key={line} small>
+          {line}
+        </Text>
+      ))}
     </>
   )
 }
@@ -243,12 +259,16 @@ function Sets({ sets, settings, draw }: { sets: KeySets; settings: Settings; dra
     setTimeout(() => URL.revokeObjectURL(link.href), 1000)
   }
   async function open(file: File) {
-    const left = sets.open(await file.text().catch(() => ''))
-    if (!left) return setSaid(['This is no key file of version 1.5.'])
+    const left = sets.open(await file.text().catch(() => ''), hasOriginalCamera(settings))
+    if (!left) return setSaid(['This is no key file of version 1.5, or a comma in it is wrong.'])
     done()
-    setSaid(left.length ? ['These keys could not be taken:', ...left] : ['All keys are taken.'])
+    setSaid([
+      'Your keys are loaded.',
+      ...(left.length ? ['But not these. They stay in the file:', ...left] : []),
+    ])
   }
   const { now, names } = sets
+  const owns = ownsOf(sets, !now)
   /** Who has the keys of 1.5 may want its camera too. */
   const hasOtherCamera =
     sets.isOriginal && settings.get('2d-hd') !== 'off' && !settings.get('original camera')
@@ -258,15 +278,14 @@ function Sets({ sets, settings, draw }: { sets: KeySets; settings: Settings; dra
       <Row label="Set of keys">
         <Dropdown
           value={now ?? OWN}
-          choices={[...names, ...(now && !sets.hasOwn ? [] : [OWN])].map(
-            name => [name, name] as const
-          )}
+          choices={[...names, ...owns.names].map(name => [name, name] as const)}
           onChange={name => {
-            if (name === OWN && !now) return
-            const gone =
-              name === OWN
-                ? sets.bringOwn().gone
-                : sets.choose(name, settings.get('original camera') === true)
+            const isSet = names.includes(name)
+            if (!isSet && owns.placeOf(name) < 0) return
+            const camera = hasOriginalCamera(settings)
+            const gone = isSet
+              ? sets.choose(name, camera)
+              : sets.bringOwn(owns.placeOf(name), camera).gone
             done()
             setSaid(gone.length ? ['These keys are gone:', ...gone] : [])
           }}
@@ -315,17 +334,21 @@ function KeyRowOf({
   draw(): void
 }) {
   const [asks, setAsks] = useState(false)
-  /** Who has the key that he could not have. */
-  const [user, setUser] = useState<string>()
+  /** Why he could not have the key, or from whom he has taken it. */
+  const [said, setSaid] = useState<string>()
   const given = (isSecond: boolean) => ({
     onKey(event: KeyPress) {
+      const user = ownKeys.userOf(event)
       const done = ownKeys.change(action, event, isSecond)
-      setUser(done ? undefined : ownKeys.userOf(event))
+      if (!done)
+        setSaid(user ? `This key is for: ${user}` : 'This key always does the same in the game.')
+      else setSaid(user && user !== name ? `It was the key of: ${user}` : undefined)
       if (done) draw()
       return done
     },
     onRest() {
-      setUser(undefined)
+      // What he has given up. That he has taken a key from somebody stays
+      setSaid(now => (now?.startsWith('This') ? undefined : now))
       if (isSecond) setAsks(false)
     },
     onClear() {
@@ -334,7 +357,7 @@ function KeyRowOf({
     },
   })
   return (
-    <Row label={name} hint={user && `This key is for: ${user}`}>
+    <Row label={name} hint={said}>
       <div className="pop-both">
         <KeyField value={key} {...given(false)} />
         {second || asks ? (

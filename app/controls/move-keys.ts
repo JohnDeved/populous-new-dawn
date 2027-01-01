@@ -4,6 +4,7 @@
  */
 import type { KeyPress } from '../parts.ts'
 import { CAMERA } from './groups.ts'
+import { letterAt } from './layout.ts'
 import { firstOf, isSecond, secondOf } from './second.ts'
 
 /** Where the browser keeps them. */
@@ -31,6 +32,9 @@ const NONE: Key = ['', '']
 
 const nameOf = (place: string, typed = '') =>
   typed.length === 1 && typed !== ' ' ? typed.toUpperCase() : place.replace(/^(Key|Digit)/, '')
+
+/** As the player's keyboard has it. */
+const shown = ([place, name]: Key) => letterAt(place) ?? name
 
 export class MoveKeys {
   private chosen: Record<'modern' | 'original', Chosen> = { modern: {}, original: {} }
@@ -69,8 +73,8 @@ export class MoveKeys {
     ways.map(way => ({
       action: way as string,
       name: WAYS[way][0] as string,
-      key: this.keyOf(way)[1],
-      second: this.keyOf(secondOf(way))[1],
+      key: shown(this.keyOf(way)),
+      second: shown(this.keyOf(secondOf(way))),
       group: CAMERA,
     }))
 

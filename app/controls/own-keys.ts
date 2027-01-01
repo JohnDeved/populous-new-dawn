@@ -380,5 +380,12 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
     keys.moves,
     actions
   )
-  return { ...own, sets }
+  return {
+    ...own,
+    sets,
+    reset(camera = false) {
+      sets.keep(camera)
+      reset()
+    },
+  }
 }

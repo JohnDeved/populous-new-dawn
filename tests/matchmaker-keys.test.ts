@@ -5,6 +5,7 @@ import type { Controls } from '../app/parts.ts'
 import { OwnActions } from '../app/controls/actions.ts'
 import { MoveKeys } from '../app/controls/move-keys.ts'
 import { pretendFull } from '../app/controls/pretend.ts'
+import { screenOf } from '../app/screen.ts'
 import { isBuilt, isPacked } from '../bridge/built.ts'
 import type { Pointed } from '../bridge/game.ts'
 import { IMPROVED, LOCKED, NO_HINTS, PAUSED, STATISTICS_OPEN } from '../bridge/situation.ts'
@@ -276,33 +277,34 @@ test('the buttons at the side of the mouse are keys', { skip }, async () => {
   assert.deepEqual(asked, ['in'])
 })
 
-test(
-  'more of the world is more way for the hand, and the player can have it faster',
-  { skip },
-  async () => {
-    const wayOf = async (seen: number, speed: number) => {
-      const { controls, page, camera, tick } = await mission()
-      controls.dragSpeed = speed
-      const screen = { ratio: 1, scale: 1, seen, width: 640, height: 480, panel: 100 }
-      controls.draw!({ screen } as never)
-      page.fire('pointermove', { clientX: 300, clientY: 200 })
-      tick()
-      const { x, y } = camera.seen
-      page.fire('mousedown', { button: MIDDLE })
-      tick()
-      page.fire('pointermove', { clientX: 340, clientY: 200 })
-      tick(4)
-      page.fire('mouseup', { button: MIDDLE })
-      tick(40)
-      camera.at(1, 1)
-      return Math.hypot(camera.seen.x - x, camera.seen.y - y)
-    }
-    const usual = await wayOf(1, 1)
-    assert.ok(usual > 500)
-    assert.ok(Math.abs((await wayOf(1.5, 1)) / usual - 1.5) < 0.05)
-    assert.ok(Math.abs((await wayOf(1, 2)) / usual - 2) < 0.05)
+const isNear = (a: number, b: number) => assert.ok(Math.abs(a / b - 1) < 0.05, `${a} ${b}`)
+test('a drag goes as far as in the original at the same resolution', { skip }, async () => {
+  /** What 100 pixels of the window do. */
+  const wayOf = async (height: number, seen: number, speed = 1) => {
+    const { controls, page, camera, tick } = await mission()
+    controls.dragSpeed = speed
+    const window = { width: (height * 4) / 3, height, ratio: 1 }
+    controls.draw!({ screen: screenOf(window, { seen }) } as never)
+    page.fire('pointermove', { clientX: 300, clientY: 200 })
+    tick()
+    const { x, y } = camera.seen
+    page.fire('mousedown', { button: MIDDLE })
+    tick()
+    page.fire('pointermove', { clientX: 400, clientY: 200 })
+    tick(4)
+    page.fire('mouseup', { button: MIDDLE })
+    tick(40)
+    camera.at(1, 1)
+    return Math.hypot(camera.seen.x - x, camera.seen.y - y)
   }
-)
+  const usual = await wayOf(480, 1)
+  assert.ok(usual > 500)
+  // The view of a resolution, in a window of this size
+  for (const height of [600, 720, 1080]) isNear(await wayOf(height, height / 480), usual)
+  // In the same window more of the world is more way
+  isNear(await wayOf(720, 2.25), 1.5 * usual)
+  isNear(await wayOf(480, 1, 2), 2 * usual)
+})
 
 test(
   'in the original gameplay the next click waits for those who are let go',

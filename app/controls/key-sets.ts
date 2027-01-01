@@ -2,6 +2,7 @@
 import type { KeyPress, KeySets } from '../parts.ts'
 import { ANY, type OwnActions } from './actions.ts'
 import {
+  changedKeys,
   type FileKey,
   firstFile,
   firstKeys,
@@ -14,6 +15,7 @@ import {
   setKeys,
   writeFile,
 } from './key-file.ts'
+import { letterAt, placeOfLetter } from './layout.ts'
 import type { MoveKeys } from './move-keys.ts'
 import type { Setting } from './own-keys.ts'
 import { firstOf, isSecond, rowOf, secondOf } from './second.ts'
@@ -23,8 +25,8 @@ import { firstOf, isSecond, rowOf, secondOf } from './second.ts'
  * has chosen.
  */
 const [FILE, SET] = ['key file', 'key set']
-/** And the keys that the player had made himself before he chose a set, as the game has them: see `Kept`. */
-const KEPT = 'kept keys'
+/** And the keys that the player had made himself before he chose others, as the game has them: see `Kept`. */
+const [KEPT, MOST_KEPT] = ['kept keys', 3]
 
 /** `ShiftFlags` of a file: Shift, Ctrl, Alt, and any. */
 const MODIFIERS = [
@@ -78,6 +80,8 @@ const OWN: Record<string, number> = {
   'building 13': 254,
   'building 15': 255,
   'team chat': 88,
+  // In 1.5 it is Alt and a click at first
+  'take down': 110,
   beacon: 215,
   'deselect one': 256,
   'deselect several': 257,
@@ -90,7 +94,7 @@ const OWN: Record<string, number> = {
   'all 5': 264,
 }
 for (let spell = 2; spell <= 21; spell++) OWN[`spell ${spell}`] = 225 + spell
-/** Ours that the file has no number for. They stand behind it. */
+/** Ours that the file has no number for, or not at first. They stand behind it. */
 const ONLY_OURS = ['find', 'idle', 'take down', 'building 17']
 /** An action of a mod. Sets and files leave its key alone. */
 export const isOfMod = (name: string): boolean => {
@@ -101,6 +105,16 @@ export const isOfMod = (name: string): boolean => {
 const NEVER = ['F5', 'F11']
 /** More lines than these tell nobody anything. */
 const LINES = 12
+/** What only 1.5 has, for who looks for it. All others are named by their number. */
+const NOT_HERE: Record<number, string> = {
+  19: 'Hide the panel',
+  153: 'Go to the pointer',
+  216: 'Quit',
+  219: 'Look at a thing',
+  220: 'Report a bug',
+  225: 'Highlight enemies',
+  226: 'Picture of the screen',
+}
 /** What moves the camera: first the number that Ctrl never swaps. */
 const WAYS: Record<string, number[]> = {
   'move forward': [1],
@@ -221,15 +235,18 @@ interface Kept {
 const isMap = (one: unknown, isGood: (value: unknown) => boolean) =>
   typeof one === 'object' && one !== null && Object.values(one).every(isGood)
 const isObject = (one: unknown) => isMap(one, () => true)
+const isText = (one: unknown) => typeof one === 'string'
 /** Somebody may have written anything there, and nothing may change before that is known. */
-function isWhole({ original, camera, moves, rows, actions }: Kept): boolean {
-  return (
-    typeof original === 'boolean' &&
-    typeof camera === 'boolean' &&
-    isObject(JSON.parse(moves)) &&
-    isMap(rows, isObject) &&
-    isMap(actions, key => typeof key === 'string')
-  )
+function isWhole(one: unknown): one is Kept {
+  if (!isObject(one)) return false
+  const { original, camera, moves, rows, actions } = one as Kept
+  const isBoth = typeof original === 'boolean' && typeof camera === 'boolean'
+  if (!isBoth || !isText(moves) || !isMap(rows, isObject) || !isMap(actions, isText)) return false
+  try {
+    return isObject(JSON.parse(moves))
+  } catch {
+    return false
+  }
 }
 
 /** What own-keys.ts does with the keys of the original. */
@@ -274,7 +291,7 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
         values,
         moves
           .placesOf(name)
-          .map(place => keyOf(place.replace(/^(Key|Digit)/, '')))
+          .map(place => keyOf(letterAt(place) ?? place.replace(/^Digit/, '')))
           .filter(isKey)
           .map(key => ({ key, flags: ANY_FLAG })),
       ]),
@@ -282,8 +299,10 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
   }
   /** What the file has no place for, if it is not as at first. */
   function extra(): KeyFile['Stonehead'] {
+    // That one is in the file as long as it has a key
+    const isThere = (name: string) => firstOf(name) in OWN && actions.keyOf(name) !== ''
     const names = [...ONLY_OURS, ...ONLY_OURS.map(secondOf)].filter(
-      name => !actions.isUntouched(name)
+      name => !actions.isUntouched(name) && !isThere(name)
     )
     const keys = Object.fromEntries(names.map(name => [name, actions.keyOf(name)]))
     return rows.original && !names.length ? undefined : { modern: !rows.original, keys }
@@ -337,9 +356,22 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
     return writeFile(more ? { ...file, Stonehead: more } : file)
   }
 
-  function open(text: string): string[] | undefined {
+  /** Keys that the player has given to something that is not here. They stay in the file. */
+  function notHere(file: KeyFile): string[] {
+    const known = new Set([...ROWS.values(), ...Object.values(OWN), ...Object.values(WAYS).flat()])
+    return changedKeys(file)
+      .filter(({ value, isFixed }) => isFixed || !known.has(value))
+      .map(({ value, ...key }) => {
+        const way = Object.keys(WAYS).find(name => WAYS[name]!.includes(value))
+        const name = way ? rows.labelOf(way) : (NOT_HERE[value] ?? `Action ${value}`)
+        return `${name}: ${(inWords(key) ?? CLICKS[key.key] ?? `key ${key.key}`).replace(ANY, '')}`
+      })
+  }
+
+  function open(text: string, hasCamera = false): string[] | undefined {
     const file = readFile(text)
     if (!file) return undefined
+    keep(hasCamera)
     const { modern = false, keys: ours = {} } = file.Stonehead ?? {}
     const left: string[] = []
     const fails = (name: string, key: FileKey | string) => {
@@ -356,12 +388,14 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
       values: number[],
       take: (name: string, key: FileKey) => unknown
     ) => {
-      const keys = keysOf(file, values)
-        .map(({ key, flags }) => ({ key, flags: sensible(flags) }))
-        .filter(key => !isTwin(values, key))
       // The file goes by the keys. So the one that it has from the start comes first
       const first = firstKeys(values)
       const isFirst = (key: FileKey) => first.some(one => isLike(one, key))
+      // A click that it has from the start works here without it
+      const isClick = (key: FileKey) => placeOf(key.key) === undefined && isFirst(key)
+      const keys = keysOf(file, values)
+        .map(({ key, flags }) => ({ key, flags: sensible(flags) }))
+        .filter(key => !isTwin(values, key) && !isClick(key))
       const sorted = [...keys.filter(isFirst), ...keys.filter(key => !isFirst(key))]
       for (const [i, key] of sorted.entries()) {
         const slot = i ? secondOf(rowOf(name) ?? name) : name
@@ -372,7 +406,9 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
     }
     for (const [name, values] of Object.entries(WAYS))
       both(name, values, (slot, key) => {
-        const press = pressOf(placeOf(key.key)!)
+        const word = placeOf(key.key)!
+        const isLetter = /^[A-Z]$/.test(word)
+        const press = { ...pressOf(word), ...(isLetter && { code: placeOfLetter(word) }) }
         const isFree =
           press.code !== 'Tab' && ![...camera.values()].some(one => one.code === press.code)
         return isFree && camera.set(slot, press)
@@ -404,7 +440,7 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
     const had = Object.fromEntries(entries().map(([name, , keys]) => [name, JSON.stringify(keys)]))
     write(FILE, JSON.stringify({ text, had }))
     write(SET, undefined)
-    const lines = [...new Set(left)]
+    const lines = [...new Set([...left, ...notHere(renewed(file))])]
     const more = lines.length - LINES
     return more > 0 ? [...lines.slice(0, LINES), `And ${more} more`] : lines
   }
@@ -418,22 +454,28 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
       return undefined
     }
   }
-  function keepOwn(camera: boolean) {
+  /** The keys that the player has made himself, if he has. The last ones come first. */
+  function keep(camera: boolean) {
+    if (nowOf()) return
     const { original, kept: rowsNow } = rows
-    const kept: Kept = { original, camera, moves: moves.kept, rows: rowsNow, actions: actions.all }
-    write(KEPT, JSON.stringify(kept))
+    const now: Kept = { original, camera, moves: moves.kept, rows: rowsNow, actions: actions.all }
+    const isNew = (one: Kept) => JSON.stringify(one) !== JSON.stringify(now)
+    write(KEPT, JSON.stringify([now, ...keptOnes().filter(isNew)].slice(0, MOST_KEPT)))
   }
-  function keptOwn(): Kept | undefined {
+  function keptOnes(): Kept[] {
     try {
-      const kept = JSON.parse(read(KEPT) ?? 'null') as Kept | null
-      return kept && isWhole(kept) ? kept : undefined
+      const all = JSON.parse(read(KEPT) ?? '[]') as unknown
+      return Array.isArray(all) ? all.filter(isWhole) : []
     } catch {
-      return undefined
+      return []
     }
   }
-  function bringOwn() {
-    const kept = keptOwn()
-    if (!kept) return { gone: [], camera: false }
+  function bringOwn(place: number, camera = false) {
+    const all = keptOnes()
+    const kept = all[place]
+    if (!kept) return { gone: [], camera }
+    write(KEPT, JSON.stringify(all.filter(one => one !== kept)))
+    keep(camera)
     rows.original = kept.original
     moves.kept = kept.moves
     rows.kept = kept.rows
@@ -452,7 +494,7 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
   function choose(name: string, camera = false): string[] {
     const set = SETS[name]
     if (!set) return []
-    if (!nowOf()) keepOwn(camera)
+    keep(camera)
     const away = actions.putAway(isOfMod)
     rows.original = set.original
     rows.reset()
@@ -468,9 +510,10 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
     get now() {
       return nowOf()
     },
-    get hasOwn() {
-      return keptOwn() !== undefined
+    get kept() {
+      return keptOnes().length
     },
+    keep,
     bringOwn,
     get isOriginal() {
       return rows.original

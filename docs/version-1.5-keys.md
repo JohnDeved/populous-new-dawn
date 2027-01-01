@@ -2,11 +2,11 @@
 
 For players of version 1.5 who want to change their keys in the file. It is in the folder `SAVE` of the game. The numbers and names are read from the program of build 4752, and its own code that loads the file accepted the edits below in our CPU emulator. We have not played with such a file in 1.5 itself.
 
-**The easy way:** open your file in Stonehead (Settings, Controls, Open), change the keys there, save it, and put it back into `SAVE`. The rest of this page is for what Stonehead does not show.
+**The easy way:** open your file in Stonehead (Esc, Options, Controls, Open), change the keys there, save it, and put it back into `SAVE`. The rest of this page is for what Stonehead does not show, and for who likes it by hand.
 
 ## Change a key
 
-Make a copy of the file first, and close the game. An action with a key looks like this:
+Close the game and make a copy of the file first. Any program for plain text will do, such as Notepad. This is Blast without a key, in the list `value0`:
 
 ```json
 {
@@ -20,10 +20,25 @@ Make a copy of the file first, and close the game. An action with a key looks li
 }
 ```
 
+And this is Blast on Q, now in the list `value81`:
+
+```json
+{
+    "Value": 227,
+    "ActionFlags": 9,
+    "KeyValue": 81,
+    "ShiftFlags": 0,
+    "Function": 0,
+    "Flags": 0,
+    "KeyModifier": 0
+}
+```
+
 1. Find the entry by its `Value`, which is the number of the action. 227 is Blast.
 2. Write the number of the new key into `KeyValue`. Q is 81.
 3. Write what has to be held with it into `ShiftFlags` **and** `KeyModifier`, from the table below.
-4. **Move the whole entry into the list of the new key.** `Actions` has one list for each key: `value81` is Q, and `value0` is for actions without a key. The game does not move it for you. Watch the commas.
+4. **Move the whole entry into the list of the new key.** `Actions` has one list for each key: `value81` is Q, and `value0` is for actions without a key. The game does not move it for you. Some lists have entries already, such as two for cheats in `value81`. Put yours behind the last one, and a comma between them.
+5. **Test it:** open the file in Stonehead. It says if a comma is wrong, and the page shows what is on which key.
 
 The camera is easier: its entries are in `HoldActions`, and there only `KeyValue` changes.
 
@@ -44,12 +59,14 @@ The camera is easier: its entries are in `HoldActions`, and there only `KeyValue
 - **Leave `VERSION` at 17.** With an older number the game throws all your keys away. Stonehead makes such a file new: Open, then Save.
 - **Keep all seven lines of an entry.** If one is missing, the game does not take the file.
 - Leave `ActionFlags`, `Function` and `Flags` as they are.
-- **One key, one action.** Most letters have one already, for example A, S and D. Give those another key first, or put them into `value0` with `KeyValue` 0.
+- **One key, one action.** Most letters have one already, for example S (92) and D (186). Give those another key first, or put them into `value0` with `KeyValue` 0. What has 2 or 4 in `Flags` is for cheats or for the makers and does no harm.
 - For a second key, copy the entry. `keyCount` need not be right.
 
 **W, A, S, D for the camera:** in `HoldActions` set `KeyValue` of action 1 to 87, of 2 to 83, of 193 to 65 and of 194 to 68. Actions 1 and 2 stand there twice, for the arrows and for the number pad. Change one of the two. Then free S (92, statistics) and D (186, scatter).
 
 ## Numbers of the keys
+
+Letters are those on your own keyboard. The signs are numbered for an American one, and other keyboards have some of them elsewhere.
 
 | Key | Number |
 | --- | --- |
@@ -248,6 +265,6 @@ The camera is easier: its entries are in `HoldActions`, and there only `KeyValue
 
 ### All others
 
-Messages, cheats, and tools of the makers. We have not tried them.
+Messages, cheats, and tools of the makers. We have not tried them. 221 to 224 and 265 to 267 have no name in the program. The wheel has no number that we know of.
 
 7 MOVE FORWARD FAST, 8 MOVE BACKWARD FAST, 9 MOVE LEFT FAST, 10 MOVE RIGHT FAST, 11 TURN LEFT FAST, 12 TURN RIGHT FAST, 13 CHANGE RES UP, 14 CHANGE RES DOWN, 16 PAUSE STEP, 17 RDEMO EDITOR, 18 RDEMO TEST, 20 TOGGLE AUTO SAVE, 23 TOGGLE TOTD, 24 TOGGLE MOUSE TRACK, 25 TOGGLE LANG TEST, 26 TOGGLE POLYDRAW TEST, 27 TOGGLE OBJEDIT, 28 TOGGLE GAMUT, 29 TOGGLE EDITOR, 38 SET VIEW 1, 39 SET VIEW 2, 40 SET VIEW 3, 41 SET VIEW 4, 44 INC SCREEN SIZE, 45 DEC SCREEN SIZE, 46 SHADE BACK 1, 47 SHADE FORWARD 1, 48 SHADE BACK 2, 49 SHADE FORWARD 2, 50 SPR HEIGHT DOWN FAR, 51 SPR HEIGHT UP FAR, 52 SPR HEIGHT DOWN NEAR, 53 SPR HEIGHT UP NEAR, 54 FADE START UP, 55 FADE START DOWN, 56 FADE GRAD UP, 57 FADE GRAD DOWN, 58 WATER HL START UP, 59 WATER HL START DOWN, 60 WATER HL GRAD UP, 61 WATER HL GRAD DOWN, 65 QUICK LOAD AUTO, 67 QUICK SAVE AUTO, 68 CANCEL, 69 DISMISS TOTD, 70 ENTER OPTIONS MODE, 71 ENTER CHEAT MODE, 72 LEAVE CHEAT MODE, 73 TURN ON CHEATS, 74 CHEAT MORE MANA, 75 CHEAT MAX MANA, 76 CHEAT FREE SPELLS, 77 CHEAT ALL SPELLS, 78 CHEAT ALL BUILDINGS, 79 UPDATE TEXTURES, 80 RESET VIEW, 81 ALTERNATIVE COMMAND, 82 STOP SWIRLY EFFECT, 83 ACCEPT LEVEL COMPLETE, 84 PURIFY LAND, 86 CAMERA ADJUST, 93 SHOW LIFE BARS ON, 94 SHOW LIFE BARS OFF, 95 DIALOG CLICK, 96 RAISE LAND START, 97 RAISE LAND, 98 LOWER LAND, 105 PROCESS DRAG SELECT, 119 SELECT SINGLE PERSON, 122 COMMAND ACCEPT, 123 START COMMAND DRAG, 124 STOP COMMAND DRAG, 152 TOGGLE VERSION INFO, 154 ENTER CAM ADJUST MODE, 155 LEAVE CAM ADJUST MODE, 156 ENTER CAM ADJUST MODE SP, 157 LEAVE CAM ADJUST MODE SP, 158 CAM ADJUST UP, 159 CAM ADJUST DOWN, 160 CAM ADJUST LEFT, 161 CAM ADJUST RIGHT, 162 CAM ADJUST LEFT BIG, 163 CAM ADJUST RIGHT BIG, 164 CAM ADJUST RESET, 165 CAM ADJUST SAVE, 166 RAISE LOWER MODE ON, 167 RAISE LOWER MODE OFF, 170 DISMISS DIALOG, 171 TOGGLE KEY DEFINE TEST, 172 DECONSTRUCT BLDG, 173 REMOVE SWAMP, 175 COMMAND ONCE STAY SEL, 176 COMMAND CONTINUE STAY SEL, 177 SHOW CMD GROUPS ON, 178 SHOW CMD GROUPS OFF, 179 CANCEL HELP MODE, 180 OPEN FILOFAX, 181 GUI SPECIAL1 MODE ON, 182 GUI SPECIAL1 MODE OFF, 183 GUI SPECIAL2 MODE ON, 184 GUI SPECIAL2 MODE OFF, 188 LSME LOWER LAND, 189 LSME RAISE LAND, 190 LSME CAST SPELL, 192 NET REC DISP OFF, 197 REFRESH PALETTE, 201 CHANGE PLAYER, 202 NET RESYNC, 203 ENTER CREATE THING MENU, 204 LEAVE MENU, 205 MENU UP, 206 MENU DOWN, 207 MENU LEFT, 208 MENU RIGHT, 209 ENTER THING COUNT MENU, 210 ENTER THING OWNER MENU, 211 CREATE THING, 212 ENTER DEBUG OPT MENU, 213 ENTER PLAYER SWITCH MENU, 214 TOGGLE CAMERA LOCK, 217 ENTER DEBUG COLORS MENU, 219 THING DEBUG, 220 REPORT BUG.

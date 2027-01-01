@@ -11,6 +11,7 @@ import {
   writeFile,
 } from '../app/controls/key-file.ts'
 import { isBuilt, isPacked } from '../bridge/built.ts'
+import { learnLayout } from '../app/controls/layout.ts'
 import { connect } from './connect.ts'
 import { begin } from './first.ts'
 
@@ -411,14 +412,15 @@ test(
   }
 )
 
-test('own keys come back after a set was tried', { skip }, async () => {
+test('own keys come back after a set, a file or Reset', { skip }, async () => {
   const one = await mission()
   const { sets, ownKeys } = one
   const none = { shiftKey: false, ctrlKey: false, altKey: false, metaKey: false }
-  assert.ok(!sets.hasOwn)
+  assert.equal(sets.kept, 0)
   sets.choose('Original and 1.5')
-  assert.ok(!sets.hasOwn, 'a set is nothing of his own')
+  ownKeys.reset()
   sets.choose('W A S D')
+  assert.equal(sets.kept, 0, 'a set is nothing of his own')
   const action = (name: string) => ownKeys.list().find(row => row.name === name)!.action
   assert.ok(ownKeys.change(action('Blast'), { code: 'KeyX', key: 'x', ...none, ctrlKey: true }))
   assert.ok(
@@ -430,29 +432,116 @@ test('own keys come back after a set was tried', { skip }, async () => {
   one.controls.actions!.bind('zoom mod', { label: 'Zoom mod', key: 'F7' })
   assert.ok(ownKeys.change('zoom mod', { code: 'KeyR', key: 'r', ...none, ctrlKey: true }))
   const before = keysNow(one)
+  const brings = (place = 0) => {
+    assert.deepEqual(sets.bringOwn(place), { gone: [], camera: true })
+    assert.deepEqual(keysNow(one), before)
+    assert.equal(sets.now, undefined)
+  }
   for (const name of sets.names) sets.choose(name, true)
   assert.notDeepEqual(keysNow(one), before)
-  assert.deepEqual(sets.bringOwn(), { gone: [], camera: true })
-  assert.deepEqual(keysNow(one), before)
-  assert.equal(sets.now, undefined)
+  brings()
+  assert.equal(sets.kept, 0, 'it is what he has now')
+  ownKeys.reset(true)
+  brings()
+  sets.open(writeFile(firstFile()), true)
+  // A change during the try is another one, and takes the place of nothing
+  ownKeys.clear(action('Blast'))
+  sets.choose('W A S D', true)
+  assert.equal(sets.kept, 2)
+  brings(1)
+  assert.equal(sets.kept, 1)
+  // Not more than three, and none twice
+  for (const digit of ['7', '8', '9', '6', '5']) {
+    const press = { code: `Digit${digit}`, key: digit, ...none, ctrlKey: true, altKey: true }
+    ownKeys.change(action('Blast'), press)
+    sets.choose('W A S D')
+  }
+  assert.equal(sets.kept, 3)
   // Broken ones are none, and change nothing
-  const good = JSON.parse(localStorage.getItem('kept keys')!) as Record<string, unknown>
-  const broken: unknown[] = [
-    {},
-    5,
-    null,
-    [],
-    firstFile(),
-    { ...good, moves: 'x' },
-    { ...good, moves: 'null' },
-  ]
+  const last = keysNow(one)
+  const [good] = JSON.parse(localStorage.getItem('kept keys')!) as Record<string, unknown>[]
+  const broken: unknown[] = [{}, 5, null, [[]], firstFile(), [{ ...good, moves: 'x' }], good]
   for (const name of ['original', 'camera', 'moves', 'rows', 'actions'])
-    for (const value of [null, 5, { Blast: 5 }]) broken.push({ ...good, [name]: value })
+    for (const value of [null, 5, { Blast: 5 }]) broken.push([{ ...good, [name]: value }])
   for (const value of broken) {
     localStorage.setItem('kept keys', JSON.stringify(value))
-    assert.ok(!sets.hasOwn, JSON.stringify(value).slice(0, 80))
-    assert.deepEqual(sets.bringOwn().gone, [])
-    assert.deepEqual(keysNow(one), before)
+    assert.equal(sets.kept, 0, JSON.stringify(value).slice(0, 80))
+    assert.deepEqual(sets.bringOwn(0).gone, [])
+    assert.deepEqual(keysNow(one), last)
+  }
+})
+
+test(
+  'the page names what a file has and we do not, and knows its key for dismantling',
+  { skip },
+  async () => {
+    const { sets, shown } = await mission()
+    const file = firstFile()
+    assert.deepEqual(sets.open(writeFile(file)), [], 'the first file has nothing new')
+    assert.equal(shown('Dismantle building'), 'Shift+K', 'Alt and a click is no key')
+    setKeys(file, [226], [{ key: 86, flags: 2 }])
+    setKeys(file, [16], [{ key: 87, flags: 2 }])
+    // The player adds a key to the click
+    const dismantle = file.ControlTable.Actions.value256!.find(({ Value }) => Value === 110)!
+    file.ControlTable.Actions.value88!.push({
+      ...dismantle,
+      KeyValue: 88,
+      ShiftFlags: 2,
+      KeyModifier: 1,
+    })
+    // And moves with an arrow
+    file.ControlTable.HoldActions.find(({ KeyValue }) => KeyValue === 37)!.Value = 3
+    const text = writeFile(file)
+    assert.deepEqual(sets.open(text)!.toSorted(), [
+      'Action 16: Ctrl+W',
+      'Left: ArrowLeft',
+      'Picture of the screen: Ctrl+V',
+    ])
+    assert.equal(shown('Dismantle building'), 'Ctrl+X')
+    assert.equal(sets.save(), text, 'all of it stays in the file')
+  }
+)
+
+test('on a French keyboard the camera has the letters that are on its keys', { skip }, async () => {
+  const french = [
+    ['KeyQ', 'a'],
+    ['KeyW', 'z'],
+    ['KeyA', 'q'],
+    ['KeyZ', 'w'],
+    ['KeyS', 's'],
+    ['KeyD', 'd'],
+    ['Semicolon', 'm'],
+  ] as [string, string][]
+  const { sets, ownKeys, controls, page, tick } = await mission()
+  const forward = () => ownKeys.list().find(({ name }) => name === 'Forward')!.key
+  const inFile = () => keysOf(readFile(sets.save())!, [1])[0]!.key
+  assert.deepEqual([forward(), inFile()], ['W', 87])
+  learnLayout(french)
+  try {
+    assert.deepEqual([forward(), inFile()], ['Z', 90], 'the same key has another letter')
+    const file = firstFile()
+    setKeys(file, [1], [{ key: 90, flags: 0x40 }])
+    setKeys(file, [193, 3], [{ key: 81, flags: 0x40 }])
+    sets.open(writeFile(file))
+    assert.equal(forward(), 'Z')
+    controls.originalKeys = true
+    tick(3)
+    page.fire('keydown', { code: 'KeyW', key: 'z' })
+    tick(10)
+    page.fire('keyup', { code: 'KeyW', key: 'z' })
+    assert.equal(
+      ownKeys.userOf({
+        code: 'KeyW',
+        key: 'z',
+        shiftKey: false,
+        ctrlKey: false,
+        altKey: false,
+        metaKey: false,
+      }),
+      'Forward'
+    )
+  } finally {
+    learnLayout([])
   }
 })
 

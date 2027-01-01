@@ -1,0 +1,22 @@
+/**
+ * Which letter the player's keyboard has at a place. The camera goes by places, and the key file of version 1.5 by
+ * letters, as Windows does: on a French keyboard Z lies where the American one has W. Only Chromium tells it. Without
+ * that each letter is where the American keyboard has it.
+ */
+interface Keyboard {
+  getLayoutMap?(): Promise<Iterable<[place: string, letter: string]>>
+}
+let letters = new Map<string, string>()
+export function learnLayout(given: Iterable<[place: string, letter: string]>): void {
+  letters = new Map([...given].filter(([, letter]) => /^[a-z]$/.test(letter)))
+}
+const { keyboard } = globalThis.navigator as unknown as { keyboard?: Keyboard }
+// A page in a frame may not ask
+keyboard?.getLayoutMap?.().then(learnLayout, () => {})
+
+/** 'Z' for KeyW on a French keyboard. Nothing for a place without a letter. */
+export const letterAt = (place: string): string | undefined =>
+  letters.get(place)?.toUpperCase() ?? /^Key(.)$/.exec(place)?.[1]
+/** The same the other way around. */
+export const placeOfLetter = (letter: string): string =>
+  [...letters].find(([, one]) => one === letter.toLowerCase())?.[0] ?? `Key${letter.toUpperCase()}`

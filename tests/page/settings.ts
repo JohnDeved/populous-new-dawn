@@ -614,6 +614,7 @@ if (runs('keys')) {
   say((await habit.textContent())!.includes('Own'), 'that is his own way')
   await choose('Version 1.5')
   say((await field('Pause').textContent()) === 'P', 'a set takes it')
+  say(await page.getByText('150 % is 1280 x 720').isVisible(), 'and it says where the view is')
   await choose('Own')
   say((await field('Pause').textContent()) === 'O', 'and Own brings it back')
   say((await hands()) === 'false,false', 'with the camera')

@@ -211,6 +211,20 @@ export const keysOf = (file: KeyFile, values: readonly number[]): FileKey[] =>
     .filter(one => values.includes(one.Value) && one.KeyValue !== 0 && !stays(one))
     .map(({ KeyValue: key, ShiftFlags: flags }) => ({ key, flags }))
 
+const nameOf = ({ Value, KeyValue, ShiftFlags }: Entry) => `${Value} ${KeyValue} ${ShiftFlags}`
+/** Keys that are not those of the start. `isFixed`: for the camera, on one that always moves it. */
+export function changedKeys(file: KeyFile): (FileKey & { value: number; isFixed: boolean })[] {
+  const first = new Set(firstEntries().map(nameOf))
+  return all(file)
+    .filter(one => one.KeyValue !== 0 && !first.has(nameOf(one)))
+    .map(one => ({
+      value: one.Value,
+      key: one.KeyValue,
+      flags: one.ShiftFlags,
+      isFixed: stays(one),
+    }))
+}
+
 /** Arrows, the keypad, Delete and Page Down always move the camera. */
 const ALWAYS = new Set([37, 38, 39, 40, 46, 34, 98, 100, 102, 103, 104, 105])
 const stays = ({ ActionFlags, KeyValue }: Entry) =>

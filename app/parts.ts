@@ -681,7 +681,8 @@ export interface OwnKeys {
   userOf(event: KeyPress): string | undefined
   /** It has no key any more, or no second one. */
   clear(action: number | string, isSecond?: boolean): void
-  reset(): void
+  /** As at first. The player's own ones are kept, as in `KeySets`. */
+  reset(camera?: boolean): void
   readonly sets?: KeySets
 }
 /** All keys at once. */
@@ -694,15 +695,17 @@ export interface KeySets {
    * and with it whether he had the original camera.
    */
   choose(name: string, camera?: boolean): readonly string[]
-  /** There are keys that he had made himself before he chose a set. */
-  readonly hasOwn: boolean
-  /** Brings them back. `gone`: those that could not be had. */
-  bringOwn(): { gone: readonly string[]; camera: boolean }
+  /** So many of what he had made himself before are kept, the last ones first. */
+  readonly kept: number
+  /** Keeps what he has now, if he has made it himself. */
+  keep(camera: boolean): void
+  /** Brings one back, and keeps what he has now. `gone`: those that could not be had. */
+  bringOwn(place: number, camera?: boolean): { gone: readonly string[]; camera: boolean }
   readonly isOriginal: boolean
   /** All keys as the file `key_def.json` of version 1.5. */
   save(): string
   /** Takes the keys of such a file, and tells which ones it could not take. Nothing if it is none. */
-  open(text: string): readonly string[] | undefined
+  open(text: string, camera?: boolean): readonly string[] | undefined
 }
 
 /** What a player says about something that is wrong. */
