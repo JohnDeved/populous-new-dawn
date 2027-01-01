@@ -176,6 +176,7 @@ export class Trails {
     const { address, at, kind, id, x, y, height, dx, dy } = things
     this.count = 0
     for (let i = 0; i < things.count; i++) {
+      if (!kind[i]) continue
       const one = id[i]!
       const group = bytes[address[i]! + at.class]!
       if (!treads(group, Math.abs(dx[one]!) + Math.abs(dy[one]!) > 8)) continue

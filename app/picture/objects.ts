@@ -94,6 +94,8 @@ export class Things {
   private stale = true
   /** The same things are there, but their animations have gone on. */
   private goesOn = false
+  /** So many were in the game after the last tick. */
+  private objects = 0
   private cellX = 0
   private cellY = 0
   private readonly around = circle(REACH)
@@ -147,8 +149,13 @@ export class Things {
   /** The engine has moved on. */
   tick(): void {
     this.ahead = this.game.state.turn - this.shownTurn
-    // In a crowd who comes or goes can wait for the next `turn`. It follows a tick later, and makes the list anew
-    if (this.crowd === 1) this.goesOn = true
+    const { object_count, secondary_object_count } = this.game.globals
+    const many = object_count + secondary_object_count
+    // Between two turns a click can make something, such as a plan
+    const isNew = !this.ahead && many !== this.objects
+    this.objects = many
+    // In a crowd what a turn has changed can wait for `turn`. It follows a tick later, and makes the list anew
+    if (this.crowd === 1 && !isNew) this.goesOn = true
     else this.stale = true
   }
 

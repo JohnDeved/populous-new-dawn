@@ -45,7 +45,7 @@ import {
 import { type Layer, PASS, type Stage } from './stage.ts'
 import { SHRINKS } from './size.ts'
 import { twice } from './twice.ts'
-import { BIAS, type Found, LAST_BUCKET, STEP, type View } from './view.ts'
+import { BIAS, type Found, LAST_BUCKET, ONE_BUCKET, STEP, type View } from './view.ts'
 
 /** Numbers of a walker: where he is at the end of the turn, his cell, his way there, `packed`, his place in `Finished`. */
 const STRIDE = 12
@@ -253,8 +253,9 @@ function createCover(list: Walkers, view: View, byDistance: boolean, { texture }
     uv.assign(vec2(select(isRight, source.x, middle.z), select(isLow, source.w, middle.w)))
     const place = vec2(select(isRight, places.z, places.x), select(isLow, middle.y, places.y))
     const [x, y] = [place.x.div(list.half.x).sub(1), place.y.div(list.half.y).oneMinus()]
-    // Who fades hides nobody
-    return vec4(x, y, select(look.y.lessThan(1), 2, look.x), 1)
+    // Who fades hides nobody. One bucket deeper, because two shaders may round differently, and then somebody would
+    // be behind his own cover
+    return vec4(x, y, select(look.y.lessThan(1), 2, look.x.add(ONE_BUCKET)), 1)
   })()
   material.fragmentNode = Fn(() => {
     const size = fwidth(uv).toVar()

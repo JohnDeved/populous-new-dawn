@@ -7,6 +7,7 @@ import { Hand } from '../app/developer/crowd.ts'
 import type { Moment } from '../app/parts.ts'
 import { offsets } from '../app/picture/banks.ts'
 import { FRAME, PERSON } from '../app/picture/objects.ts'
+import { type Pointable, Pointer } from '../app/picture/pick.ts'
 import { FINISHED, type Sorted, WHITE } from '../app/picture/sorted.ts'
 import { SHRINKS } from '../app/picture/size.ts'
 import { Sprites } from '../app/picture/sprites.ts'
@@ -258,10 +259,11 @@ test(
     walkers.isReady = true
     const stage = { ...create(), walkers }
     const sprites = new Sprites(stage)
-    const camera = new CameraMan(game)
     const screen = screenOf({ width: 1280, height: 720, ratio: 1 }, { panel: 100 })
+    // Not in the world view, where nobody is pointed at
+    const camera = { ...new CameraMan(game).at(1, 0.1), globe: 0 }
+    const moment: Moment = { dt: 1, tickPart: 1, turnPart: 0.1, camera, screen }
     const draw = () => {
-      const moment = { dt: 1, tickPart: 1, turnPart: 0.1, camera: camera.at(1, 0.1), screen }
       view.look(moment)
       things.gather(view.cell.value.x, view.cell.value.y)
       things.follow(1)
@@ -269,25 +271,51 @@ test(
       stage.sorted.clear()
       sprites.draw(moment)
     }
-    for (let i = 0; i < 20; i++) draw()
+    // Only so many are painted for each picture
+    for (let i = 0; i < 20; i++) {
+      game.turn()
+      things.tick()
+      things.turn()
+      draw()
+    }
     assert.equal(things.crowd, 1)
+    assert.ok(walkers.count > 1000, `${walkers.count} walkers`)
+    const ground = { cornerAt: () => 0, bitsAt: () => 0 }
+    const pointer = new Pointer({ ...stage, ground, records: { count: 0 } } as unknown as Pointable)
+    pointer.look(moment)
+    const foundAt = (i: number) => {
+      const [left, top, width, height] = things.frame.subarray(FRAME * i) as unknown as Box
+      return pointer.pick(left + width / 2, top + height / 2).person
+    }
+    const one = walkers.thing.subarray(0, walkers.count).find(i => foundAt(i) === things.id[i])!
+    assert.ok(one, 'the pointer finds nobody')
     const { count, moves } = things
-    const one = walkers.thing[walkers.count >> 1]!
     const [id, address, drawn] = [things.id[one]!, things.address[one]!, walkers.count]
-    const hand = new Hand(game)
-    hand.create(2, 0, things.x[id]! / 512, things.y[id]! / 512)
     game.engine.call('delete_object', address)
     game.turn()
+    // Something else uses what was his record
+    game.engine.bytes[address + offsets(game, 'person').selection_flags!] = SELECTED
     things.tick()
     draw()
     // The engine is a turn ahead: nobody has a new place, and nobody reads what is left of him
-    assert.deepEqual([things.count, things.moves], [count, moves])
+    assert.deepEqual([things.count, things.moves, walkers.count], [count, moves, drawn])
     assert.equal(things.kind[one], 0)
-    assert.equal(walkers.count, drawn)
+    assert.notEqual(foundAt(one), id)
     things.turn()
     draw()
     assert.equal(things.moves, moves + 1)
-    const listed = [...things.id.subarray(0, things.count)]
-    assert.ok(!listed.includes(id) || things.address[listed.indexOf(id)] !== address)
+    assert.ok(!things.address.subarray(0, things.count).includes(address))
+
+    // What a click makes between two turns is there at once
+    things.tick()
+    draw()
+    const before = things.version
+    new Hand(game).create(2, 0, things.x[id]! / 512, things.y[id]! / 512)
+    things.tick()
+    draw()
+    assert.equal(things.version, before + 1)
+    assert.equal(things.moves, moves + 2)
   }
 )
+
+type Box = [left: number, top: number, width: number, height: number]

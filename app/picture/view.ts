@@ -64,6 +64,8 @@ const ROW = 6
 const PLACES = (SIDE * ROW + SIDE) * STEPS
 /** So each place is a whole number for the card's depth of 24 bits. */
 const DEEPEST = 2 ** 23
+/** From one bucket to the next one in the depth of the card. */
+export const ONE_BUCKET = PLACES / DEEPEST
 
 /** The bucket of a depth. `bias` is in units of depth. */
 export const bucketOf = (depth: number, bias: number): number =>
