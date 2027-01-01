@@ -297,7 +297,7 @@ export function addSettings(wishes: Wishes): Part {
     page: 'Controls',
     group: 'Camera',
     label: 'Camera',
-    hint: 'Original has the fixed views and the calm horizon of 1998. The other looks always have them.',
+    hint: 'Original has the fixed views of 1998 and of version 1.5, and never goes up and down with the land. The other looks always have it.',
     choices: [
       [false, 'Free'],
       [true, 'Original'],

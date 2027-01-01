@@ -456,3 +456,22 @@ test('out of the world view of the engine the player still looks where he looked
   see()
   assert.deepEqual(angles, [700, 700, 700, 700])
 })
+
+test('the ball of 2D-HD has the curve of the view of the original, and from above it is flat', () => {
+  const { camera, view } = pretend()
+  const radiusAt = (curvature: number) => {
+    view.curvature = curvature
+    camera.mission()
+    camera.before()
+    camera.after()
+    camera.at(1, 1)
+    camera.bend()
+    return camera.seen.radius!
+  }
+  const [close, normal, high] = [58_800, 46_000, 0].map(radiusAt) as [number, number, number]
+  assert.ok(close < normal && normal < 13_000)
+  assert.ok(high > 30 * normal)
+  // The free zoom has its own, and nothing is left of this one
+  camera.at(1, 1)
+  assert.equal(camera.seen.radius, undefined)
+})

@@ -8,6 +8,7 @@ import type { KeyPress, OwnKeys } from '../parts.ts'
 import { nameOf as keyName, type OwnActions } from './actions.ts'
 import { BUTTONS, hears, type Keys, NO_KEY } from './keys.ts'
 import { keyOf as fileKeyOf, placeOf } from './key-file.ts'
+import { groupOfRow, inGroups } from './groups.ts'
 import { createKeySets, isOfMod, pressOf } from './key-sets.ts'
 import { rowOf, secondOf } from './second.ts'
 
@@ -43,6 +44,14 @@ type Setting = Pick<Row, 'key' | 'events' | 'modifiers'>
 
 const settingOf = ({ key, events, modifiers }: Setting): Setting => ({ key, events, modifiers })
 
+/** Some of its names take three lines. */
+const plain = (name: string) =>
+  capital(
+    name
+      .replace(/people (in|to) /, '')
+      .replace('goto map', 'go to')
+      .replace('set map', 'set')
+  )
 const capital = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
 
 const isSame = (row: Row, { key, events, modifiers }: Setting) =>
@@ -67,7 +76,7 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
     )
   /** Most names are like TOGGLE_VIEW. */
   const labelOf = (row: Row) =>
-    MORE.get(row.action) ?? capital(game.text(nameOf(row)).replaceAll('_', ' ').toLowerCase())
+    MORE.get(row.action) ?? plain(game.text(nameOf(row)).replaceAll('_', ' ').toLowerCase())
 
   /** As the program has them, by action. */
   const defaults = new Map<number, Setting>()
@@ -165,7 +174,7 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
     const name = engine.data.getInt16(names + 2 * keys.pressed(code), true)
     const needed = MODIFIERS.filter((_, i) => (row.modifiers >> i) & 1)
     const word = button ?? (name < 0 ? game.text(-name) : String.fromCharCode(name))
-    return [...needed, capital(word)].join(' ')
+    return [...needed, capital(word)].join('+')
   }
 
   /** False: the key is taken, or another action would get one that is. */
@@ -240,16 +249,19 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
   }
 
   const own: OwnKeys = {
-    list: () => [
-      ...keys.moves.list(),
-      ...rows().map(row => ({
-        action: row.action,
-        name: labelOf(row),
-        key: keyOf(row),
-        second: actions?.second(row.action) ?? '',
-      })),
-      ...(actions?.keys() ?? []),
-    ],
+    list: () =>
+      inGroups([
+        ...keys.moves.list(),
+        // Those of players against others first, and the rows of the original behind them
+        ...(actions?.keys() ?? []),
+        ...rows().map(row => ({
+          action: row.action,
+          name: labelOf(row),
+          key: keyOf(row),
+          second: actions?.second(row.action) ?? '',
+          group: groupOfRow(row.action),
+        })),
+      ]),
     change(first, event, isSecond) {
       const action = isSecond ? secondOf(first) : first
       if (keys.moves.has(action)) return moveWith(action, event)

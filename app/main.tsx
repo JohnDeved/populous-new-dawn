@@ -500,6 +500,7 @@ async function start() {
       ...((!playing || !game.showsPanel) && { panel: 0 }),
     })
     if (playing && camera.isFree) camera.free(dt, screen)
+    else if (playing && hd !== 'off' && !look.exact) camera.bend()
     const { loads } = flow
     const moment: Moment = { dt, tickPart, turnPart, camera: view, screen, loads }
     if (loads) return painter!.draw!(moment)

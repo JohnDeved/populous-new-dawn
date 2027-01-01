@@ -3,6 +3,7 @@
  * for the original keys.
  */
 import type { KeyPress } from '../parts.ts'
+import { CAMERA } from './groups.ts'
 import { firstOf, isSecond, secondOf } from './second.ts'
 
 /** Where the browser keeps them. */
@@ -70,7 +71,7 @@ export class MoveKeys {
       name: WAYS[way][0] as string,
       key: this.keyOf(way)[1],
       second: this.keyOf(secondOf(way))[1],
-      group: 'Keys for the camera',
+      group: CAMERA,
     }))
 
   /** The places of its keys. */

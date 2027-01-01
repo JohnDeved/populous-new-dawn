@@ -56,8 +56,19 @@ const BEFORE = [0.3, 0.5, 0.7, 0.85, 1]
 const [CLEAR, STEEPEST] = [260, 50]
 /** The size of the ball near the ground, as in zoom.ts. */
 const ROUND = 11_392
-/** Seconds to 1/e in which it stands up and tilts. */
+/**
+ * The ball that lies nearest to the curved land of the original in its views, for this curvature: places of the map are
+ * 2 to 3 of 480 lines beside those of the original. So little curvature is a flat land.
+ */
+const [BALL, CURVED, FLAT_LAND] = [12_200, 46_000, 1000]
+/** Seconds to 1/e in which it tilts over a hill. */
 const STANDS = 0.4
+/**
+ * How softly it goes up and down with the land, per second. Players get dizzy when it follows each hill, and the
+ * original never does. While he zooms it has to be there soon, or the land would move on below the pointer. After a jump
+ * over the map further than this it is there at once.
+ */
+const [CALM, QUICK, LEAPS] = [1.2, 5, 4000]
 
 /** A place of the map and where it is on the screen, in units. */
 export interface Held {
@@ -150,6 +161,8 @@ export class CameraMan {
   private readonly found = { x: 0, y: 0 }
   /** How high the point is that the camera looks at, and how steeply it has to look down there, in degrees. */
   private readonly eased = new Float64Array([NaN, 0])
+  /** Where the camera was for that in the last picture, how high, and how fast it goes up. */
+  private readonly stood = { x: 0, y: 0, height: 0, speed: 0 }
   /** How the view of the engine looks down, as the zoom knows it. It leads the zoom when that changes. */
   private led = NaN
   private wasOut = false
@@ -453,6 +466,15 @@ export class CameraMan {
     return this.views.widen(this.shown, wanted, tall)
   }
 
+  /**
+   * After `widen`, where the picture draws the world as a ball, as 2D-HD does: the ball of this view. From above the land
+   * of the original is flat.
+   */
+  bend(): void {
+    const { shown } = this
+    shown.radius = (BALL * CURVED) / Math.max(shown.curvature, FLAT_LAND)
+  }
+
   /** The wheel turns, over this land if there is some. `pinch`: two fingers on a trackpad. */
   turnWheel(way: number, pinch: boolean, over?: Held): void {
     if (this.guide) return
@@ -668,9 +690,21 @@ export class CameraMan {
         const over = heightAt(-way * part, 0) + CLEAR - raise - far ** 2 / (2 * ROUND)
         steeper = Math.max(steeper, (Math.atan2(over, far) * 180) / Math.PI)
       }
-    const share = Number.isNaN(eased[0]!) ? 1 : 1 - Math.exp(-dt / STANDS)
-    if (share === 1) eased.fill(0)
-    eased[0]! += (raise - eased[0]!) * share
+    const isNew = Number.isNaN(eased[0]!)
+    const share = isNew ? 1 : 1 - Math.exp(-dt / STANDS)
+    if (isNew) eased.fill(0)
+    const { stood } = this
+    const leaps = Math.hypot(near(shown.x - stood.x, WORLD), near(shown.y - stood.y, WORLD)) > LEAPS
+    Object.assign(stood, { x: shown.x, y: shown.y })
+    if (isNew || leaps) Object.assign(stood, { speed: 0, height: raise })
+    // It begins and ends softly, the same at every frame rate
+    const away = stood.height - raise
+    const pace = zoom.moves ? QUICK : CALM
+    const push = (stood.speed + pace * away) * dt
+    const stays = Math.exp(-pace * dt)
+    stood.speed = (stood.speed - pace * push) * stays
+    stood.height = raise + (away + push) * stays
+    eased[0] = stood.height
     eased[1]! += (Math.min(steeper, STEEPEST) - eased[1]!) * share
     shown.raise = eased[0]!
   }

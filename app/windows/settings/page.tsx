@@ -165,7 +165,7 @@ function Keys({ ownKeys, settings }: Pick<Given, 'ownKeys' | 'settings'>) {
   // Another one may have got the key that was free
   const draw = () => setCount(count => count + 1)
   const { sets } = ownKeys
-  const groups = Map.groupBy(ownKeys.list(), ({ group }) => group ?? 'Keys')
+  const groups = Map.groupBy(ownKeys.list(), ({ group }) => group ?? 'Keys of mods')
   const all = [...groups].map(([group, members]) => (
     <section key={group}>
       <Heading>{group}</Heading>
@@ -205,6 +205,9 @@ function Sets({ sets, settings, draw }: { sets: KeySets; settings: Settings; dra
     setSaid(left.length ? ['These keys could not be taken:', ...left] : ['All keys are taken.'])
   }
   const { now, names } = sets
+  /** Who has the keys of 1.5 wants its camera too, and that is another row. */
+  const hasOtherCamera =
+    sets.isOriginal && settings.get('2d-hd') !== 'off' && !settings.get('original camera')
   return (
     <section>
       <Heading>All keys</Heading>
@@ -240,6 +243,9 @@ function Sets({ sets, settings, draw }: { sets: KeySets; settings: Settings; dra
           />
         </div>
       </Row>
+      {hasOtherCamera && (
+        <Text small>The camera of 1998 and 1.5 is the first choice on this page.</Text>
+      )}
       {said.map(line => (
         <Text key={line} small>
           {line}

@@ -643,6 +643,9 @@ export function List({ children }: { children?: ReactNode }) {
   )
 }
 
+/** A long one, such as Shift+Backspace, can go on in a second line. */
+const inParts = (key: string) => key.replaceAll(/\+(?=.)/g, '+\u200b')
+
 /** A key that the player can change: after a click it waits for another, or for a click on None. */
 export function KeyField({
   value,
@@ -731,7 +734,7 @@ export function KeyField({
         onKeyUp={event => waits && event.preventDefault()}
         {...{ onKeyDown }}
       >
-        {waits ? (refused ? 'Taken' : value ? 'Key or' : 'Press a key') : value}
+        {waits ? (refused ? 'Taken' : value ? 'Key or' : 'Press a key') : inParts(value)}
       </button>
       {waits && value && <Button onClick={clear}>None</Button>}
     </div>

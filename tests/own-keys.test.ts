@@ -50,7 +50,7 @@ test('own keys', { skip }, async t => {
 
   await t.test('who hears the same key with Ctrl too gives it up', () => {
     assert.ok(give('Pause', 'Digit1', { ctrlKey: true }))
-    assert.equal(shown('Pause'), 'Ctrl 1')
+    assert.equal(shown('Pause'), 'Ctrl+1')
     assert.equal(codeOf(SELECT_1), P)
     own.reset()
     assert.equal(codeOf(PAUSE), P)

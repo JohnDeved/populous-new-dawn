@@ -26,6 +26,7 @@ import type { Controls, Interface, KeyPress, Moment, Picture } from '../parts.ts
 import { OwnActions } from './actions.ts'
 import { carryOut, dropCast, holdsCast, isAtOnce } from './at-once.ts'
 import type { CameraMan, Held } from './camera.ts'
+import { CAMERA, GAME } from './groups.ts'
 import { BACK, type Drag, FORWARD, LEFT, merge, NO_DRAG, RIGHT } from './hands.ts'
 import { Hold } from './hold.ts'
 import { HELD, HIGHER, Keys, MODIFIERS, NEARER } from './keys.ts'
@@ -520,11 +521,12 @@ export function createControls(
 
   const people = createPeopleKeys(game, fly)
   actions.add('find', (_, down) => void (down && find()))
-  actions.bind('find', { label: 'Go to the selected', key: 'T', withShift: true })
+  actions.bind('find', { label: 'Go to the selected', key: 'T', withShift: true, group: CAMERA })
   // It works everywhere, so it is no action: see `asksForFull`
-  actions.bind(FULL, { label: 'Full screen', key: 'F', withShift: true })
+  actions.bind(FULL, { label: 'Full screen', key: 'F', withShift: true, group: GAME })
   setFullKey(event => actions.press(event) === FULL)
-  for (const { name, run, bound } of [...people.keys, ...panelKeys(game)]) {
+  const [shaman, ...others] = panelKeys(game)
+  for (const { name, run, bound } of [shaman!, ...people.keys, ...others]) {
     actions.add(name, run)
     actions.bind(name, bound)
   }

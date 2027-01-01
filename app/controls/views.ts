@@ -105,13 +105,16 @@ export class Views {
   }
 
   private between(view: number, seen: number): View {
+    // The original has nothing beyond the last one. From there on it is the same view on a larger screen
+    const size = Math.min(seen, SEEN.at(-1)!)
     const next = Math.max(
-      SEEN.findIndex(size => size >= seen),
+      SEEN.findIndex(one => one >= size),
       1
     )
     const [from, to] = [SEEN[next - 1]!, SEEN[next]!]
-    const part = (seen - from) / (to - from)
-    return blend(this.record(next - 1, view), this.record(next, view), (a, b) => a + (b - a) * part)
+    const part = (size - from) / (to - from)
+    const [less, more] = [this.record(next - 1, view), this.record(next, view)]
+    return { ...blend(less, more, (a, b) => a + (b - a) * part), seen }
   }
 
   private record(resolution: number, view: number): View {

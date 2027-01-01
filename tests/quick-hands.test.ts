@@ -206,7 +206,7 @@ test('with something in hand, or a message, a double click is none', { skip }, a
 test('two quick taps of a group key fly there, slow ones do not', { skip }, async () => {
   for (const second of [false, true]) {
     const { game, controls, people, tap, tick, farFrom } = await mission()
-    if (second) assert.ok(give(controls, 'Select people in group 2', 'KeyO', true))
+    if (second) assert.ok(give(controls, 'Select group 2', 'KeyO', true))
     const code = second ? 'KeyO' : 'Digit2'
     const one = people().find(({ model }) => model === BRAVE)!
     game.order(0x7b, 0, one.id)
@@ -329,7 +329,7 @@ test(
       tap(code, { shiftKey: true })
       tick(9)
     }
-    assert.ok(give(controls, 'Select people in group 1', 'KeyO', true))
+    assert.ok(give(controls, 'Select group 1', 'KeyO', true))
     assert.ok(give(controls, 'Pause', 'KeyU', true))
     assert.equal(selected().length, 1)
     tap('KeyO', { ctrlKey: true })
@@ -395,8 +395,8 @@ test('keys that only version 1.5 changes can be changed', { skip }, async () => 
 test('a group does not take the key that a spell has with Ctrl', { skip }, async () => {
   const { controls } = await mission()
   assert.ok(give(controls, 'Blast', 'KeyO', false, { ctrlKey: true }))
-  assert.ok(!give(controls, 'Select people in group 2', 'KeyO'))
-  assert.deepEqual(shown(controls, 'Select people in group 2'), ['2', ''])
+  assert.ok(!give(controls, 'Select group 2', 'KeyO'))
+  assert.deepEqual(shown(controls, 'Select group 2'), ['2', ''])
   assert.deepEqual(shown(controls, 'Blast'), ['Ctrl+O', ''])
   // One that wants it without Ctrl is no harm
   assert.ok(give(controls, 'Pause', 'KeyO'))

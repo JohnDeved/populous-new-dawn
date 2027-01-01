@@ -142,10 +142,10 @@ export function graphicsSettings(picture: Picture, pace?: Pace): Setting[] {
       page: PAGE,
       group: WORLD,
       label: 'View',
-      hint: 'How much of the world fits on the screen, as with the resolutions of the original: 800 x 600 is 125 %, 1024 x 768 is 160 % and 1280 x 1024 is 200 %.',
+      hint: 'How much of the world fits on the screen. In the original and in 1.5 the resolution does it: 800 x 600 is 125 %, 1280 x 720 is 150 %, 1024 x 768 is 160 % and 1920 x 1080 is 225 %.',
       range: {
         from: 1,
-        to: 2,
+        to: 2.25,
         step: 0.05,
         show: percent,
       },

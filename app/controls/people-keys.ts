@@ -8,6 +8,7 @@ import type { Records } from '../../bridge/names.ts'
 import { DRAGS_BOX, GLOBE, LOST, WON } from '../../bridge/situation.ts'
 import type { Action, Bound } from '../parts.ts'
 import { carryOut, isAtOnce } from './at-once.ts'
+import { BUILDINGS, PEOPLE as FOR_PEOPLE } from './groups.ts'
 
 /** Orders: choose somebody or let him go, and take a building down or stop that. */
 const [CHOOSE, TAKE_DOWN] = [0x2a, 0x40]
@@ -206,22 +207,22 @@ export function createPeopleKeys(game: Game, fly: (person: Person) => void) {
     {
       name: 'deselect one',
       run: (_, down) => void (down && letGo(1)),
-      bound: { label: 'Deselect one', key: 'U' },
+      bound: { label: 'Deselect one', key: 'U', group: FOR_PEOPLE },
     },
     {
       name: 'deselect several',
       run: (_, down) => void (down && letGo(SEVERAL)),
-      bound: { label: 'Deselect five', key: 'Shift+U' },
+      bound: { label: 'Deselect five', key: 'Shift+U', group: FOR_PEOPLE },
     },
     {
       name: 'take down',
       run: (_, down) => void (down && takeDown()),
-      bound: { label: 'Dismantle building', key: 'K' },
+      bound: { label: 'Dismantle building', key: 'K', group: BUILDINGS },
     },
     {
       name: 'idle',
       run: (_, down) => void (down && nextIdle()),
-      bound: { label: 'Next idle Brave', key: 'J' },
+      bound: { label: 'Next idle Brave', key: 'J', group: FOR_PEOPLE },
     },
     ...[
       { name: 'all', label: 'All followers', run: choose(ALL, 0, 0) },
@@ -234,7 +235,7 @@ export function createPeopleKeys(game: Game, fly: (person: Person) => void) {
     ].map(({ name, label, run }) => ({
       name,
       run: (_: Game, down: boolean) => void (down && run()),
-      bound: { label, key: '', group: 'Keys for people' },
+      bound: { label, key: '', group: FOR_PEOPLE },
     })),
   ]
   return {

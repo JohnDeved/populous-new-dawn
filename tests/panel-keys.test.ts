@@ -290,6 +290,7 @@ test('the first keys of our own actions are not free for a mod', { skip }, async
   }
 })
 
+// Nine buildings, and dismantling and turning one
 test('all spells and buildings have a name of their own', { skip }, async () => {
   const { controls } = await mission()
   const names = controls.ownKeys.list().map(({ name }) => name)
@@ -297,7 +298,7 @@ test('all spells and buildings have a name of their own', { skip }, async () => 
   assert.ok(names.every(Boolean))
   assert.equal(
     controls.ownKeys.list().filter(({ group }) => group === 'Keys for buildings').length,
-    9
+    11
   )
   assert.equal(
     controls.ownKeys.list().filter(({ group }) => group === 'Keys for spells').length,

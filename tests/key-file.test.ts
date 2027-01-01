@@ -149,7 +149,7 @@ test('a file of a player comes out as it came in', { skip }, async () => {
     ['Forward', 'Turn left', 'Blast', 'Scatter people', 'Hut', 'Swarm', 'Select Shaman'].map(shown),
     ['W', 'A', 'Q', 'F', 'Ctrl+Q', 'C', 'Mouse4']
   )
-  assert.deepEqual(['Deselect one', 'Deselect five', 'Goto map marker 1'].map(shown), [
+  assert.deepEqual(['Deselect one', 'Deselect five', 'Go to marker 1'].map(shown), [
     'Mouse5',
     'Ctrl+Mouse5',
     '',
