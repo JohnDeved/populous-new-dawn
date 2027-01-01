@@ -14,12 +14,20 @@ import {
 import type { Room, RoomPlace, RoomSeat, Watcher } from '../../parts.ts'
 import { Dropdown, Field, List } from '../parts/parts.tsx'
 import type { Given } from './match.ts'
-import { NAME } from './people.ts'
+import { NAME, type Person } from './people.ts'
 
 /** By seat, as in the original. */
 export const TRIBES = ['Blue', 'Red', 'Yellow', 'Green']
 /** Class with the colour of a tribe. Who watches has a number of his own, and no colour. */
 export const tribeOf = (who: number) => (TRIBES[who] ? `pop-${TRIBES[who].toLowerCase()}` : '')
+
+/** Before what somebody has said. */
+export const Speaker = ({ who, team }: { who: Person; team?: boolean | undefined }) => (
+  <b className={tribeOf(who.seat)}>
+    {who.name}
+    {team && ' to the team'}:{' '}
+  </b>
+)
 
 /** A way to the server and back in milliseconds: from here on it is felt, and from here on it disturbs. */
 const [FELT, BAD] = [120, 250]

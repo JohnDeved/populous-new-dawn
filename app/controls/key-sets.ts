@@ -111,11 +111,11 @@ const WAYS: Record<string, number[]> = {
   'turn right': [196, 6],
 }
 
-const [WASD, ORIGINAL, LETTERS, MOUSE] = [
+const [WASD, ORIGINAL, LETTERS, AND_MOUSE] = [
   'W A S D',
   'Original and 1.5',
   'Spells on letters',
-  'And mouse buttons',
+  'Spells on letters and mouse buttons',
 ]
 /** As a player of 1.5 has it, whose file goes around: W, A, S and D move, and the letters beside them cast. */
 const ON_LETTERS: Record<string, string> = {
@@ -151,7 +151,7 @@ const SETS: Record<string, { original: boolean; without: string[]; keys: Record<
     [WASD]: { original: false, without: [], keys: {} },
     [ORIGINAL]: { original: true, without: [], keys: {} },
     [LETTERS]: { original: false, without: GIVEN_UP, keys: ON_LETTERS },
-    [`${LETTERS} ${MOUSE.toLowerCase()}`]: {
+    [AND_MOUSE]: {
       original: false,
       without: GIVEN_UP,
       keys: { ...ON_LETTERS, ...ON_MOUSE },

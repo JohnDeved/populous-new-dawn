@@ -172,8 +172,6 @@ export function createControls(
   /** The place of the key that zooms now. */
   let zooming: string | undefined
   let scrolls: Controls['edge'] = 'on'
-  let [dragSpeed, turnSpeed, turnsFaster] = [1, 1, false]
-  let moveSpeed = 1
   /** In order. */
   const waiting: Event[] = []
   /** Codes of what went down, and no tick has seen it down yet. */
@@ -523,8 +521,8 @@ export function createControls(
   const people = createPeopleKeys(game, fly)
   actions.add('find', (_, down) => void (down && find()))
   actions.bind('find', { label: 'Go to the selected', key: 'T', withShift: true, group: CAMERA })
-  // As in version 1.5, but beside W, A, S and D the I is for statistics. What they do comes from app/windows/match
-  // The chat opens at once, or the next letters would be keys of the game
+  // For these two app/windows/match has what they do. The chat opens at once, or the next letters would be keys of the
+  // game. The keys are those of version 1.5, but beside W, A, S and D the I is for statistics
   actions.bind('team chat', {
     label: 'Chat with your team',
     key: 'K',
@@ -798,7 +796,7 @@ export function createControls(
     betweenNames = false
   }
 
-  return {
+  const controls: Controls = {
     get originalKeys() {
       return keys.originalKeys
     },
@@ -817,30 +815,10 @@ export function createControls(
     set originalCamera(wanted) {
       camera.isOriginal = wanted
     },
-    get dragSpeed() {
-      return dragSpeed
-    },
-    set dragSpeed(wanted) {
-      dragSpeed = wanted
-    },
-    get moveSpeed() {
-      return moveSpeed
-    },
-    set moveSpeed(wanted) {
-      moveSpeed = wanted
-    },
-    get turnSpeed() {
-      return turnSpeed
-    },
-    set turnSpeed(wanted) {
-      turnSpeed = wanted
-    },
-    get turnsFaster() {
-      return turnsFaster
-    },
-    set turnsFaster(wanted) {
-      turnsFaster = wanted
-    },
+    dragSpeed: 1,
+    moveSpeed: 1,
+    turnSpeed: 1,
+    turnsFaster: false,
     ownKeys,
     actions,
     get fingers() {
@@ -869,9 +847,9 @@ export function createControls(
       const moves = free && (drags || pointer.wayX || pointer.wayY)
       const drag = moves ? globals.camera_drag : NO_DRAG
       // The original counts pixels, and has more of them where more of the world is seen
-      const far = dragSpeed * size.seen
-      camera.pace = moveSpeed
-      camera.spin = turnSpeed * (turnsFaster && keys.shift ? 2 : 1)
+      const far = controls.dragSpeed * size.seen
+      camera.pace = controls.moveSpeed
+      camera.spin = controls.turnSpeed * (controls.turnsFaster && keys.shift ? 2 : 1)
       camera.move(dt, bits, drag as Drag, pointer.wayX * far, pointer.wayY * far)
       if (drag || !drags) pointer.wayX = pointer.wayY = 0
     },
@@ -946,6 +924,7 @@ export function createControls(
       unseen = false
     },
   }
+  return controls
 }
 
 /** Shift, Ctrl and Alt as in `key_binding.modifiers`. */

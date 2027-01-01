@@ -488,9 +488,9 @@ export class Match extends DurableObject<unknown> {
     // A word of its own, so that a server of before tells nobody instead of everybody
     if (typeof said.ally === 'string' && player)
       this.sendTeam(player, { chat: clean(said.ally, 200), from: seat, team: true })
-    if (isPlace(said.beacon) && playing && player && !player.out)
-      if (this.may(`beacon of ${id}`, 1, BEACONS, BEACONS_BURST))
-        this.sendTeam(player, { beacon: said.beacon, from: seat })
+    const shows = isPlace(said.beacon) && playing && player && !player.out
+    if (shows && this.may(`beacon of ${id}`, 1, BEACONS, BEACONS_BURST))
+      this.sendTeam(player, { beacon: said.beacon, from: seat })
     if (said.leave) {
       this.forget(id)
       if (seat >= 0) return this.leave(seat)

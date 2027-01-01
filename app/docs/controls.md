@@ -412,7 +412,7 @@ The community plays with its own version 1.5 and the Matchmaker. What we know of
 | A key for each spell, each building and the Shaman | the page Controls, see above |
 | Deselect one, deselect five | **U**, **Shift+U** |
 | Alt + click on an own building: take it down, or stop that | the same in improved gameplay, with nothing in hand. And **Shift+K** for the one under the pointer, always |
-| Any resolution | View, 100 % to 200 % (2.6) |
+| Any resolution | View, 100 % to 225 % (2.6) |
 | Mouse speed | Drag speed, and Moving speed for the keys and the edge |
 | All of it at once | "Play as in" at the top of the page Controls: camera and keys |
 | Two keys for one action | the small + on the page Controls |

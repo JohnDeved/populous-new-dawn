@@ -677,7 +677,7 @@
   text-align: center;
 }
 
-/* A place that somebody of the own team shows, on the land and on the round map. match.ts says where */
+/* A place that somebody of the own team shows, on the land and on the round map. beacons.tsx says where */
 #windows > :is(.pop-beacon, .pop-spot) {
   position: fixed;
   top: 0;

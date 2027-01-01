@@ -249,7 +249,7 @@ function Sets({ sets, settings, draw }: { sets: KeySets; settings: Settings; dra
     setSaid(left.length ? ['These keys could not be taken:', ...left] : ['All keys are taken.'])
   }
   const { now, names } = sets
-  /** Who has the keys of 1.5 wants its camera too, and that is another row. */
+  /** Who has the keys of 1.5 may want its camera too. */
   const hasOtherCamera =
     sets.isOriginal && settings.get('2d-hd') !== 'off' && !settings.get('original camera')
   return (
@@ -293,7 +293,7 @@ function Sets({ sets, settings, draw }: { sets: KeySets; settings: Settings; dra
         </div>
       </Row>
       {hasOtherCamera && (
-        <Text small>The camera of 1998 and 1.5 is the first choice on this page.</Text>
+        <Text small>"Play as in" at the top brings the camera of 1998 and 1.5 too.</Text>
       )}
       {said.map(line => (
         <Text key={line} small>
@@ -302,19 +302,6 @@ function Sets({ sets, settings, draw }: { sets: KeySets; settings: Settings; dra
       ))}
     </section>
   )
-}
-
-/** The words of a key, always in the same order. */
-const inOrder = (words: unknown[]) => words.filter(Boolean).toSorted().join('+')
-/** In words, or nothing if it is no key of the list, such as Esc. */
-function userOf(ownKeys: OwnKeys, { code, key, ctrlKey, altKey, shiftKey, metaKey }: KeyPress) {
-  const own = /^[a-z]$/i.test(key) ? key.toUpperCase() : code.replace(/^(Key|Digit)/, '')
-  const held = [(ctrlKey || metaKey) && 'Ctrl', altKey && 'Alt', shiftKey && 'Shift']
-  const wanted = inOrder([...held, own])
-  const found = ownKeys
-    .list()
-    .find(row => [row.key, row.second].some(one => one && inOrder(one.split('+')) === wanted))
-  return found ? `This key is for: ${found.name}` : ''
 }
 
 /** The key of an action, and a second one below it. The small + asks for that. */
@@ -329,16 +316,16 @@ function KeyRowOf({
 }) {
   const [asks, setAsks] = useState(false)
   /** Who has the key that he could not have. */
-  const [user, setUser] = useState('')
+  const [user, setUser] = useState<string>()
   const given = (isSecond: boolean) => ({
     onKey(event: KeyPress) {
       const done = ownKeys.change(action, event, isSecond)
-      setUser(done ? '' : userOf(ownKeys, event))
+      setUser(done ? undefined : ownKeys.userOf(event))
       if (done) draw()
       return done
     },
     onRest() {
-      setUser('')
+      setUser(undefined)
       if (isSecond) setAsks(false)
     },
     onClear() {
@@ -347,7 +334,7 @@ function KeyRowOf({
     },
   })
   return (
-    <Row label={name} hint={user || undefined}>
+    <Row label={name} hint={user && `This key is for: ${user}`}>
       <div className="pop-both">
         <KeyField value={key} {...given(false)} />
         {second || asks ? (

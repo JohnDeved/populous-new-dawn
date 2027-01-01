@@ -283,6 +283,16 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
       const row = rows().find(one => one.action === action)
       return row !== undefined && !actions?.find(event) && change(row, code, needed)
     },
+    userOf(event) {
+      const { code: place, key, shiftKey, ctrlKey, altKey, metaKey } = event
+      const held = Number(shiftKey) + 2 * Number(ctrlKey || metaKey) + 4 * Number(altKey)
+      const code = keys.heard(place, key)
+      const name = actions?.find(event)
+      const action = name === undefined ? code && keys.actionOf(code, held) : rowNamed(name)
+      const all = own.list()
+      const way = keys.moves.list().find(one => keys.moves.placesOf(one.action).includes(place))
+      return (way ?? all.find(one => one.action === action))?.name
+    },
     clear(first, isSecond) {
       const action = isSecond ? secondOf(first) : first
       if (keys.moves.has(action)) {

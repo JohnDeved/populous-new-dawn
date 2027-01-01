@@ -15,6 +15,7 @@ import type {
   Room,
   RoomOptions,
   RoomPlace,
+  RoomSeat,
   RoomUpdate,
   Settings,
   Sound,
@@ -605,12 +606,11 @@ export function createRoom(needs: Needs): MatchRoom {
     return end !== undefined && teamsOf(left).length < 2
   }
   const allies = () => {
-    const mine = told?.seats[told.you]
-    return (told?.seats ?? NOBODY).flatMap((one, seat) =>
-      one && mine && !mine.out && seat !== told!.you && one.team === mine.team && !one.out
-        ? [seat]
-        : []
-    )
+    const { seats, you } = told ?? { seats: NOBODY, you: -1 }
+    const mine = seats[you]
+    if (!mine || mine.out) return []
+    const isAlly = (one: RoomSeat | null) => one?.team === mine.team && !one.out
+    return seats.flatMap((one, seat) => (seat !== you && isAlly(one) ? [seat] : []))
   }
   const timeAt = (turnPart: number) => previous + (shown - previous) * turnPart
   /** Each page has its own flight to the land, at its own time. So nobody hears of it, or he would see two. */

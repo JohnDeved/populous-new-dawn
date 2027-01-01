@@ -443,3 +443,17 @@ test('after Reset a mod whose key the game has now stops nobody', { skip }, asyn
   controls.originalKeys = true
   assert.deepEqual(shown(controls, 'Mine'), ['R', ''])
 })
+
+test('a key that is taken has the name of who has it', { skip }, async () => {
+  const { controls } = await mission()
+  const user = (code: string, more: Partial<typeof NONE> = {}, key?: string) =>
+    controls.ownKeys.userOf({ ...press(code, more), ...(key !== undefined && { key }) })
+  assert.equal(user('KeyK'), 'Chat with your team')
+  assert.equal(user('KeyK', { shiftKey: true }), 'Dismantle building')
+  assert.equal(user('KeyW'), 'Forward')
+  assert.equal(user('KeyP'), 'Pause')
+  assert.equal(user('Backslash', {}, '#'), 'Command tracking')
+  assert.equal(user('KeyK', { ctrlKey: true }), undefined)
+  assert.ok(give(controls, 'Pause', 'KeyY', true, { ctrlKey: true }))
+  assert.equal(user('KeyY', { ctrlKey: true }), 'Pause', 'also as a second key')
+})

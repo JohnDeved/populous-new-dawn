@@ -6,7 +6,7 @@ import { Beacons } from './beacons.tsx'
 import type { Given } from './match.ts'
 import { type Line, WORDS } from './people.ts'
 import { usePeople, wonBy } from './room.tsx'
-import { Ping, tribeOf } from './teams.tsx'
+import { Ping, Speaker, tribeOf } from './teams.tsx'
 
 /** What the key for the chat does, see `process_cmd`. */
 const CHAT = 0x5f
@@ -17,12 +17,7 @@ const [FEW, MORE] = [5, 8]
 
 const Said = ({ line: { text, who, team } }: { line: Line }) => (
   <p className="pop-text pop-small">
-    {who && (
-      <b className={tribeOf(who.seat)}>
-        {who.name}
-        {team && ' to the team'}:{' '}
-      </b>
-    )}
+    {who && <Speaker {...{ who, team }} />}
     {text}
   </p>
 )

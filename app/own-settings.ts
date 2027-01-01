@@ -215,6 +215,12 @@ const FASTEST = 5
 /** In a match. */
 const SAME_FOR_ALL = 'The same for all players in a match.'
 
+/** So much of the speed of the original. */
+const SPEED = {
+  range: { from: 0.5, to: 3, step: 0.1, show: (value: number) => `${Math.round(100 * value)} %` },
+  standard: 1,
+}
+
 /** Settings that others carry out. */
 export interface Wishes {
   game: Game
@@ -346,8 +352,7 @@ export function addSettings(wishes: Wishes): Part {
     group: 'Camera',
     label: 'Drag speed',
     hint: 'How far the view goes while you hold the mouse wheel down and move.',
-    range: { from: 0.5, to: 3, step: 0.1, show: value => `${Math.round(100 * value)} %` },
-    standard: 1,
+    ...SPEED,
     set: value => void (controls.dragSpeed = value),
   })
   settings.add({
@@ -356,8 +361,7 @@ export function addSettings(wishes: Wishes): Part {
     group: 'Camera',
     label: 'Moving speed',
     hint: 'For the keys, and for the edge of the screen.',
-    range: { from: 0.5, to: 3, step: 0.1, show: value => `${Math.round(100 * value)} %` },
-    standard: 1,
+    ...SPEED,
     set: value => void (controls.moveSpeed = value),
   })
   settings.add({
@@ -366,8 +370,7 @@ export function addSettings(wishes: Wishes): Part {
     group: 'Camera',
     label: 'Turning speed',
     hint: 'For the keys.',
-    range: { from: 0.5, to: 3, step: 0.1, show: value => `${Math.round(100 * value)} %` },
-    standard: 1,
+    ...SPEED,
     set: value => void (controls.turnSpeed = value),
   })
   settings.add({

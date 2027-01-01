@@ -107,7 +107,13 @@ export class SpeedTest implements Controls, Hand {
   moveSpeed = 1
   turnSpeed = 1
   turnsFaster = false
-  readonly ownKeys = { list: () => [], change: () => false, clear() {}, reset() {} }
+  readonly ownKeys = {
+    list: () => [],
+    change: () => false,
+    userOf: () => undefined,
+    clear() {},
+    reset() {},
+  }
   readonly fingers = false
   readonly game: Game
   /** The game stands still, and only the test draws. */

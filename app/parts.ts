@@ -677,6 +677,8 @@ export interface OwnKeys {
   list(): readonly KeyRow[]
   /** False: this key cannot be had. Who had it gets the one that is free now. */
   change(action: number | string, event: KeyPress, isSecond?: boolean): boolean
+  /** The name of what this key is for now. */
+  userOf(event: KeyPress): string | undefined
   /** It has no key any more, or no second one. */
   clear(action: number | string, isSecond?: boolean): void
   reset(): void
