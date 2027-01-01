@@ -63,17 +63,35 @@ const FOOTPRINT = 0x100
  * at 60 pictures a second. The original paints 150 in each of its pictures (004be330).
  */
 const [PAINTED, FASTER] = [2400, 8]
+/** Of those where only footprints are new, so many in a second: each has its turn 12 times with a hundred walkers. */
+const TRODDEN = 1200
+/** In a crowd it is only this part of them: one more footprint among so many is nothing. */
+const IN_CROWD = 0.25
+/** But in 2D-HD only for this share of the time of a picture. */
+const TROD = 0.05
 /**
- * But in 2D-HD never so many in one picture, unless it lasts very long: a slow picture would have more to paint in the
- * next one, and that would be slower still.
+ * But in 2D-HD never faster than that, but for this many cells, and only for a share of the time of a picture or so many
+ * milliseconds. Else a slow picture would have more to paint in the next one, and that would be slower still. With
+ * thousands of people there is always something to paint. Some are painted however long it takes.
  */
-const MOST_PAINTED = 64
+const [MOST_PAINTED, SHARE, LONGEST, LEAST_PAINTED] = [64, 0.2, 3, 8]
+/** How fast the known cost of a cell follows the measured one. */
+const FOLLOWS = 0.2
 /** Cells along each side of a square of lava that throws one light, and how many of them make all of it. */
 const [POOL, FULL] = [4, 5]
 /** For 2D-HD: the shade of the original that is all of it, and how much light this takes at the most. */
 const [SHADED, CONTACT] = [6, 0.5]
 /** Pixels along each side of the water. It covers 8 x 8 cells. */
 const WATER = 256
+
+/** So many of the waiting cells are painted in this picture. `cost`: milliseconds for one, only in 2D-HD. */
+export function cellsFor(dt: number, waiting: number, cost?: number): number {
+  const wanted = dt * Math.max(PAINTED, FASTER * waiting)
+  if (cost === undefined) return Math.ceil(wanted) || 1
+  const time = Math.max(LONGEST, 1000 * dt * SHARE)
+  const allowed = Math.min(Math.max(MOST_PAINTED, dt * PAINTED), time / cost)
+  return Math.ceil(Math.min(wanted, Math.max(allowed, LEAST_PAINTED))) || 1
+}
 
 /** Land and water. */
 export function land(stage: Stage): Layer {
@@ -432,6 +450,10 @@ export function land(stage: Stage): Layer {
     geometry.instanceCount = count
   }
   let begun = false
+  /** So many cells with new footprints may be painted now. */
+  let trodden = 0
+  /** Milliseconds that a cell takes here. */
+  let cost = LONGEST / MOST_PAINTED
   const pools = new Pools(game)
   return {
     async mission() {
@@ -463,14 +485,25 @@ export function land(stage: Stage): Layer {
         const more = stage.hd ? 2 + MORE * Math.max(Math.log2(view.back.value / EYE), 0) : 0
         geometry.instanceCount = within[Math.min(Math.round(REACH + more), FARTHEST)]!
       }
-      const faster = Math.min(dt * FASTER * painter.count, stage.hd ? MOST_PAINTED : Infinity)
-      const most = Math.ceil(Math.max(dt * PAINTED, faster)) || 1
+      const usual = TRODDEN * (1 - (1 - IN_CROWD) * stage.things.crowd)
+      trodden = Math.min(trodden + dt * usual, usual)
+      const walked = Math.min(
+        Math.floor(trodden),
+        stage.hd ? Math.ceil((1000 * dt * TROD) / cost) : Infinity
+      )
+      trodden -= walked
+      painter.tread(walked)
+      const most = cellsFor(dt, painter.count, stage.hd ? cost : undefined)
+      const waiting = painter.count
+      const before = performance.now()
       if (finest) relief.update(painter, most, tiles?.paint)
       else tiles!.update(most)
       const { land_darkening_start: start, land_distance_darkening: strength } = game.globals
       dimming.value.set(start, strength / 256)
       const { hd } = stage
       hd?.materials.update(painter, finest)
+      const painted = waiting - painter.count
+      if (painted) cost += ((performance.now() - before) / painted - cost) * FOLLOWS
       if (hd) painter.prepare()
       if (!hd || !mesh.visible) return
       pools.shine(hd.lamps)

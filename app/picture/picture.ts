@@ -41,6 +41,7 @@ import { sprites } from './sprites.ts'
 import { type Layer, ON_GLOBE, ON_GROUND, ON_PANEL, ON_WORLD, OVER, type Stage } from './stage.ts'
 import { throughGlass } from './tube.ts'
 import { landAt, ramp, View } from './view.ts'
+import { walkers, Walkers } from './walkers.ts'
 
 /**
  * The order in which the layers prepare a picture. PASS says who is painted first. Between
@@ -56,6 +57,7 @@ const NAMED = {
   spells,
   overlays,
   sorted,
+  walkers,
   planet,
   globe,
   map,
@@ -323,6 +325,7 @@ export async function createPicture(
       things,
       records: new Records(game, banks, things, exact),
       sorted: new Sorted(banks, BATTLE),
+      walkers: exact ? undefined : new Walkers(),
       mods,
     }
     const made = stage

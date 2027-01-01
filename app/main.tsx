@@ -22,6 +22,7 @@ import { createControls } from './controls/controls.ts'
 import { createNumbers } from './controls/numbers.ts'
 import { listen } from './developer/console.ts'
 import { createSaveList } from './developer/saves.ts'
+import { createCrowd } from './developer/crowd.ts'
 import { createMissions } from './developer/missions.ts'
 import { createPerformance, showPerformance } from './developer/performance.ts'
 import { startOf, unpackMemory } from './developer/recording.ts'
@@ -194,6 +195,8 @@ async function start() {
   add('sound', sound)
   if (address.has('state')) add('state', createState(game))
   if (address.has('numbers')) add('numbers', createNumbers())
+  const crowd = !test && !player ? Number(address.get('crowd')) : 0
+  if (crowd) add('crowd', createCrowd(game, crowd))
 
   const watch = createPerformance(game, { picture, interface: interfaces, controls, sound })
   add('performance', watch)
@@ -262,7 +265,8 @@ async function start() {
       steady: Boolean(test ?? player),
     })
   )
-  const isGame = !scene && !test && !player
+  // Nor can a report play a crowd again: it has no place for all of its people
+  const isGame = !scene && !test && !player && !crowd
   /** The last picture, for one that is drawn once more. */
   let shown: Moment | undefined
   const reports = createReports({

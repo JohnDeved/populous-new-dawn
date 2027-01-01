@@ -3,6 +3,7 @@ import { readFileSync, writeSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import type { EventName } from '../../bridge/events.ts'
 import { Game } from '../../bridge/game.ts'
+import { memoryOf } from './memory.ts'
 import { readProgram } from '../../bridge/built.ts'
 import { packedFiles } from '../packs.ts'
 
@@ -120,7 +121,7 @@ for await (const line of createInterface({ input: process.stdin })) {
       continue
     }
     if (message && 'at' in message && !Array.isArray(message)) {
-      answer(new Uint8Array(game.engine.bytes.buffer, message.at, message.size))
+      answer(memoryOf(game).subarray(message.at, message.at + message.size))
       continue
     }
     if (message && 'file' in message) {

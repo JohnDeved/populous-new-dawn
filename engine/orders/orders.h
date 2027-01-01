@@ -4,13 +4,17 @@
 #include "records/state.h"
 
 extern "C" {
-  /** An order nobody uses, 0 if there is none. */
+  /** An order nobody uses, 0 if there is none. With a crowd some are kept from people who ask for themselves. */
   i16 allocate_person_order();
   /** `target` is what the command needs: a point, a cell with extents, or an object. */
   void fill_order(i16 order, OrderCommand command, u32 *target, u8 flags);
   /** Put it into a place of his queue. -1 makes it the immediate order. */
   void attach_person_order(Object *person, u16 order, i8 place);
   void remove_current_order(Object *person);
+  u32 order_walk_to(Object *person, MapPoint *goal);
+  void order_build(Object *person, Object *plan);
+  /** `building` is its address. */
+  u32 order_enter_building(Object *person, i32 building);
   /** Whether a valid order waits behind the current one. It looks up to the last place and does not go on at the first. */
   u32 has_following_person_order(const Object *person);
   void cancel_invalid_orders();

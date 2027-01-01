@@ -29,6 +29,7 @@ import { Dots, FOG, HEIGHT, SEEN, WIDTH } from './dots.ts'
 import { Flat } from './flat.ts'
 import { MAP } from './ground.ts'
 import { ON_PANEL, PASS, type Stage } from './stage.ts'
+import { way as short } from './view.ts'
 import { wholeMap } from './whole-map.ts'
 
 type MapPlace = NonNullable<Picture['mapAt']>
@@ -42,6 +43,15 @@ const [CELL, CELL_HEIGHT, CLIFF, DARKNESS] = [16, 4, 10, 13]
 const [GROUND_ROW, CLIFF_ROW, LAST_ROW, PLAIN] = [120, 140, 1151, 64]
 /** The dark colour in `global_palette_indexes`. */
 const DARK = 1
+/** While the camera moves, the dots move with it as they are, up to so many pixels: behind the edge there are more. */
+const SHIFTS = 5
+
+type Place = Pick<Camera, 'x' | 'y'>
+/** How far the middle of the map has moved over the dots since they were listed, in pixels of the map. */
+export const shiftOf = (listed: Place, { x, y }: Place) => ({
+  right: (short(x - listed.x) / 65536) * WIDTH,
+  down: (short(listed.y - y) / 65536) * HEIGHT,
+})
 
 /** The round map in the control panel. It turns with the camera, which stands in its middle. */
 export function map(stage: Stage): Part {
@@ -54,22 +64,38 @@ export function map(stage: Stage): Part {
     mesh.renderOrder = PASS.over + 1 + i
     scene.add(mesh)
   })
+  /** When the dots were listed, and for which place of the camera. */
+  let beat = NaN
+  const listed = { x: 0, y: 0 }
+  let shift = { right: 0, down: 0 }
   return {
-    mission: () => land.paint(game, colours),
+    mission() {
+      beat = NaN
+      land.paint(game, colours)
+    },
     turn: () => land.paint(game, colours),
     draw({ camera, screen, turnPart }) {
       const { mapAt: place } = stage
       const { width, height } = screen
       const seen = screen.panel > 0
       land.mesh.visible = seen
-      if (seen) dots.draw(camera.x, camera.y, turnPart)
-      else flat.clear()
+      const now = seen ? stage.things.beat(turnPart) : NaN
+      shift = shiftOf(listed, camera)
+      const isFar = Math.max(Math.abs(shift.right), Math.abs(shift.down)) > SHIFTS
+      if (!seen) flat.clear()
+      else if (exact || now !== beat || isFar || stage.things.stands) {
+        dots.draw(camera.x, camera.y, turnPart)
+        listed.x = camera.x
+        listed.y = camera.y
+        shift = shiftOf(listed, camera)
+      }
+      beat = now
       if (exact) {
         land.whole(stage, flat, camera)
         flat.clear()
       }
       const angle = ((2047 - camera.angle) * Math.PI) / 1024
-      flat.turn(place, SIZE, angle, ENLARGED)
+      flat.turn(place, SIZE, angle, ENLARGED, shift.right, shift.down)
       flat.show(width, height)
       land.look(place, angle, screen, camera)
     },

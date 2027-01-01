@@ -70,16 +70,20 @@ static void step_fights() {
   update_fight_sounds(reinterpret_cast<const Object *>(1));
 }
 
-/** An object that is made meanwhile comes in front, so it waits for the next turn. */
-static void step_objects() {
+/**
+ * An object that is made meanwhile comes in front, so it waits for the next turn. Only so many take their step: the next
+ * one comes back.
+ */
+static Object *step_objects(Object *object, i32 many) {
   set(LevelFlag1::early_visit);
-  for (Object *object = objects_active, *next; object; object = next) {
+  for (Object *next; object && many > 0; object = next, many--) {
     next = object->next;
     if (object->state == 0) continue;
     object->counter++;
     step_object(object);
   }
   clear(LevelFlag1::early_visit);
+  return object;
 }
 
 static void step_late_objects() {
@@ -122,13 +126,13 @@ static void forget_dead_portrait() {
     game_state.portrait_person = ObjectId::none;
 }
 
-// 004ec6f0
-HOOKABLE void main_loop_inner() {
+/** What comes before the steps of the objects. False in a pause. */
+static bool begins() {
   if (has(SessionFlag::paused)) {
     // The original does not call clear_queued_flags here
     clear_queued(objects_active);
     clear_queued(secondary_objects_active);
-    return;
+    return false;
   }
   game_state.turn++;
   clear_counters();
@@ -142,7 +146,10 @@ HOOKABLE void main_loop_inner() {
   step_landing_reservations();
   step_formations();
   step_fights();
-  step_objects();
+  return true;
+}
+
+static void ends() {
   step_late_objects();
   step_guard_orders();
   step_shaman_guards();
@@ -168,3 +175,34 @@ HOOKABLE void main_loop_inner() {
   note_follower_tasks();
   if (combat_mood_receiver) *reinterpret_cast<u32 *>(combat_mood_receiver + 8) = combat_mood;
 }
+
+// 004ec6f0
+HOOKABLE void main_loop_inner() {
+  if (!begins()) return;
+  step_objects(objects_active, most_in_crowd);
+  ends();
+}
+
+#ifdef __wasm__  // the judge has no address for them
+static Object *play_part(Object *next, i32 many) {
+  next = step_objects(next, many);
+  if (!next) ends();
+  return next;
+}
+
+/**
+ * Ours, for a crowd: the same turn in parts, so that no picture has to wait for all of it. So many objects take their
+ * step. Who comes next is the answer, or nobody at the end of the turn.
+ */
+Object *go_on_with_turn(Object *next, i32 many) {
+  // Somebody else has deleted him between two parts. The rest waits for the next turn
+  if (next && (next->kind == Kind::none || next->has(Flag2::dead))) next = nullptr;
+  // Who has had his step goes on with his animation in the same picture (`visit_stamp`). That of this picture is over
+  // already, so these belong to the next one
+  frame_counter++;
+  next = play_part(next, many);
+  frame_counter--;
+  return next;
+}
+Object *begin_turn(i32 many) { return begins() ? play_part(objects_active, many) : nullptr; }
+#endif

@@ -62,6 +62,14 @@ export class Clocks {
       tick.call(game, options)
       meter.leave()
     })
+    for (const name of ['goOn', 'finishTurn'] as const) {
+      const part = game[name]
+      this.replace(game, name, () => {
+        meter.enter(turn)
+        part.call(game)
+        meter.leave()
+      })
+    }
     this.inside = parts.picture.inside()
     this.watch(parts.picture, 'picture, without these:')
     if (this.inside) {

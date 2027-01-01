@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { WebGPURenderer } from 'three/webgpu'
 import { type Banks, STORE } from './banks.ts'
-import { Finished } from './finished.ts'
+import { AT_ONCE, Finished } from './finished.ts'
 
 /** What was written last. */
 let sent = { origin: [0, 0], size: [0, 0], bytes: new Uint8Array() }
@@ -85,11 +85,35 @@ test('colours are multiplied by their opacity, and a picture is painted once', (
   assert.notEqual(finished.single(0, 0, false), place)
 })
 
+test('only so many are painted for one list', () => {
+  const finished = new Finished(renderer, banks(2 * AT_ONCE))
+  for (let number = 0; number < AT_ONCE; number++) assert.ok(finished.single(0, number, false) >= 0)
+  assert.equal(finished.single(0, AT_ONCE, false), -1)
+  // Those that are there still count
+  assert.equal(finished.single(0, 0, false), 0)
+  finished.begin()
+  assert.equal(finished.single(0, AT_ONCE, false), AT_ONCE)
+})
+
+test('a shadow lies under the body, and a third of it shows', () => {
+  const finished = new Finished(renderer, banks())
+  const known = finished.whole(5)
+  // The belt as a shadow, half under the body
+  finished.person(known, 0, [1, 2, 0, 0, 4, 0, -1, 0, 0, 0], 10)
+  const [width] = sent.size as [number, number]
+  const texel = (x: number, y: number) => [
+    ...sent.bytes.subarray(4 * ((y + 1) * width + x + 1), 4 * ((y + 1) * width + x + 2)),
+  ]
+  assert.deepEqual(texel(2, 0), [3, 0, 0, 255])
+  assert.deepEqual(texel(3, 0), [3, 0, 0, 85])
+})
+
 test('a full texture says so, and begins again with the next list', () => {
   const finished = new Finished(renderer, banks(5000))
   let number = 0
   const seen = new Set<string>()
   for (; ; number++) {
+    if (number % AT_ONCE === 0 && !finished['isFull']) finished.begin()
     const place = finished.single(0, number, false)
     if (place < 0) break
     seen.add(`${finished.left[place]} ${finished.top[place]}`)

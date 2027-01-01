@@ -167,6 +167,8 @@ export class Wakes {
     const { at } = things
     const now = things.shownTurn + turnPart
     for (let i = 0; i < things.count && this.count < MOST; i++) {
+      // He has just gone, see `Things.forgetGone`
+      if (!things.kind[i]) continue
       const address = things.address[i]!
       const id = things.id[i]!
       const kind = bytes[address + at.class]!

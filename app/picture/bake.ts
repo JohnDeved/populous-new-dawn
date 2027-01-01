@@ -102,6 +102,8 @@ export const [ROWS, STEPS] = [1152, 64]
 /** Each footprint is so many rows brighter, up to the last. */
 const MARK = 3
 export const MOST_MARKS = 12
+/** More footprints than these on a texel look the same. */
+const mostSeen = MOST_MARKS / MARK
 /** So much larger they are in a picture of their own, or its smaller copies would lose them. */
 export const MARKED = 20
 /** The picture of the water is made from this row and darkness, and shows the detail so strong (004bdcb0). */
@@ -120,7 +122,8 @@ export const CELL_SIZE = 512
 /** A cell where people have walked, as it was painted last. */
 interface Kept {
   readonly texels: Uint32Array
-  readonly marks: Uint16Array
+  /** Footprints on each texel, as far as they count: see `mostSeen`. */
+  readonly marks: Uint8Array
   /** All it was painted from but the marks. */
   readonly from: Float64Array
 }
@@ -137,15 +140,18 @@ export class Painter {
    * opacity of a pixel says what it is: 0 water, a half and more land, see `kindOf`.
    */
   isFlat = false
-  /** Is told of each cell that is painted. */
-  painted: ((cell: number) => void) | undefined
+  /** Is told of each cell that is painted, and whether only footprints are new there. */
+  painted: ((cell: number, isTrodden: boolean) => void) | undefined
   /** Counts whenever a corner has changed. */
   version = 0
 
   /** These cells, in the order of their change: a ring that begins at `oldest`. */
   private readonly changed = new Uint16Array(CELLS)
   private oldest = 0
+  /** 1 for these, 2 if only footprints are new there. */
   private readonly waiting = new Uint8Array(CELLS)
+  /** Cells where only footprints are new, in the order of their change. They wait for `tread`. */
+  private readonly trodden = new Set<number>()
   readonly rows = new Int32Array(CELLS)
   readonly darkness = new Int32Array(CELLS)
   readonly cliffs = new Int32Array(CELLS)
@@ -225,7 +231,9 @@ export class Painter {
     for (let i = 0, cell = cells; i < CELLS; i++, cell += CELL) {
       if (footprints && newest[i] !== footprints.last[i]) {
         newest[i] = footprints.last[i]!
-        this.add(i)
+        // The player does not want them any more, so they go at once
+        if (options & NO_FOOTSTEPS) this.add(i)
+        else if (!this.waiting[i]) this.trodden.add(i)
       }
       const height = data.getInt16(cell + HEIGHT, true)
       const cliff = bytes[cell + CLIFF]!
@@ -256,9 +264,23 @@ export class Painter {
   }
 
   private add(cell: number): void {
-    if (this.waiting[cell]) return
+    const isWaiting = this.waiting[cell]! > 0
     this.waiting[cell] = 1
+    if (isWaiting) return
+    this.trodden.delete(cell)
     this.changed[(this.oldest + this.count++) & (CELLS - 1)] = cell
+  }
+
+  /**
+   * So many cells with new footprints are to be painted too, those that wait longest first. A crowd leaves some
+   * everywhere in each turn, and painting all of them each time would take as long as all else.
+   */
+  tread(most: number): void {
+    for (const cell of this.trodden) {
+      if (most-- <= 0) return
+      this.add(cell)
+      this.waiting[cell] = 2
+    }
   }
 
   /** A corner looks different for another reason than its own numbers. */
@@ -289,8 +311,8 @@ export class Painter {
     const cell = this.changed[this.oldest]!
     this.oldest = (this.oldest + 1) & (CELLS - 1)
     this.count--
+    this.painted?.(cell, this.waiting[cell] === 2)
     this.waiting[cell] = 0
-    this.painted?.(cell)
     return cell
   }
 
@@ -302,10 +324,11 @@ export class Painter {
   /**
    * Paint a cell into a picture that is `width` wide, from the pixel `at` on. What it calls runs a thousand times
    * for each cell, so nothing there makes an array or spreads one into a call: that takes most of the time.
+   * False if the cell looks as it did when it was painted last.
    */
-  paint(cell: number, out: Uint32Array, at: number, width: number): void {
+  paint(cell: number, out: Uint32Array, at: number, width: number): boolean {
     const { rows, darkness, cliffs, seen, strength, heights, slopes, fades, detail, pixels } = this
-    const { side: texels, isFlat } = this
+    const { side: texels, isFlat, footprints } = this
     const marks = this.marksOf(cell)
     // The corners: this one, to the right, below, and both
     const a = cell
@@ -355,16 +378,22 @@ export class Painter {
     const step = (values: Int32Array, y: number) =>
       (values[b]! - values[a]!) * part +
       ((values[d]! - values[c]! - values[b]! + values[a]!) * part * y) / texels
+    /** Whether a texel has other footprints than it was painted with. */
+    const isNew = (i: number) => kept!.marks[i] !== Math.min(marks![i]!, mostSeen)
+    let isOther = false
+    const walked = footprints?.rows[cell] ?? 0
     const [detailX, detailY] = [(cell & 7) * DETAIL, ((cell >> 7) & 7) * DETAIL]
     for (let y = 0; y < texels; y++) {
       const line = kept ? y * texels : at + y * width
+      if (isSame && !((walked >>> y) & 1)) continue
+      const old = y * texels
       let [first, last] = [0, texels - 1]
       if (isSame) {
-        const old = y * texels
-        while (first <= last && kept!.marks[old + first] === marks![old + first]) first++
-        while (last > first && kept!.marks[old + last] === marks![old + last]) last--
+        while (first <= last && !isNew(old + first)) first++
+        while (last > first && !isNew(old + last)) last--
         if (first > last) continue
       }
+      isOther = true
       let row = start(rows, y)
       let dark = start(darkness, y)
       let cliff = start(cliffs, y)
@@ -394,6 +423,15 @@ export class Painter {
       // Step by step, so that it is rounded as in a whole cell
       for (let x = 0; x < first; x++) sand += sandStep
       for (let x = first; x <= last; x++) {
+        // Between two new footprints most texels stay as they are
+        if (isSame && !isNew(old + x)) {
+          row += rowStep
+          dark += darkStep
+          cliff += cliffStep
+          fade += fadeStep
+          sand += sandStep
+          continue
+        }
         const bump = detail[here + detailX + x * grain]!
         const slope = detail[next + ((detailX + (x + 1) * grain) & 255)]! - bump
         const sloped = dark >> FRACTION
@@ -441,12 +479,16 @@ export class Painter {
         sand += sandStep
       }
     }
-    if (!kept) return
-    kept.marks.set(marks!)
+    if (!kept) return true
+    footprints!.rows[cell] = 0
     for (let y = 0; y < texels; y++) {
       const line = y * texels
-      out.set(kept.texels.subarray(line, line + texels), at + y * width)
+      const into = at + y * width
+      for (let x = 0; x < texels; x++) out[into + x] = kept.texels[line + x]!
+      if (isSame && !((walked >>> y) & 1)) continue
+      for (let i = line; i < line + texels; i++) kept.marks[i] = Math.min(marks![i]!, mostSeen)
     }
+    return isOther
   }
 
   private keptOf(cell: number): Kept {
@@ -455,7 +497,7 @@ export class Painter {
     if (this.kept.size >= KEPT) this.kept.delete(this.kept.keys().next().value!)
     kept = {
       texels: new Uint32Array(FINE * FINE),
-      marks: new Uint16Array(FINE * FINE),
+      marks: new Uint8Array(FINE * FINE),
       from: new Float64Array(this.from.length).fill(NaN),
     }
     this.kept.set(cell, kept)

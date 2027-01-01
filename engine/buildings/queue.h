@@ -11,7 +11,8 @@
  */
 inline ObjectId next_in_queue(const Object &person) {
   const u16 next = person.as_person.reservation_next;
-  return next >= most_objects && has(SessionFlag2::improved) ? ObjectId::none : ObjectId(next);
+  const int numbers = has(SessionFlag2::crowd) ? most_in_crowd : most_objects;
+  return next >= numbers && has(SessionFlag2::improved) ? ObjectId::none : ObjectId(next);
 }
 
 /** The first one who waits, or none. */

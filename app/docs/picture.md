@@ -72,7 +72,9 @@ The picture **only reads** the state. It never writes to it. Two kinds of drawin
 | `sprites.ts` | people, effects, tornadoes and smoke |
 | `size.ts` | how large sprites are, and whether they stand on whole pixels |
 | `sorted.ts` | the sorted list and its shaders |
-| `finished.ts` | whole people and effects in their own colours, for 2D-HD |
+| `finished.ts` | whole people and effects in their own colours, for all looks but round outlines |
+| `plain.ts` | people who are only their picture, which stay known from picture to picture |
+| `walkers.ts` | the same people in a crowd: the card places them |
 | `shadows.ts` | shadows, swamp, the ring of a spell's reach |
 | `spells.ts` | lightning, insects, debris |
 | `overlays.ts` | places for buildings, plans, selection box, brackets, beam of light |
@@ -166,6 +168,7 @@ The original paints the ground under buildings 0x100 of depth earlier (`drawing.
 | 3 | land and water. After the models, so that no pixel is painted that they hide. The grass of 2D-HD comes between both | yes | yes |
 | 3.5 | sky: backdrop, two cloud layers. After the solid things, so only where nothing hides it. The sky of 2D-HD too | at far depth | no |
 | 4 | free for flat things on the land | yes | no |
+| 4.5 | the plain people of a crowd, the farthest first (`walkers.ts`) | yes | yes |
 | 5 | **the sorted list**: sprites, shadows, bolts, and faces of modes 4, 7, 22, 32 and cut surfaces | yes | no |
 | 6 | selection box, brackets, halo | no | no |
 
@@ -222,7 +225,7 @@ Changed cells are written into the big texture one by one (`tiles.ts`), those be
 
 - A cell changes when its own or a neighbouring corner's height, `darkness` or `cliff` changes, or its fog. Reading all corners and comparing them takes about 0.4 ms per turn. We do not need the original's "tile outdated" bits.
 - The event `add_footprints` says that a person leaves four marks. `footprints.ts` keeps the ring of 65,536 marks and at most 1,500 per cell, outside the layers, so they outlive a lost card. For each cell it counts how many lie on each pixel, so that painting does not walk through a long list. A saved moment of the original holds its own. The option "Footsteps" (bit 16 of `level_flags_2` is "off") clears them. As in the original, a mark that is pushed out stays visible until its cell is painted again.
-- Cost in TypeScript on this busy machine: 7 to 9 µs per cell at 32 texels, 0.13 to 0.24 s for the whole map, 0.2 to 0.5 ms to look for changes [T, Node]. In 150 turns each: a big fight changes 93 cells in the middle turn and 166 in the worst (1.7 and 3.7 ms), a Volcano 164 and 590 (1.5 and about 5 ms), an Earthquake at most 149. 2,400 cells are painted in a second, those that wait longest first, and more when many wait: then each waits about an eighth of a second. So the footprints of a crowd never hold a picture up. The original paints at most 150 in a picture. A version in C is not needed.
+- Cost in TypeScript on this busy machine: 7 to 9 µs per cell at 32 texels, 0.13 to 0.24 s for the whole map, 0.2 to 0.5 ms to look for changes [T, Node]. In 150 turns each: a big fight changes 93 cells in the middle turn and 166 in the worst (1.7 and 3.7 ms), a Volcano 164 and 590 (1.5 and about 5 ms), an Earthquake at most 149. 2,400 cells are painted in a second, those that wait longest first, and more when many wait: then each waits about an eighth of a second. So the footprints of a crowd never hold a picture up. In 2D-HD, where a cell takes much longer, that lasts at most 3 ms or a fifth of the time between two pictures (`cellsFor` in `land.ts`): on a slow processor each late picture would else have more to paint, and be later still. There many changed cells can wait for some seconds. The original paints at most 150 in a picture. A version in C is not needed.
 - `tests/land.test.ts` plays Volcano, Erode and Flatten for 150 turns: painting only the changed cells gives the same land as painting all. With three Volcanoes and the limit it also checks how long a cell waits.
 
 The original's coarse 8 x 8 tiles for cells it had no time for are not copied. The globe has them, see chapter 8.
@@ -615,7 +618,45 @@ CPU per picture for people, measured in Node while other work ran [T]: 500 peopl
 
 The pixel work is small: two texture reads for land, one for models, five for people. So the resolution decides, not the number of people. If a laptop is too slow, lower the world's resolution first.
 
-**For thousands of people later:** no table assumes 2,000 objects. The object record has a 32-bit number. Animation lookups are per turn. Only the sort is per picture, and it grows in a straight line.
+**Thousands of people.** `?mission=5&crowd=4000` shows them, and the speed test has scenes with 1,000, 2,000 and 4,000 more, and in 2D-HD with 8,000 and 14,000. A person is one entry of the sorted list, with his shadow and clothes, see `finished.ts`. Before he was three to five. Mission 25 with 4,000 more people on an Apple M5 at 1920 x 1080, in ms:
+
+| | Processor, still picture | Card | Sent to the card | One turn |
+| --- | ---: | ---: | ---: | ---: |
+| Original, 4,286 people, layers | 1.89 | 1.36 | 1,270 KB | 1.1 to 1.9 |
+| Original, 4,286 people, one picture each | 1.33 | 0.93 | 830 KB | the same |
+| 2D-HD, the same people | 2.4 | 2.7 | 1,320 KB | the same |
+
+With a processor that is slowed down five times (the developer tools of Chromium) the original's look has 139 pictures a second there if no screen limits it, and 2D-HD 48. Without the crowd these are 371 and 120. The time grows in a straight line with the people in view. At 120 pictures a second and 2560 x 1440 an M5 misses none: in 2D-HD the processor needs 2.7 ms for a picture, 1.5 of them without the crowd, and at most 7.9 in the picture after a turn.
+
+**With the places worked out by the card** (next list, first point), 2D-HD at 120 pictures a second and 2560 x 1440 on an M5, in ms of the processor:
+
+| More people | All pictures | Most of them | With a turn | Slowest |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 1.6 | 1.5 | 2.2 | 3.4 |
+| 4,000 | 2.2 | 1.9 | 3.1 | 5.5 |
+| 8,000 | 2.8 | 2.4 | 3.8 | 6.6 |
+| 14,000 | 3.4 | 2.9 | 4.5 | 8.6 |
+
+None was missed. The Mac was busy with other work then.
+
+**On a slow computer,** a processor slowed down five times and a screen with 60 pictures a second at 1920 x 1080, the original's look with 4,000 more people misses hardly any: 8 of 239 pictures take longer than they may. Those with a turn take 13 ms. 2D-HD on its highest level takes 16 to 18 ms for a picture there, 11 of them without the crowd, so it does not keep up.
+
+**What a crowd must not do in each picture:**
+
+- **The card places the plain people** (`walkers.ts`) when the crowd is whole. It gets where each of them is and where he goes, and works out place, size and depth between two turns by itself. So in most pictures the processor only looks whether all are still plain. After a tick they get the pictures of their next step, and only after a turn, or when somebody was selected, or the camera turned, zoomed or came to another cell, is the list made and sorted anew. They write their depth, so what is painted later stays behind them. Where one stands before a tree or a sail, the edge of his outline can show the land in place of that, one pixel wide: about a thousandth of all pixels. **In a whole crowd the things around the camera are only gathered after a turn or in another cell,** not after each tick. While the engine is a turn ahead, which lasts up to two ticks, people are seen as they were, who is gone is nothing, and who is new comes with the turn. Only what a click makes between two turns, such as a plan, is there at once. So the list is made once in a turn, and not in the picture that has the turn of the engine in it. Who asks for `Things.frame`, such as the pointer, has the places worked out for him then. `tests/walkers.test.ts` compares all with the sorted list. Exact pictures, a held key for life bars, and smaller crowds use the sorted list.
+- **Most people are only their picture,** without lights, marks or a selection. `plain.ts` remembers the place of that in `Finished` for as long as they wear the same, and looks up each step of their walk. So between two ticks only their places are new. `tests/plain.test.ts` compares this with the long way, number by number.
+- **Cells where only footprints are new** wait in a line of their own (`Painter.tread`): 1,200 in a second, in a crowd 300, and in 2D-HD no more than a twentieth of the time. Of a known cell only the rows with new marks are looked at, and more than four marks on a texel look the same. In 2D-HD the materials of a cell are only made anew when a quarter of its footprints is new (`Footprints.wears`): a path wears slowly.
+- **Three times in a turn** is enough for the dots of the small map, and with more than 800 people around the camera for the trails in the grass (`Things.beat`). With 60 pictures a second or more that never falls on the one after a turn. While the camera moves, the card shifts the dots.
+
+**Turns in parts.** With a crowd a turn is not played in one picture: a tick plays the first part, and each picture until the next tick another (`Game.goOn`). A crowd is shown a tick later than all else, so there is always time for that. And `Things.beat` comes early in the shown turn, because the engine works on the next one from its middle on.
+
+**Turns.** With 4,000 more people of one tribe in mission 25 a turn takes about 2 ms on an M5, and the dearest 3.5. Before, all Braves who had come to rest together looked for work in the same turn, which took 10 ms (`find_idle_work`, see `engine/README.md`). Who looks for a place to rest asks first who rests in a cell already, and only then how the ground is there: with 6,800 more people that made a turn 1.9 ms long in place of 2.7. Most of the rest is people looking for enemies around them.
+
+**What people lose in a crowd** (`Things.crowd`: it begins with 800 people around the camera, is whole from 1,200 on, and comes and goes within a second):
+
+- The dark spot under the feet fades away. The shadows that the sun of 2D-HD throws stay.
+- Trails and the dots of the map come once in a turn.
+- All 65,536 footprints would be used up in ten turns. So when they would last less than 60 turns, only some of the steps leave any (`Footprints.thin`). Up to about 270 steps in a turn nothing changes.
 
 ### The performance display
 
@@ -635,9 +676,9 @@ The button "Speed test", or `?speedtest` in the address, loads the page anew and
 
 | Look | Scenes |
 | --- | --- |
-| Original | Mission 25 with the largest army and towns, 408 people and 857 objects at the start: the town, the coast, a flight, a battle of 320 more people, nine large spells, the high view |
+| Original | Mission 25 with the largest army and towns, 408 people and 857 objects at the start: the town, the coast, a flight, a battle of 320 more people, nine large spells, the high view, and the same place without more people and with crowds of 1,000, 2,000 and 4,000 |
 | Ultra | the town once more |
-| 2D-HD | a day in mission 10 on High, Medium and Low; the same in flight, close up, as a planet, and with the zoom going all the way; a meadow; low sun over water; desert, storm, snow with unseen land, a sea of lava and night in lands of their own; in mission 25 the town, the battle at sunset and the spells at night |
+| 2D-HD | a day in mission 10 on High, Medium and Low; the same in flight, close up, as a planet, and with the zoom going all the way; a meadow; low sun over water; desert, storm, snow with unseen land, a sea of lava and night in lands of their own; in mission 25 the town, the battle at sunset, the same crowds, and the spells at night |
 
 - **Each scene begins with a fresh mission,** and with the state of the engine as it was before the first scene. So it is the same whatever was played before it: the engine takes something over from one mission to the next, and a battle after another battle would go another way. The first six seconds of the mission pass unseen, because mission 25 fills the world with 600 effects then, and there would be no room for the battle. The look, the hour and the weather are set by the scene, all other settings of the picture have their standard. The player's own are not touched.
 - **All pixels:** the world resolution is 100 % and there is no frame limit, so reports of any two versions can be compared. Four scenes, "HD auto day" and so on, are played once more with the resolution "Auto": what players get. The table says the resolution of each.

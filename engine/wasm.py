@@ -6,15 +6,16 @@ original's memory works as it is, and the judge can compare both byte by byte.
 clang does not know fixed addresses or replaceable functions, so its output is
 changed on the way, as text (LLVM IR):
 
-- A global becomes its address in the original.
+- A global becomes its address in the original. Only those in MOVED have another one.
 - A call to a game function goes through a slot, a variable with the number of
   the function to call. A mod takes a function over by changing its slot.
 - A pointer to a function stays the original's address, in the game's own tables
   and in our code. `call_address` finds the function that belongs to it.
 
-A C++ file holds several game functions. A call between two of them goes through the
-slot too. As long as no mod has changed the slot, it runs a copy that the compiler may
-build into the caller. So hooks see every call, and the usual case costs almost nothing.
+Each call first compares the slot with the game's own function. As long as no mod has
+changed it, that function is called directly, which takes less time than a call through the
+slot. Inside one file the compiler may even build it into the caller. So hooks see every
+call, and the usual case costs almost nothing.
 
 Functions outside the engine stay imports: the browser part answers them.
 Next to engine.wasm, engine.json lists every function with its types, and the
@@ -45,6 +46,10 @@ LINK = ('--no-entry --export-table --growable-table --import-memory --allow-unde
         '-z stack-size=1048576 --global-base=1048576 --no-check-features').split()
 EXPORTS = ('call_address', 'sum_words', '__stack_pointer')
 WORKERS = os.cpu_count() if os.environ.get('CI') else 2  # other work shares our own machines
+# Longer than in the original, with room for the numbers of a crowd. So it lies behind the original's memory, and behind it
+# the objects with those numbers, see `more_objects` in records/objects.h. HEAP in bridge/engine.ts begins after them
+MOVED = {'object_by_id': 0xd10000}
+OURS = {'begin_turn', 'go_on_with_turn'}  # only in C++, and without an address in the original
 ARGUMENTS = 8  # as many as any function called through a pointer takes
 SHORT = {('i8', 's'): 'i8', ('i8', 'z'): 'u8', ('i16', 's'): 'i16', ('i16', 'z'): 'u16', ('i1', 'z'): 'u8'}
 
@@ -66,7 +71,7 @@ def known_addresses():
         if number := re.search(r'(00[4-9a-f][0-9a-f]{5})(?:_\d+)?$', name):
             found[name] = int(number[1], 16)
     found |= {item['name']: int(at, 16) for at, item in names['globals'].items() if item.get('name')}
-    return found
+    return found | MOVED
 
 
 def kind(text):
@@ -154,7 +159,7 @@ class Compiler:
         given = {}
         for source, (called, *_) in zip(sources, made):
             if source.suffix == '.cpp':
-                given |= {(name, part(source)): types for name, types in called.items()}
+                given |= {(name, part(source)): types for name, types in called.items() if name not in OURS}
         if not given:
             return
         names = sorted({name for name, _ in given})
@@ -192,7 +197,8 @@ class Compiler:
                     defined.append(name)
                     if source.suffix == '.cpp':
                         lines[number] = line = line.replace('define weak ', 'define ', 1)
-                        direct[name] = self.direct(line)
+                if '...' not in types[0]:
+                    direct[name] = self.direct(line)
         slots, out = set(), []
 
         def value(match):
@@ -241,9 +247,11 @@ class Compiler:
 
     @staticmethod
     def direct(line):
-        """A call that stays in this file, unless a mod has changed the slot."""
-        before, name, rest = re.match(r'define (.*?)@(\w+)\((.*)$', line).groups()
-        given = rest[:re.search(r'\)(?= (?:local_)?unnamed_addr|\s*(?:#|\{))', rest).start()]
+        """A call of the function itself, unless a mod has changed the slot."""
+        before, name, rest = re.match(r'(?:define|declare) (.*?)@(\w+)\((.*)$', line).groups()
+        given = rest[:re.search(r'\)(?= (?:local_)?unnamed_addr|\s*(?:#|\{|$))', rest).start()]
+        if line.startswith('declare'):  # its parameters have no names there
+            given = ', '.join(f'{one} %p{i}' for i, one in enumerate(given.split(', ') if given else []))
         result = re.sub(r'\b(dso_local|hidden) ', '', before)
         end = ('  ret void', '  ret void') if result.strip() == 'void' else (
             f'  ret {result.split()[-1]} %direct', f'  ret {result.split()[-1]} %other')
@@ -330,7 +338,7 @@ class Compiler:
             # Tables in memory hold their addresses too, for example how a button is drawn
             others={v['name']: int(at, 16) for at, v in names['functions'].items()
                     if v.get('name') and v['name'] not in functions},
-            globals={v['name']: [int(at, 16), v.get('type', 'u8')] for at, v in names['globals'].items() if v.get('name')},
+            globals={v['name']: [MOVED.get(v['name'], int(at, 16)), v.get('type', 'u8')] for at, v in names['globals'].items() if v.get('name')},
             records={n: dict(size=int(r['size'], 16), fields=[[int(f[0], 16), *f[1:3]] for f in r['fields']])
                      for n, r in names['structs'].items()})
 

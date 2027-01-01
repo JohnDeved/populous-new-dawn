@@ -39,6 +39,7 @@ import {
   StreamDrawUsage,
   Vector2,
 } from 'three/webgpu'
+import { MOST_OBJECTS } from '../../../bridge/game.ts'
 import { MAP } from '../ground.ts'
 import { PERSON } from '../objects.ts'
 import type { Stage } from '../stage.ts'
@@ -50,7 +51,7 @@ const TEXELS = 8
 /** Grass stands again after so many turns, and has forgotten who was near after so many. A second has twelve. */
 const [RISES, FORGETS] = [20, 60]
 /** People in a picture, and numbers of each: where he comes from, where he is, and how wide. */
-const [ROOM, STRIDE] = [2048, 5]
+const [ROOM, STRIDE] = [MOST_OBJECTS, 5]
 /** Half the way that a person clears, in cells. */
 const WIDE = 0.3
 /** The same for boulders and vehicles. */
@@ -78,6 +79,7 @@ export class Trails {
   private readonly faded = uniform(new Vector2())
   /** The time that was drawn last, in turns, or none. */
   private time = -1
+  private beat = 0
   private count = 0
 
   constructor(stage: Stage) {
@@ -126,7 +128,7 @@ export class Trails {
 
   /** Another mission begins, or a save: nobody has been anywhere. */
   mission(): void {
-    this.time = -1
+    this.time = this.beat = -1
   }
 
   async prepare(camera: OrthographicCamera): Promise<void> {
@@ -140,6 +142,13 @@ export class Trails {
     const part = ground.part.value
     const now = things.shownTurn - 1 + part
     if (now === time) return
+    // In a crowd not in each picture
+    const isCrowd = things.crowd > 0
+    if (isCrowd) {
+      const beat = things.beat(part)
+      if (beat === this.beat && now > time) return
+      this.beat = beat
+    }
     // A new beginning: all that was there fades at once
     const isFirst = time < 0 || now < time
     // In whole steps of a byte, however many pictures a turn has
@@ -147,7 +156,9 @@ export class Trails {
       isFirst ? 1 : (Math.floor((now * 255) / turns) - Math.floor((time * 255) / turns)) / 255
     faded.value.set(less(RISES), less(FORGETS))
     this.time = now
-    this.list(part, Math.min(isFirst ? 0 : now - time, part))
+    // Only the way of this turn is known. A crowd goes on with it into the last one, or there would be a gap
+    const past = isFirst ? 0 : now - time
+    this.list(part, isCrowd ? Math.min(past, 1) : Math.min(past, part))
     this.fade.visible = faded.value.x > 0 || faded.value.y > 0
     this.ways.visible = this.count > 0
     if (!this.fade.visible && !this.ways.visible) return
@@ -165,6 +176,7 @@ export class Trails {
     const { address, at, kind, id, x, y, height, dx, dy } = things
     this.count = 0
     for (let i = 0; i < things.count; i++) {
+      if (!kind[i]) continue
       const one = id[i]!
       const group = bytes[address[i]! + at.class]!
       if (!treads(group, Math.abs(dx[one]!) + Math.abs(dy[one]!) > 8)) continue
@@ -173,7 +185,9 @@ export class Trails {
       const [wayX, wayY] = [dx[one]!, dy[one]!]
       const back = part - 1
       // Who is fast parts more of it
-      const wide = isPerson ? WIDE + Math.min(Math.hypot(wayX, wayY) / 1024, 0.1) : LARGE
+      const wide = isPerson
+        ? WIDE + Math.min(Math.sqrt(wayX * wayX + wayY * wayY) / 1024, 0.1)
+        : LARGE
       this.add(x[one]! + wayX * back, y[one]! + wayY * back, wayX * past, wayY * past, wide)
     }
     geometry.instanceCount = this.count

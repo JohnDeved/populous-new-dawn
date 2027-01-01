@@ -1,4 +1,4 @@
-// The 2000 records of objects: who gets which one, and the lists they wait in until they are used again.
+// The records of objects: who gets which one, and the lists they wait in until they are used again.
 #include "buildings/buildings.h"
 #include "combat/fights.h"
 #include "effects/effects.h"
@@ -61,26 +61,42 @@ HOOKABLE void reset_creation_args() {
   creation_args_end = creation_args + 32;
 }
 
+/** With a crowd there are more records behind those of the original. The numbers go on there. */
+static int more_object_count() { return has(SessionFlag2::crowd) ? most_in_crowd - most_objects : 0; }
+
+static void number_more_objects() {
+  for (int i = 0; i < more_object_count(); i++) {
+    Object &object = more_objects()[i];
+    object.id = ObjectId(most_objects + i);
+    object_by_id[most_objects + i] = &object;
+  }
+}
+
 static void count_record(const Object &object) {
   object_count++;
   if (has_low_number(object)) object_count_low++;
+}
+
+static void put_in_its_list(Object &object) {
+  if (object.kind != Kind::none) {
+    put_in_front(objects_active, object);
+    count_record(object);
+  } else if (object.has(Flag2::dead)) {
+    put_in_front(objects_dying, object);
+    count_record(object);
+  } else {
+    put_in_front(free_list_of(object), object);
+  }
 }
 
 // 004ee300
 HOOKABLE void rebuild_object_lists() {
   free_objects_high = free_objects_low = objects_active = objects_dying = nullptr;
   object_count = object_count_low = 0;
-  for (Object *object = first_primary_object; object < primary_objects_end; object++) {
-    if (object->kind != Kind::none) {
-      put_in_front(objects_active, *object);
-      count_record(*object);
-    } else if (object->has(Flag2::dead)) {
-      put_in_front(objects_dying, *object);
-      count_record(*object);
-    } else {
-      put_in_front(free_list_of(*object), *object);
-    }
-  }
+  // First, so that they are taken last
+  number_more_objects();
+  for (int i = 0; i < more_object_count(); i++) put_in_its_list(more_objects()[i]);
+  for (Object *object = first_primary_object; object < primary_objects_end; object++) put_in_its_list(*object);
   free_secondary_objects = secondary_objects_active = nullptr;
   secondary_object_count = guard_post_count = 0;
   for (Object *object = first_secondary_object; object < secondary_objects_end; object++) {
@@ -93,12 +109,15 @@ HOOKABLE void rebuild_object_lists() {
   }
 }
 
+static void clear_record(Object &object) {
+  object.kind = Kind::none;
+  object.clear(Flag2::dead);
+}
+
 // 004eef50
 HOOKABLE void clear_objects_and_cells() {
-  for (Object *object = first_object; object < objects_end; object++) {
-    object->kind = Kind::none;
-    object->clear(Flag2::dead);
-  }
+  for (Object *object = first_object; object < objects_end; object++) clear_record(*object);
+  for (int i = 0; i < more_object_count(); i++) clear_record(more_objects()[i]);
   for (Cell &cell : game_state.cells) {
     cell.object_shadow &= 0xf0;
     cell.first_object = ObjectId::none;
@@ -119,7 +138,7 @@ static bool takes_low_number(Kind kind, u8 model) {
     is_low = type.has(SceneryTypeFlag::in_low_bank);
     if (type.has(SceneryTypeFlag::alternates_banks) && ++game_state.tree_bank_toggle & 1) is_low = true;
   }
-  if (is_low || object_count - object_count_low <= most_high_objects) return is_low;
+  if (is_low || object_count - object_count_low <= most_high_objects + more_object_count()) return is_low;
   if (info.has(BankFlag::low_when_high_is_full)) return object_count_low <= most_low_objects && free_objects_low;
   return info.has(BankFlag::low_when_high_is_empty) && !free_objects_high;
 }

@@ -2,7 +2,6 @@ import type { Game } from '../../bridge/game.ts'
 import type { Picture, Screen } from '../parts.ts'
 import { clockStep } from './meter.ts'
 
-const OBJECTS = 2000
 /** `object.class` of people. */
 const PERSON = 1
 /** Names of graphics cards that are none. */
@@ -58,7 +57,7 @@ export class Machine {
   count(): void {
     const { engine, globals } = this.game
     this.objects = this.people = 0
-    for (let id = 1; id < OBJECTS; id++) {
+    for (let id = 1, end = this.game.objects; id < end; id++) {
       const address = engine.data.getUint32(globals.object_by_id + 4 * id, true)
       const kind = address && engine.bytes[address + this.kind]
       if (!kind) continue

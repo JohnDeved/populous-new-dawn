@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { float, vec2, vec3, vec4 } from 'three/tsl'
 import { BufferAttribute, InstancedBufferGeometry, type NodeMaterial } from 'three/webgpu'
+import { MODEL } from '../objects.ts'
 import type { Stage } from '../stage.ts'
 import type { Air } from './moods.ts'
 import { Wakes } from './wakes.ts'
@@ -15,6 +16,7 @@ function wakeOf(x: number, y: number, dx: number, dy: number, camera: { x: numbe
   const things = {
     count: 2,
     address: [0, 2],
+    kind: [MODEL, MODEL],
     id: [1, 2],
     at: { class: 0, model: 1, state: 0 },
     shownTurn: 10,

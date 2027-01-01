@@ -7,7 +7,7 @@ import { screenOf } from '../screen.ts'
 import type { Banks } from './banks.ts'
 import type { Ground } from './ground.ts'
 import { STANDARD } from './looks.ts'
-import { Things } from './objects.ts'
+import { PERSON, Things } from './objects.ts'
 import { Pointer } from './pick.ts'
 import { Records } from './records.ts'
 import { Size } from './size.ts'
@@ -146,6 +146,7 @@ test(
       things.id[i] = i + 1
       things.address[i] = address
       things.cell[i] = 1
+      things.kind[i] = PERSON
     }
     things.count = 3
     // Two stand far away, drawn at half their size, and a large one stands near
