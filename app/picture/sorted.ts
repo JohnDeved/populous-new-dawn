@@ -1,3 +1,4 @@
+import { MOST_OBJECTS } from '../../bridge/game.ts'
 import {
   attribute,
   ceil,
@@ -101,8 +102,8 @@ export const RED = COLOUR + 256
 /** The tint of an entry with a tile is the light of its last corner times this, and that of the others. */
 export const LAST = 1024
 const BUCKETS = 3585
-/** Room for the things of a cell with the same step. */
-const ORDERS = 16_384
+/** Room for the things of a cell with the same step: all that are in the game. With more, `place` has too few bits. */
+const ORDERS = MOST_OBJECTS
 
 /**
  * Everything half transparent, back to front, for one draw call. Things come in any order,

@@ -4,14 +4,16 @@
 #include "world/world.h"
 
 constexpr int most_targets = 64;
-/** In a crowd. There the nearest come first, so he does not have to look at all to find them. */
+/** In a crowd, for who looks from the middle outward. Those near the middle come first, so he need not look at all. */
 constexpr int enough_targets = 20;
 
 /** What he has found around him, in the order of the cells. The search ends when the list is full. */
 struct Targets {
   Object *found[most_targets];
   int count = 0;
-  int most = ::has(SessionFlag2::crowd) ? enough_targets : most_targets;
+  const int most;
+
+  explicit Targets(int most) : most(most) {}
 
   bool is_full() const { return count >= most; }
   void add(Object &target) { found[count++] = &target; }
@@ -58,20 +60,28 @@ static bool is_ignored(const Object &building, const Object &person) {
          tribe_of(person.tribe).player_type == PlayerType::computer;
 }
 
+/** In a crowd, if the area is a square with a cell in its middle, as for all who attack by themselves. */
+static bool goes_outward(const Order &order) {
+  const u8 across = order.b & 0xff, up = order.b >> 8;
+  return has(SessionFlag2::crowd) && across == up && across % 2 == 0;
+}
+
+static int targets_for(const Order &order) { return goes_outward(order) ? enough_targets : most_targets; }
+
 /**
- * The area of an order, cell by cell: so many half cells across and up, around its cell. In a crowd it goes from the
- * middle outward, so whoever has found enough has seen the nearest.
+ * The area of an order, cell by cell: so many half cells across and up, around its cell. In a crowd it can go
+ * from the middle outward.
  */
 template <class Visit>
 static void each_cell(const Order &order, const Targets &targets, Visit visit) {
   const PackedCell middle = PackedCell(order.a);
   const u8 across = order.b & 0xff, up = order.b >> 8;
   const HalfCell first = unpacked(middle).moved(-across, -up);
-  const bool goes_outward = has(SessionFlag2::crowd) && across == up && across % 2 == 0;
+  const bool is_spiral = goes_outward(order);
   const i32 columns = across + 1, cells = columns * (up + 1);
   for (i32 number = 0; number < cells && !targets.is_full(); number++) {
     HalfCell place = first.moved(2 * (number % columns), 2 * (number / columns));
-    if (goes_outward)
+    if (is_spiral)
       place = unpacked(number == 0 ? middle : spiral_cell(middle, number - 1, SpiralStart::minus_x_plus_y));
     visit(cell_at(place));
   }
@@ -134,7 +144,7 @@ static Target kind_of(const Object &target) {
 HOOKABLE u16 select_combat_target(Object *person, const Order *order, u8 *kind) {
   *kind = u8(Target::nothing);
   const bool with_buildings = is_for_all_enemies(*order, OrderBit::may_attack_buildings);
-  Targets targets;
+  Targets targets(targets_for(*order));
   each_cell(*order, targets, [&](const Cell &cell) {
     find_people(*person, cell, targets);
     if (with_buildings) find_building(*person, cell, targets);
@@ -228,7 +238,7 @@ HOOKABLE u16 select_firewarrior_target(Object *shooter, const Order *order, u8 *
   const bool shoots = shooter->person_model == PersonModel::firewarrior;
   const Shooter who = {*shooter, shoots, shooter->person_model == PersonModel::angel,
                        shoots && is_for_all_enemies(*order, OrderBit::may_attack_buildings)};
-  Targets targets;
+  Targets targets(targets_for(*order));
   each_cell(*order, targets, [&](const Cell &cell) {
     for (Object *other = first_in(cell); other && !targets.is_full(); other = next_in_cell(*other))
       if (other->kind == Kind::person && can_be_shot(who, *other)) targets.add(*other);

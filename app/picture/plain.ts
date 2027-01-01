@@ -20,8 +20,9 @@ const NOBODY = 0x60
 
 /**
  * People who are only their picture: no light around them, no mark over them, and nobody sees through them. That are
- * nearly all of a crowd, also those who have fallen. The light around weak people is left out there. They stay known, by their number in the game, as long as they wear the same. Then the next
- * step of their walk is only looked up. Between two ticks only the player's hand changes something: whom he selects.
+ * nearly all of a crowd, also those who have fallen. The light around weak people is left out there. They stay known, by
+ * their number in the game, as long as they wear the same. Then the next step of their walk is only looked up. Between
+ * two ticks only the player's hand changes something: whom he selects.
  */
 export class Plain {
   /** Of eight sides the one from which he was seen, or UNKNOWN. */

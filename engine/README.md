@@ -50,7 +50,7 @@ Here ours does something else on purpose:
 | `allocate_person_order` | With a crowd people who ask for themselves get one of the orders behind those of the original, and none when nearly all of these are in use. So the 800 are there for the player |
 | `cancel_invalid_orders`, `set_dismantling`, `step_guard_orders` | With a crowd they also go through those orders |
 | `start_combat_response`, `start_firewarrior_response` | With a crowd who sees enemies from the same cell, as far as others and as ready as they are, gets the order that they have. It says only where and how far to attack, so nobody can tell the difference, and there are not enough for thousands |
-| `select_combat_target`, `select_firewarrior_target` | With a crowd they look from the middle of the area outward and stop after 20 targets. The original looks row by row and takes up to 64 |
+| `select_combat_target`, `select_firewarrior_target` | With a crowd they look from the middle of a square area outward and stop after 20 targets. All who attack by themselves have such an area. The original looks row by row and takes up to 64 |
 | `find_resting_slot` | With a crowd it remembers which cells were full, and goes past them for the rest of the turn |
 | `reusable_person_route` | With a crowd it looks at no more than the 100 newest routes |
 | `plan_person_destination` | With a crowd no more than about 40 people of a tribe who go after an enemy by themselves get a new route in a turn. The others go straight on, and ask again |
