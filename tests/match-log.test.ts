@@ -3,7 +3,7 @@
  * same as somebody who looks at the game from outside.
  */
 import assert from 'node:assert/strict'
-import { beforeEach, mock, test } from 'node:test'
+import { test } from 'node:test'
 import type { Game } from '../bridge/game.ts'
 import type { Match } from '../bridge/match.ts'
 import { fileOf } from '../bridge/match-file.ts'
@@ -34,12 +34,6 @@ const PLAN: Plan = {
 
 /** Four players, and spells everywhere. */
 const LARGE = { map: 133, players: 4, people: 60, storm: true, delay: [30, 110, 60, 90] }
-
-// Each look at the clock is a quarter of a millisecond of work. So a match goes the same way on a busy computer
-beforeEach(() => {
-  let time = 0
-  mock.method(performance, 'now', () => (time += 0.25))
-})
 
 type Place = { x: number; y: number }
 /** Somebody on the screen: his place in the game, and where he is drawn. */

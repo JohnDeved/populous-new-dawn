@@ -3,6 +3,7 @@
  * between them, and a clock that runs as fast as the games. match.test.ts says which ones.
  */
 import assert from 'node:assert/strict'
+import { mock } from 'node:test'
 import { isBuilt, isPacked, readProgram } from '../bridge/built.ts'
 import { Clock, SHOW_TURN } from '../bridge/clock.ts'
 import { Game } from '../bridge/game.ts'
@@ -19,6 +20,8 @@ const [TICK, REJOINS] = [25, 700]
 const [PERSON, SPELL] = [1, 11]
 /** Voices for an attack group near its goal, by its size, and so many turns a guess may be wrong about it. */
 const [MARCHES, LARGE_MARCH, NEAR] = [0x2d, 0x30, 12]
+/** Who prays asks for it in every turn. A match lets some of that fall away, see #1935. */
+const CHANT = 0x52
 /** Ticks after a turn. Sometimes it is one more. */
 const TICKS = 3
 /** Bytes of one attack group in the list of those that are on their way. */
@@ -226,6 +229,9 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
   for (let i = 0; i < players + reloads + 1; i++) spare.push(await booted(map))
   // Last: it puts stand-ins in place of what the files need, also of the time
   const { pass, Place } = await import('../server/place.ts')
+  // Every match begins at the same time, and nothing is left of the one before it, also if that has failed
+  mock.timers.reset()
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 })
   const place = new Place()
   const states = new Map<number, string>()
   const result = {
@@ -363,8 +369,7 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
       watch(match)
       const play = match['playCertain'].bind(match)
       match['playCertain'] = () => {
-        // It tells the attack groups of the turn before first
-        // The match leaves the sounds of this turn out. It needs a reason that is seen here too, or nobody would find
+        // First come the attack groups of the last certain turn. The match leaves them out now and then. It needs a reason that is seen here too, or nobody would find
         // a mistake in its own rule: far from the picture or from the last closed turn, or the picture jumps
         const turn = match.certainTurn
         const far = Math.max(Math.abs(match.turn - turn), match.closed - turn)
@@ -454,7 +459,7 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
   const left = pages.filter(page => !page.gone)
   const turns = left.map(({ match }) => match!.certainTurn)
   assert.ok(Math.max(...turns) - Math.min(...turns) < 12, `turns ${turns}`)
-  // Or this match goes on beside the next one of this worker
+  // It ends, and the bots say what they did
   for (const page of pages) page.gone = true
   place.restart()
   pass(1000)
@@ -473,6 +478,7 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
     sounds: there.map(({ ears, silent }) => {
       // Some belong to the ticks. The plain game has none
       const both = new Set([...heard.sounds.keys()].map(key => key % IN_TURN))
+      both.delete(CHANT)
       return ears!.count(both, silent) / heard.count(both, silent)
     }),
     marches: {
