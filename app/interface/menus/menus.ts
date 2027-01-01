@@ -3,6 +3,7 @@ import type { Game } from '../../../bridge/game.ts'
 import type { Pointed } from '../../../bridge/input.ts'
 import type { Places } from '../../../bridge/places.ts'
 import { MOUSE_MODE, TITLE_PAGE } from '../../../bridge/situation.ts'
+import { frameNow } from '../../frame.ts'
 import type { Layout, Screen } from '../../parts.ts'
 import { letter } from '../fonts.ts'
 import { cornerOf, HEIGHT, screenOf, WIDTH } from '../../screen.ts'
@@ -131,7 +132,8 @@ const pause = () => new Promise(done => setTimeout(done))
 
 /** Makes what goes on beside the walls, step by step: all at once would hold the page up. */
 export async function prepareWalls(): Promise<void> {
-  const screen = screenOf({ width: innerWidth, height: innerHeight, ratio: 1 })
+  const { width, height } = frameNow()
+  const screen = screenOf({ width, height, ratio: 1 })
   let since = 0
   beside()
   for (const file of WALLS) {

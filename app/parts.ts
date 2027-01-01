@@ -122,6 +122,10 @@ export interface Screen {
   seen: number
   /** From this row on the control panel goes on in a second column. 0: it has only one. */
   fold: number
+  /** So much wider the control panel is drawn than in the original at 640 x 480. 1 as a rule. */
+  stretch: number
+  /** The same for everything on this screen. Only that of the panel has it, see `panelOf` (app/screen.ts). */
+  across: number
   /** What a notch and round corners take from the window, in units of `enlarged`. */
   edges: Edges
   /** Rows of a page that are above and below the window, see `pageOf` (app/screen.ts). */

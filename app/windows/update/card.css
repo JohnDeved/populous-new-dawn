@@ -12,6 +12,8 @@
   z-index: 99;
   right: var(--right);
   bottom: var(--bottom);
+  /* Of app/frame.ts */
+  margin: var(--bar-y, 0px) var(--bar-x, 0px);
   box-sizing: border-box;
   /* In a narrow window the rows of the menus end just before it, as long as its buttons have room */
   width: max(180 * var(--unit), min(268 * var(--unit), 50vw - 110 * var(--unit)));

@@ -30,6 +30,8 @@ interface Window {
   finger?: number
   full?: Screen['full']
   talks?: boolean
+  /** The control panel gets as much wider as the window is, as in the original. */
+  wide?: boolean
 }
 
 /** Without the rounding error that would make 479.99999999999994 of 480. */
@@ -44,22 +46,26 @@ const units = (value: number) => Math.round(value * 1e6) / 1e6
  * messages and tooltips even more.
  */
 export function screenOf(window: Window, { seen = 1, panel = PANEL } = {}): Screen {
-  const { ratio, fingers = false, finger = 1, edges = NO_EDGES, full, talks } = window
+  const { ratio, fingers = false, finger = 1, edges = NO_EDGES, full, talks, wide } = window
   const [width, height] = [Math.round(window.width * ratio), Math.round(window.height * ratio)]
   const own = Math.min(width / WIDTH, height / HEIGHT)
   const scale = own / seen
+  const stretchAt = (zoom: number) => (wide ? Math.max(width / WIDTH / (own * zoom), 1) : 1)
+  const usual = stretchAt(1)
   const screen = {
     width: units(width / scale),
     height: units(height / scale),
     scale,
     ratio,
-    panel: panel * seen,
+    panel: panel * usual * seen,
     fingers,
     full,
     talks,
     zoom: seen,
     seen,
     fold: 0,
+    stretch: usual,
+    across: 1,
     edges: NO_EDGES,
     above: 0,
     below: 0,
@@ -82,10 +88,14 @@ export function screenOf(window: Window, { seen = 1, panel = PANEL } = {}): Scre
     bottom: inUnits(edges.bottom),
   }
   const columns = fold ? 2 : 1
+  // In two columns it is wide enough
+  const stretch = fold ? 1 : stretchAt(zoom)
+  const notch = Math.ceil(around.left / stretch)
   return {
     ...screen,
     finger,
-    panel: panel && (panel * columns + around.left) * zoom * seen,
+    panel: panel && (panel * columns + notch) * stretch * zoom * seen,
+    stretch,
     zoom: zoom * seen,
     fold,
     edges: around,
@@ -107,6 +117,8 @@ export const sameScreen = (a: Screen | undefined, b: Screen): boolean =>
     a.full === b.full &&
     a.talks === b.talks &&
     a.fold === b.fold &&
+    a.stretch === b.stretch &&
+    a.across === b.across &&
     a.above === b.above &&
     a.below === b.below &&
     a.edges.left === b.edges.left &&
@@ -135,6 +147,25 @@ export function enlarged(screen: Screen, zoom = screen.zoom): Screen {
     seen: 1,
   }
 }
+
+/**
+ * The screen for the control panel, for one from `enlarged`. In the original everything on it gets as much
+ * wider as the screen is, and its height follows the height. So its units are not square.
+ */
+export function panelOf(screen: Screen): Screen {
+  const { stretch, width, panel, edges } = screen
+  if (stretch === 1) return screen
+  return {
+    ...screen,
+    width: units(width / stretch),
+    panel: units(panel / stretch),
+    edges: { ...edges, left: Math.ceil(edges.left / stretch) },
+    across: stretch,
+  }
+}
+
+/** The first whole unit beside the control panel. A wide panel can end within it, and lies over it. */
+export const besidePanel = ({ panel }: Screen): number => Math.floor(units(panel))
 
 /** The interface's own size, and for fingers larger, if the window is not too narrow for all 640 units. */
 export function widened(screen: Screen): Screen {

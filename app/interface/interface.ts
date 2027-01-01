@@ -11,6 +11,7 @@ import {
   STATISTICS_OPEN,
 } from '../../bridge/situation.ts'
 import type { Files, Interface, Picture, Screen } from '../parts.ts'
+import { frameNow, inFrame } from '../frame.ts'
 import { cornerOf, HEIGHT, pageOf, sameScreen, WIDTH } from '../screen.ts'
 import { artOf } from './art.ts'
 import { CUT, Element, type View } from './element.ts'
@@ -46,6 +47,7 @@ import {
   LargeCard,
   nearestPlace,
   placeOn,
+  sameUnits,
   type Screens,
   screensOf,
   ScreenView,
@@ -57,7 +59,6 @@ const NOTHING: Item[] = []
 const ENLARGED = new Set([
   'infoPanels',
   'messageTabs',
-  'panel',
   'tooltip',
   'reward',
   'resultLine',
@@ -68,6 +69,7 @@ const ENLARGED = new Set([
   'demo',
   'starMap',
 ])
+const PANEL = 'panel'
 /** Groups that are a page, see `pageOf`. */
 const PAGES = new Set(['menu', 'gameMenu', 'encyclopaedia', 'statistics'])
 const STAR_MAP_PAGE = 'starMap.menu'
@@ -79,10 +81,10 @@ const [TYPED_FLAT, TYPED_UPRIGHT] = [0.1, 0.4]
 /** A coordinate of the pointer on the engine's screen. */
 const within = (way: number, size: number) => Math.min(Math.max(Math.floor(way), 0), size - 1)
 
-const larger = ({ x, y, width, height }: Box, by: number): Box => ({
-  x: x * by,
+const larger = ({ x, y, width, height }: Box, by: number, across: number): Box => ({
+  x: x * by * across,
   y: y * by,
-  width: width * by,
+  width: width * by * across,
   height: height * by,
 })
 
@@ -126,10 +128,13 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
   /** Somebody else has the pointer. */
   let guided = false
 
-  function follow({ clientX, clientY, pointerType }: PointerEvent) {
+  function follow(event: PointerEvent) {
+    const { pointerType } = event
     if (!screen || guided) return
     const { ratio, scale } = screen
-    const at = picture.through(clientX, clientY, innerWidth, innerHeight)
+    const { x, y } = inFrame(event)
+    const { width, height } = frameNow()
+    const at = picture.through(x, y, width, height)
     last = { x: (at.x * ratio) / scale, y: (at.y * ratio) / scale }
     // A pen can be used like a finger
     if (pointerType === 'touch' || (pointerType === 'pen' && screen.fingers)) return
@@ -186,6 +191,7 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
     if (name === 'messageBox') return screens.box
     if (name === STAR_MAP_PAGE) return screens.page
     const group = groupOf(name)
+    if (group === PANEL) return screens.panel
     if (ENLARGED.has(group)) return screens.large
     return PAGES.has(group) ? screens.page : screens.own
   }
@@ -220,7 +226,10 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
     else {
       const its = pageOf(on)
       const room = on.width > on.height ? TYPED_FLAT : TYPED_UPRIGHT
-      above = Math.max(cornerOf(its).top + row - (room * innerHeight * its.ratio) / its.scale, 0)
+      above = Math.max(
+        cornerOf(its).top + row - (room * frameNow().height * its.ratio) / its.scale,
+        0
+      )
     }
   }
 
@@ -254,7 +263,7 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
       }
       try {
         const its = screenFor(name)
-        const same = its.scale === screens.plain.scale
+        const same = sameUnits(its, screens.plain)
         const at = !last || same ? last : placeOn(screens, its, last.x, last.y)
         const list = layouts.get(name)!(game, its, at)
         if (!Array.isArray(list)) throw new Error('A layout has to give a list of items')
@@ -264,8 +273,8 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
         fail(error, element)
       }
     }
-    const map = !loads && inMission(game) && mapPlace(game, screens.large)
-    if (map) picture.mapAt = larger(map, on.zoom)
+    const map = !loads && inMission(game) && mapPlace(game, screens.panel)
+    if (map) picture.mapAt = larger(map, on.zoom, on.stretch)
     else delete picture.mapAt
     old = false
   }
@@ -277,11 +286,12 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
 
   /** Name of what covers the world of a mission here. */
   function coverAt(x: number, y: number): string | undefined {
-    const [on, at] = [placeOn(screens, screens.page, x, y), placeOn(screens, screens.large, x, y)]
+    const { page: its, panel } = screens
+    const [on, at] = [placeOn(screens, its, x, y), placeOn(screens, panel, x, y)]
     return (
       nameAt(game, screens, x, y) ??
-      (isInBook(game, screens.page, on.x, on.y) ? BOOK : undefined) ??
-      panelAt(game, screens.large, at.x, at.y)
+      (isInBook(game, its, on.x, on.y) ? BOOK : undefined) ??
+      panelAt(game, panel, at.x, at.y)
     )
   }
   /** What the open book makes of the pointer, unless something else lies over it. */
@@ -314,7 +324,9 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
       return isOnButton(game, box, there.x, there.y)
     }
     if (!name || name === BOOK) return false
-    return !name.startsWith('panel.') || takesClick(game, large, at.x, at.y)
+    if (!name.startsWith('panel.')) return true
+    const onPanel = placeOn(screens, screens.panel, x, y)
+    return takesClick(game, screens.panel, onPanel.x, onPanel.y)
   }
 
   /** The colours can be others. */
@@ -388,8 +400,8 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
       const all: View = { game, screen, moment, project, pointer, drag }
       for (const element of elements.values()) {
         const on = screenFor(element.name)
-        if (on.scale === screen.scale) element.draw(all, given)
-        else element.draw(view.of(all, on), card.on(given, on.scale / screen.scale))
+        if (sameUnits(on, screen)) element.draw(all, given)
+        else element.draw(view.of(all, on), card.on(given, on.scale / screen.scale, on.across))
       }
     },
     at(x, y) {
@@ -418,8 +430,8 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
     },
     inPanel(x, y, beyond) {
       if (!screen || !inMission(game)) return undefined
-      const at = placeOn(screens, screens.large, x, y)
-      return inPanel(screens.large, at.x, at.y, beyond)
+      const at = placeOn(screens, screens.panel, x, y)
+      return inPanel(screens.panel, at.x, at.y, beyond)
     },
     near: (x, y, room) => (screen ? nearestPlace(x, y, room, takesClickAt) : undefined),
     wheel(by, notches) {

@@ -1,9 +1,11 @@
 /** The painted pictures of the interface. They share one texture, and one draw shows many. */
 import {
   attribute,
+  ceil,
   floor,
   Fn,
   ivec2,
+  max,
   mix,
   textureLoad,
   uniform,
@@ -280,15 +282,18 @@ function prepare(
   const size = varying(shown.zw)
   const stored = varying(attribute<'vec4'>('stored', 'vec4'))
   const seen = varying(attribute<'vec4'>('seen', 'vec4'))
-  // Each unit becomes a hard square of `enlarged` pixels. These are blended to the real size
+  // Each unit becomes a hard square of `enlarged` pixels, or wider on a wide control panel. These are blended
+  // to the real size
   material.fragmentNode = Fn(() => {
-    const whole = stored.zw.mul(enlarged)
+    const wide = max(enlarged, ceil(size.x.div(stored.z).sub(0.01)))
+    const hard = vec2(wide, enlarged).toVar()
+    const whole = stored.zw.mul(hard)
     const spot = at.div(size).mul(whole).sub(0.5).toVar()
     const first = floor(spot).toVar()
     const part = spot.sub(first).toVar()
     const pixel = (right: number, down: number) => {
       const unit = floor(
-        first.add(vec2(right, down)).clamp(vec2(0), whole.sub(1)).add(0.5).div(enlarged)
+        first.add(vec2(right, down)).clamp(vec2(0), whole.sub(1)).add(0.5).div(hard)
       )
       const colour = textureLoad(sheets, ivec2(stored.xy.add(unit).add(0.5)))
       return vec4(colour.rgb, 1).mul(colour.a)

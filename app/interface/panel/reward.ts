@@ -12,7 +12,7 @@ import { between, GLASS, HFX, sprite, type SpriteItem } from '../items.ts'
 import { coveredPart, pictureOf } from '../pictures.ts'
 import { modelOf } from './model.ts'
 import { rowOf } from './parts.ts'
-import { movedBy } from './place.ts'
+import { besideAt, movedBy } from './place.ts'
 
 /** From the panel to the middle of the world. */
 const TO_MIDDLE = (WIDTH - PANEL) / 2
@@ -26,25 +26,27 @@ const [MANA, BUTTONS] = [195, 300]
  */
 export function shift(screen: Screen, x: number, row = BUTTONS) {
   const part = Math.max(0, (x - PANEL) / TO_MIDDLE)
-  const end = movedBy(screen, row)
+  // Beside the panel it counts from its edge
+  const edge = Math.min(x, PANEL)
+  const end = besideAt(screen, edge, row)
   const middle = middleOf(screen)
   return {
-    x: Math.round(between(end.x, middle.x, part)),
-    y: Math.round(between(end.y, middle.y, Math.min(1, part))),
+    x: Math.round(between(end.x - edge, middle.x, part)),
+    y: Math.round(between(end.y - row, middle.y, Math.min(1, part))),
   }
 }
 /** Without a control panel too the original aims as if it were there. The flight brings it back. */
-const middleOf = ({ width, height, panel }: Screen) => ({
-  x: (width - WIDTH + (panel || PANEL) - PANEL) / 2,
+const middleOf = ({ width, height, panel, stretch }: Screen) => ({
+  x: (width - WIDTH + (panel || PANEL * stretch) - PANEL) / 2,
   y: (height - HEIGHT) / 2,
 })
 
 /** The place in the original's picture for one on this screen. */
 export function inOriginal(screen: Screen, x: number, y: number) {
-  const { x: end } = movedBy(screen, BUTTONS)
-  const wide = 1 + (middleOf(screen).x - end) / TO_MIDDLE
-  const from = x - end - PANEL
-  const place = PANEL + (from > 0 ? from / wide : from)
+  const { x: end } = besideAt(screen, PANEL, BUTTONS)
+  const wide = 1 + (middleOf(screen).x - end + PANEL) / TO_MIDDLE
+  const from = x - end
+  const place = PANEL + (from > 0 ? from / wide : from / screen.stretch)
   return { x: Math.round(place), y: Math.round(y - shift(screen, place).y) }
 }
 
@@ -82,8 +84,8 @@ export const arrival: Layout = (game, screen) => {
   // What was on the screen, see `SHOWN` in flights.h
   const [picture, x, y] = [4, 6, 8].map(more => game.engine.data.getInt16(at.address + more, true))
   if (!picture) return []
-  const by = movedBy(screen, y!)
-  return [spark(game, picture, x! + by.x, y! + by.y, at.tint)]
+  const on = besideAt(screen, x!, y!)
+  return [spark(game, picture, Math.round(on.x), on.y, at.tint)]
 }
 
 /** First picture of the trails. They fade in four steps. */
@@ -183,11 +185,9 @@ const buildingReward: Layout = (game, screen) => {
     !(game.globals.session_flags & PAUSED) &&
     (kind === TURNS || (kind === ARRIVES && flight.frames <= STILL_WHOLE))
   const more = shift(screen, flight.now_x)
-  const end = movedBy(screen, BUTTONS)
-  const target = {
-    x: data.getInt16(flight.target, true) + end.x,
-    y: data.getInt16(flight.target + 2, true) + end.y,
-  }
+  const [x, y] = [data.getInt16(flight.target, true), data.getInt16(flight.target + 2, true)]
+  // Its row is always that of the buttons
+  const target = { x: besideAt(screen, x, BUTTONS).x, y: y + movedBy(screen, BUTTONS).y }
   const model = modelOf(game, flight, whole, flight.now_x + more.x, flight.now_y + more.y, target)
   return [{ ...model, flies: flying(flight, BUILDING) }]
 }

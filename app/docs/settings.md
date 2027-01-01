@@ -53,6 +53,8 @@ Before a game it stands below the title. During a mission it stands on the left 
 | Screen Resolution | how much of the world one sees |
 | Quick Defaults | the looks |
 | Direct3D Options | gone |
+| The shape of the screen | Picture: the whole window, or 4:3 with black bars |
+| The panel gets wider with the screen | Control panel: Usual has square pixels, Wide is the original's. It rests where the picture is not wider than 4:3 |
 | No row: quiet mode (`session_flags_2` 8), game speed, scrolling at the edge, own keys | Hints and alarms, Speed, Edge scrolling, Keys |
 
 **Camera** on Controls is only there with 2D-HD. Free is its own zoom, Original has the views of 1998 (`controls.md`, 2.6). A look does not change it, because it belongs to the hands.

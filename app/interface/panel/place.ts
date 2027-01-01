@@ -3,7 +3,7 @@
  * leaves room for a notch, and in a low window its lower part stands beside the upper one.
  */
 import type { Screen } from '../../parts.ts'
-import { HEIGHT, PANEL } from '../../screen.ts'
+import { HEIGHT, PANEL, panelOf } from '../../screen.ts'
 import type { Item } from '../items.ts'
 
 type Place = { x: number; y: number }
@@ -12,6 +12,13 @@ type Place = { x: number; y: number }
 export function movedBy({ edges, fold }: Screen, y: number): Place {
   const beside = fold > 0 && y >= fold
   return { x: edges.left + (beside ? PANEL : 0), y: edges.top - (beside ? fold : 0) }
+}
+
+/** A place of the original's panel on the screen of what lies beside it or flies to it, see `panelOf`. */
+export function besideAt(screen: Screen, x: number, y: number): Place {
+  const own = panelOf(screen)
+  const by = movedBy(own, y)
+  return { x: (x + by.x) * own.across, y: y + by.y }
 }
 
 const isMoved = ({ edges, fold }: Screen) => fold > 0 || edges.left > 0 || edges.top > 0

@@ -680,8 +680,8 @@
 /* Whose smoke it is that shows a place to the team. beacons.tsx says where */
 #windows > .pop-beacon {
   position: fixed;
-  top: 0;
-  left: 0;
+  top: var(--bar-y, 0px);
+  left: var(--bar-x, 0px);
   width: 0;
   height: 0;
   pointer-events: none;
@@ -697,7 +697,8 @@
 /* Over a running match. The world begins at --world, and beside it are the tabs of messages */
 #windows > .pop-talk {
   position: absolute;
-  inset: 0 0 0 var(--world, 0);
+  inset: var(--bar-y, 0px) var(--bar-x, 0px);
+  left: calc(var(--world, 0px) + var(--bar-x, 0px));
   pointer-events: none;
 }
 .pop-talk {

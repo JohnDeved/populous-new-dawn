@@ -124,8 +124,10 @@ export const statistics: Layout = (game, screen) => {
     LINE / 2
   const [columns, lines] = [Math.ceil(inside / TILE), Math.ceil(height / TILE)]
   const box: Box = { x: 0, y: 0, width: columns * TILE, height: lines * TILE }
-  const view = Math.floor(screen.width) - screen.panel
-  box.x = screen.panel + Math.trunc((view - box.width) / 2)
+  // On a page the panel has the width of the original's
+  const panel = Math.floor(screen.panel * screen.stretch)
+  const view = Math.floor(screen.width) - panel
+  box.x = panel + Math.trunc((view - box.width) / 2)
   box.y = Math.trunc((Math.floor(screen.height) - box.height) / 2) - screen.above
   const items: Item[] = glass(box.x, box.y, columns, lines)
 

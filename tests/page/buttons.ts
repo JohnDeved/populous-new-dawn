@@ -3,18 +3,21 @@
  * all three tabs. The same press given straight to our engine, as tests/original/input.py does it, must
  * leave the same memory behind.
  *
- *     node tests/page/buttons.ts [scene] [width height]
+ *     node tests/page/buttons.ts [scene] [width height] [--wide | --old] [--card] [--tab=38]
  *
+ * `--wide` is the wide control panel, `--old` the 4:3 picture with black bars, as in the settings.
+ * With `--card` the graphics card draws, so that three of them can run at once, each with one tab.
  * `pnpm run dev` has to run, or PAGE is the address of the page.
  */
 import { openBrowser } from '../../tools/browser.ts'
-import type { Picture } from '../../app/parts.ts'
+import type { Picture, Settings } from '../../app/parts.ts'
 import type { Game } from '../../bridge/game.ts'
 import { MOUSE } from '../../bridge/input.ts'
 
 /** What main.tsx puts into the page, and what `prepare` adds. */
 declare const game: Game
 declare const picture: Picture
+declare const settings: Settings
 declare const probe: {
   buttons(): { id: number; x: number; y: number }[]
   /** Open a tab. The memory is then what `back` brings back. */
@@ -30,13 +33,21 @@ declare const probe: {
   differences(): string[]
 }
 
-const [scene = 'm10', ...size] = process.argv.slice(2)
+const wanted = process.argv.slice(2)
+const [scene = 'm10', ...size] = wanted.filter(word => !word.startsWith('--'))
+const [wide, old] = ['--wide', '--old'].map(word => wanted.includes(word))
 const [width, height] = [Number(size[0] ?? 1280), Number(size[1] ?? 720)]
 const scale = Math.min(width / 640, height / 480)
+/** Units of the panel, and the black bars. */
+const across = wide ? width / 640 : scale
+const [left, top] = old ? [(width - 640 * scale) / 2, (height - 480 * scale) / 2] : [0, 0]
 /** Ids of the tabs. */
-const TABS = [39, 38, 40]
+const TABS = [39, 38, 40].filter(
+  (id, _, all) =>
+    !all.some(one => wanted.includes(`--tab=${one}`)) || wanted.includes(`--tab=${id}`)
+)
 
-const browser = await openBrowser()
+const browser = await openBrowser(wanted.includes('--card'))
 const page = await browser.newPage({ viewport: { width, height } })
 let bad = 0
 page.on('pageerror', error => {
@@ -45,6 +56,13 @@ page.on('pageerror', error => {
 })
 await page.goto(`${process.env.PAGE ?? 'http://localhost:5173/'}?scene=${scene}&run&webgl`)
 await page.waitForFunction(() => 'drawn' in globalThis)
+await page.evaluate(
+  ([widened, shaped]) => {
+    settings.set('wide panel', widened)
+    settings.set('old screen', shaped)
+  },
+  [wide, old]
+)
 await page.evaluate(async () => {
   const buttons = '/app/interface/panel/buttons.ts'
   const { eachButton, clickBoxOf } = await import(/* @vite-ignore */ buttons)
@@ -133,7 +151,7 @@ for (const tab of TABS) {
   for (const { id, x, y } of await page.evaluate(() => probe.buttons())) {
     for (const button of [MOUSE.left, MOUSE.right]) {
       const name = button === MOUSE.left ? 'left' : 'right'
-      await page.mouse.move((x + 0.5) * scale, (y + 0.5) * scale)
+      await page.mouse.move(left + (x + 0.5) * across, top + (y + 0.5) * scale)
       await page.evaluate(
         async press => {
           probe.back()

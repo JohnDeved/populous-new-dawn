@@ -28,8 +28,9 @@
 | `app/start/` | what the page shows and does before the program has come. The build puts it into `index.html` | nothing |
 | `app/main.tsx` | starts everything and draws each picture. The only file that knows all parts | everything |
 | `app/flow.ts` | which screen is on, from the title page to the credits; runs the ticks and loads files | `bridge/`, `parts.ts` |
-| `app/settings.ts`, `app/own-settings.ts` | what the player has set, and what the browser keeps of it; our own settings besides those of the picture. See `settings.md` | `bridge/`, `parts.ts`, `full-screen.ts` |
+| `app/settings.ts`, `app/own-settings.ts` | what the player has set, and what the browser keeps of it; our own settings besides those of the picture. See `settings.md` | `bridge/`, `parts.ts`, `full-screen.ts`, `frame.ts` |
 | `app/full-screen.ts` | the one way into the full screen and out | |
+| `app/frame.ts` | where the game is in the window: all of it, or 4:3 with black bars | |
 | `app/front.ts` | whether another window is in front | |
 | `app/files/` | fetches packs, also over a bad line, and gives out the game's files | `parts.ts` |
 | `app/notes.ts`, `app/careful.ts` | what the page itself says and shows, such as a lost line; an error costs only the part that made it | `files/line.ts`, `parts.ts`, `late.ts` |

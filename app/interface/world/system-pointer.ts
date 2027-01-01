@@ -1,4 +1,5 @@
 import type { Game } from '../../../bridge/game.ts'
+import { frameNow } from '../../frame.ts'
 import type { Screen } from '../../parts.ts'
 import { around } from '../element.ts'
 import type { Box, Item, PaintedItem } from '../items.ts'
@@ -49,7 +50,11 @@ export class SystemPointer {
     let whole = true
     if (this.items.length) {
       const size = Math.max(box.width, box.height) * unit
-      const over = at && (at.x + box.x + box.width > width || at.y + box.y + box.height > height)
+      // The page goes on behind a black bar
+      const { left, top } = frameNow()
+      const right = width + left / unit - box.x - box.width
+      const bottom = height + top / unit - box.y - box.height
+      const over = at && (at.x > right || at.y > bottom)
       whole = size <= ANYWHERE || (size <= LARGEST && !over)
       if (this.scale !== scale || this.ratio !== ratio) this.forget()
       this.scale = scale
