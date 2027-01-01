@@ -518,3 +518,32 @@ test('whom the player sends gets a route, and not only so many in a turn', { ski
   const most = Math.max(...[...new Set(routes)].map(turn => routes.filter(t => t === turn).length))
   assert.ok(most > 100, `${most} in a turn`)
 })
+
+test(
+  'of those who go after an enemy by themselves only some get a new route in a turn',
+  { skip },
+  async () => {
+    const game = await newGame()
+    game.crowd = true
+    game.start(MISSION, 'single')
+    play(game, 60)
+    fill(game, 4000)
+    play(game, 10)
+    /** `attack_area_by_itself` */
+    const GOES_AFTER = 21
+    const routes = new Map<string, number>()
+    game.hooks.add('build_person_route', {
+      before({ person }) {
+        const { immediate_order, orders, order_cursor } = game.view('person', person.address)
+        const first = game.engine.data.getUint16(orders + 2 * order_cursor, true)
+        if (order(game, immediate_order || first).command !== GOES_AFTER) return
+        const turn = `${person.tribe} ${game.state.turn}`
+        routes.set(turn, (routes.get(turn) ?? 0) + 1)
+      },
+    })
+    play(game, 20)
+    const most = Math.max(...routes.values())
+    // It counts searches, and not each route needs one. Without the limit there are more than 300
+    assert.ok(most > 20 && most < 150, `${most} in a turn`)
+  }
+)
