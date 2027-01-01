@@ -365,21 +365,23 @@ export function createKeySets(
 
   /**
    * A key of the camera in the words of the file. It counts whatever is held. But if the camera has it with Ctrl too,
-   * 1.5 would do both then. So each is there just as it is and with Shift, which makes it faster.
+   * 1.5 would do both then. So each is there just as it is and with Shift, which makes it faster. Not if something else
+   * has that. And as on the page, only a key that the camera has alone is its own with Shift too.
    */
-  function holdOf(place: string): FileKey[] {
+  function holdOf(place: string, others: readonly FileKey[]): FileKey[] {
     const { own, held } = apart(place)
     const key = keyOf(letterAt(own) ?? own.replace(/^Digit/, ''))
     if (key === undefined) return []
     const isOn = (flags: number) => moves.isOn(own, flags)
     if (!held && ![1, 2, 3, 4, 5, 6, 7].some(isOn)) return [{ key, flags: ANY_FLAG }]
     const faster = held | SHIFT
-    return [held, ...(isOn(faster) ? [] : [faster])].map(flags => ({ key, flags }))
+    const isFree = !isOn(faster) && !others.some(one => isClash(one, { key, flags: faster }))
+    return [held, ...(isOn(0) && isFree ? [faster] : [])].map(flags => ({ key, flags }))
   }
   /** All actions that the file knows: our name, its numbers, and their keys. */
   function entries(): [name: string, values: number[], keys: FileKey[]][] {
     const second = (name: string) => inFile(actions.keyOf(name))
-    return [
+    const others = [
       ...[...ROWS].map(([row, value]): [string, number[], FileKey[]] => [
         `row ${row}`,
         [value],
@@ -390,10 +392,14 @@ export function createKeySets(
         [value],
         [inFile(actions.keyOf(name)), second(secondOf(name))].filter(isKey),
       ]),
+    ]
+    const taken = others.flatMap(([, , keys]) => keys)
+    return [
+      ...others,
       ...Object.entries(WAYS).map(([name, values]): [string, number[], FileKey[]] => [
         name,
         values,
-        moves.placesOf(name).flatMap(holdOf),
+        moves.placesOf(name).flatMap(place => holdOf(place, taken)),
       ]),
     ]
   }

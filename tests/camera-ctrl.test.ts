@@ -359,6 +359,29 @@ test('the page names a key with Shift or Alt by its place', { skip }, async () =
   assert.deepEqual(shown('Turn left'), ['Ctrl+Shift+Comma', ''])
 })
 
+test('with Ctrl the camera leaves Ctrl and Shift to who has them', { skip }, async () => {
+  const { give, sets, fire, does } = await mission()
+  const both = { ...CTRL, shiftKey: true }
+  const flagsOf = (value: number) => keysOf(readFile(sets.save())!, [value]).map(one => one.flags)
+  assert.ok(give('Turn right', 'KeyP', CTRL))
+  assert.deepEqual(flagsOf(TURNS), [2])
+  assert.ok(give('Hut', 'KeyP', both))
+  sets.open(sets.save())
+  fire('keydown', 'KeyP', both)
+  assert.equal(does(), '')
+  fire('keyup', 'KeyP', both)
+  // Also on a key that the camera has alone
+  const file = firstFile()
+  setKeys(file, [MOVES], [{ key: D, flags: ANY }])
+  setKeys(file, [HUT], [{ key: D, flags: 3 }])
+  sets.open(writeFile(file))
+  assert.ok(give('Turn right', 'KeyD', CTRL))
+  assert.deepEqual([flagsOf(TURNS), flagsOf(HUT)], [[2], [3]])
+  fire('keydown', 'KeyD', CTRL)
+  assert.match(does(), /^turns/)
+  fire('keyup', 'KeyD', CTRL)
+})
+
 test('a key of the camera between two taps of a group ends them', { skip }, async () => {
   for (const between of [undefined, 'KeyW']) {
     const { fire, game, tick } = await mission()
