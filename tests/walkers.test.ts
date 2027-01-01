@@ -16,6 +16,10 @@ import { manyPeople } from './many-people.ts'
 
 /** Bit of `selection_flags`. */
 const SELECTED = 0x80
+/** Pictures of people reach less than this below their feet. */
+const SOLE = 6
+/** `Camera.pitch`, 2048 around: straight down. */
+const STEEP = 1536
 /** Numbers of an entry, and of a walker. */
 const [ENTRY, WALKER] = [16, 12]
 
@@ -69,7 +73,7 @@ for (const isLit of [false, true])
       const camera = new CameraMan(game)
       const screen = screenOf({ width: 1280, height: 720, ratio: 1 }, { panel: 100 })
       const flags = offsets(game, 'person').selection_flags!
-      let [seen, lists] = [0, 0]
+      let [seen, lists, somebody] = [0, 0, 0]
       // Some stand on towers or in boats
       const raise = () => {
         const { support_height } = offsets(game, 'person')
@@ -130,6 +134,16 @@ for (const isLit of [false, true])
         // Somebody looks from farther away for a moment, and nobody has moved on
         if (picture % 20 === 15)
           moment.camera = { ...moment.camera, scale: moment.camera.scale / 3 }
+        // He looks down from close above and goes on a little, so that people come in at the upper edge
+        const steps = (picture % 20) - 12
+        if (steps >= 0 && steps < 3) {
+          if (!steps) somebody = things.id[things.count >> 1]!
+          const { angle, scale } = moment.camera
+          const turned = (angle * Math.PI) / 1024
+          const x = things.x[somebody]! + 60 * steps * Math.sin(turned)
+          const y = things.y[somebody]! + 60 * steps * Math.cos(turned)
+          moment.camera = { ...moment.camera, x, y, pitch: STEEP, scale: 4 * scale }
+        }
         view.look(moment)
         things.gather(view.cell.value.x, view.cell.value.y)
         things.follow(0.1)
@@ -172,11 +186,14 @@ for (const isLit of [false, true])
         for (const entry of all.entries)
           assert.ok(isBeside(entry) || isIn(both, entry), `picture ${picture}: ${entry}`)
         for (const entry of mine.entries) assert.ok(isIn(known, entry), `nobody has ${entry}`)
-        // Between two lists some of the card's can have left the picture
+        // Between two lists some of the card's can have left the picture. And it also draws those whose feet are above it
         const more = placed.filter(entry => !isIn(known, entry))
-        assert.ok(more.every(isBeside), `${more.length} too many`)
+        assert.ok(
+          more.every(entry => isBeside(entry) || entry[5]! < SOLE),
+          `${more.length} too many`
+        )
       }
-      assert.ok(seen > 70, `only ${seen} pictures with the card`)
+      assert.ok(seen > 60, `only ${seen} pictures with the card`)
       // Not for each picture: only when somebody moved on, was selected, or the camera turned
       assert.ok(lists < 100, `${lists} lists`)
 

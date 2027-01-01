@@ -55,7 +55,7 @@ export class Things {
   private owed: (() => void) | undefined
   /** Counts up whenever the list was made anew. */
   version = 0
-  /** Counts up only if somebody is somewhere else since, or somebody else is there. Most ticks move nobody. */
+  /** Counts up after each turn, and if somebody else is there or in another cell. Most ticks change neither. */
   moves = 0
   private hasMoved = false
 

@@ -87,7 +87,7 @@ export const PASS = {
   land: 3,
   /** The sky: only where nothing else is. Tests depth. */
   behind: 3.5,
-  /** Marks on the land. From here on depth is only tested. */
+  /** Marks on the land. From here on depth is only tested, but for `walkers`. */
   marks: 4,
   /** The people of a crowd. Tests and writes depth, so that what comes later stays behind them. */
   walkers: 4.5,

@@ -203,10 +203,10 @@ export class Sprites {
       if (kind !== PERSON) continue
       const id = things.id[i]!
       const address = things.address[i]!
-      // Who is far beside the picture does not come into it before the next list
+      // Who is far beside the picture or above it does not come into it before the next list
       things.locate(id, this.moment.turnPart, false)
       const height = things.shownHeight + this.supportOf(address)
-      if (!view.locate(things.shownX, things.shownY, height) || !this.stands(BIAS)) continue
+      if (!view.locate(things.shownX, things.shownY, height) || !this.stands(BIAS, true)) continue
       if (plain.has(id, address, facing)) walkers.add(i, this.bucket)
       else this.other[this.others++] = i
     }
@@ -233,15 +233,15 @@ export class Sprites {
     }
   }
 
-  /** What the view has found last stands there on the screen. False if it is above the picture or far beside it. */
-  private stands(bias: number): boolean {
+  /** What the view has found last stands there on the screen. False if it is far beside the picture, or above it, where `above` leaves as much room. */
+  private stands(bias: number, above = false): boolean {
     const { size } = this
     const { found } = this.view
     const { screen } = this.moment
     this.bucket = bucketOf(found.depth, bias)
     size.stand(this.bucket)
     const { room } = size
-    if (found.y < 0 || found.y > screen.height + room) return false
+    if (found.y < (above ? -room : 0) || found.y > screen.height + room) return false
     if (found.x < screen.panel - room || found.x > screen.width + room) return false
     this.place[0] = size.place(found.x, screen.panel)
     this.place[1] = size.place(found.y, 0)
