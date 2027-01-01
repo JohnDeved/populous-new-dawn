@@ -452,6 +452,8 @@ test('a key that is taken has the name of who has it', { skip }, async () => {
   assert.equal(user('KeyK', { shiftKey: true }), 'Dismantle building')
   assert.equal(user('KeyW'), 'Forward')
   assert.equal(user('KeyP'), 'Pause')
+  assert.equal(user('KeyN'), 'Release guarding people')
+  assert.equal(user('Home'), 'Page of the spells')
   assert.equal(user('Backslash', {}, '#'), 'Command tracking')
   assert.equal(user('KeyK', { ctrlKey: true }), undefined)
   assert.ok(give(controls, 'Pause', 'KeyY', true, { ctrlKey: true }))

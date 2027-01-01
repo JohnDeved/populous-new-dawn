@@ -288,7 +288,9 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
       const held = Number(shiftKey) + 2 * Number(ctrlKey || metaKey) + 4 * Number(altKey)
       const code = keys.heard(place, key)
       const name = actions?.find(event)
-      const action = name === undefined ? code && keys.actionOf(code, held) : rowNamed(name)
+      // Some that nobody can change share a key with one of the list
+      const row = rows().find(one => keys.codeOf(one) === code && hears(one, held))
+      const action = name === undefined ? row?.action : rowNamed(name)
       const all = own.list()
       const way = keys.moves.list().find(one => keys.moves.placesOf(one.action).includes(place))
       return (way ?? all.find(one => one.action === action))?.name
