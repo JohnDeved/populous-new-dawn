@@ -96,6 +96,15 @@ export class Things {
     this.types = game.engine.address('draw_types')
   }
 
+  /**
+   * Counts up three times in a turn. What a crowd makes dear, and what nobody sees move from picture to picture, is
+   * only done then. That is never in the picture after a turn, which has most to do, unless there are few pictures.
+   */
+  beat(turnPart: number): number {
+    const thirds = Number(turnPart >= 0.25) + Number(turnPart >= 0.55) + Number(turnPart >= 0.85)
+    return 3 * this.shownTurn + thirds
+  }
+
   /** A new mission: forget all places. */
   mission(): void {
     this.known.fill(0)

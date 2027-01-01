@@ -5,8 +5,9 @@ import { GHOST, LAYER } from './finished.ts'
 import { LAMP, shineOf } from './hd/effects.ts'
 import { HEAVY, HEAVY_CARD, LIGHT_CARD, plumeCode, plumeOf, PUFF } from './hd/plumes.ts'
 import { TORNADO, EFFECT, PERSON, type Things } from './objects.ts'
+import { headingOf, Plain } from './plain.ts'
 import { Size } from './size.ts'
-import { AS_IT_IS, DARK, LIES, SHINES, SOUL, type Sorted, STANDS } from './sorted.ts'
+import { AS_IT_IS, DARK, FOOT, LIES, SHINES, SOUL, type Sorted, STANDS } from './sorted.ts'
 import type { Stage } from './stage.ts'
 import { beforeMarks } from './planet.ts'
 import { bucketOf, STEP, type View } from './view.ts'
@@ -27,7 +28,7 @@ const [NORMAL, NEVER] = [-16, 16]
 const [OWN_WIDTH, OWN_HEIGHT] = [0x68, 0x6a]
 /** Turns that smoke has left. A puff has so many. */
 const [LEFT, PUFF_TURNS] = [0x6c, 16]
-const [SHAMAN, ANGLE_OF_VIEW] = [7, 0x380]
+const SHAMAN = 7
 
 /** `object.render_flags` */
 const [TRAIL, SEE_THROUGH, IN_FLIGHT] = [0x40, 0x4000, 0xa000]
@@ -46,8 +47,6 @@ const [ARROW, BLOODLUST_LIGHT, SHIMMER_LIGHT, HYPNOTISE_LIGHT] = [53, 1478, 1489
 const GROUND_DUST = 0x33
 /** `object.class` of what flies toward an enemy: a shot, a ball of fire. */
 const SHOT = 8
-/** The dark spot under the feet: its size and height compared with the person's width. */
-const SPOT = { width: 0.95, height: 0.42, opacity: 0.9 }
 
 /** Group numbers: their middle, their height, and how far apart they stand. */
 const DIGIT = { middle: 4, height: 15, next: 11 }
@@ -72,11 +71,18 @@ export class Sprites {
   private readonly at
   private readonly type
   private readonly size: Size
+  private readonly plain: Plain
+  /** He was drawn as one picture, with this place in `Finished`, or -1. */
+  private shown = -1
   /** Of the sprite that is being drawn. */
   private bucket = 0
   /** Where it stands on the screen. In an array, because fractions in fields are garbage. */
   private readonly place = new Float64Array(2)
   private camera!: Camera
+  /** Of the game, for all of this picture: asking for each person takes longer than all else about him. */
+  private me = 0
+  private clock = 0
+  private showsLives = false
   /** The number of the thing in `Things`. */
   private number = 0
   /** The numbers are writing, so they do not get smaller with the world. */
@@ -94,6 +100,7 @@ export class Sprites {
     this.at = { ...offsets(game, 'object'), ...offsets(game, 'person') }
     this.type = offsets(game, 'draw_type')
     this.size = new Size(stage)
+    this.plain = new Plain(game)
   }
 
   draw(moment: Moment): void {
@@ -105,6 +112,13 @@ export class Sprites {
     size.look(moment)
     const share = beforeMarks(this.stage)
     if (!share) return
+    const { plain, sorted } = this
+    plain.begin(things, sorted)
+    const facing = Math.floor(camera.angle)
+    const { player_tribe, frame_counter, render_state_flags } = game.globals
+    this.me = player_tribe
+    this.clock = frame_counter
+    this.showsLives = (render_state_flags & LIVES) !== 0
     for (let i = 0; i < things.count; i++) {
       const kind = things.kind[i]!
       if (kind !== EFFECT && kind !== PERSON && kind !== TORNADO) continue
@@ -129,6 +143,10 @@ export class Sprites {
       if (found.x < screen.panel - room || found.x > screen.width + room) continue
       this.place[0] = size.place(found.x, screen.panel)
       this.place[1] = size.place(found.y, 0)
+      if (kind === PERSON && !this.showsLives && plain.has(things.id[i]!, address, facing)) {
+        this.again(i, height, share)
+        continue
+      }
       this.sorted.begin(this.bucket, things.cell[i]!, STEP.sprite, i)
       this.sorted.share = share
       this.sorted.light(kind === PERSON ? STANDS : LIES, things.shownX, things.shownY, height)
@@ -136,6 +154,35 @@ export class Sprites {
       if (kind === PERSON) this.person(address, things.type[i]!)
       else this.effect(address, things.type[i]!, kind === TORNADO)
     }
+  }
+
+  /** A person who is only his picture, as he was drawn before, at his new place. */
+  private again(i: number, height: number, share: number): void {
+    const { plain, place, size, sorted, things } = this
+    const { stood } = sorted
+    const { x, y, width, height: high } = sorted.finished!
+    const id = things.id[i]!
+    const number = plain.place[id]!
+    const isMirrored = plain.mirrored[id] === 1
+    const wide = width[number]!
+    const foot = place[0]!
+    const ground = place[1]!
+    stood[0] = things.shownX
+    stood[1] = things.shownY
+    stood[2] = height
+    stood[3] = foot + size.of(isMirrored ? -(x[number]! + wide) : x[number]!)
+    stood[4] = ground + size.of(y[number]!)
+    stood[5] = size.of(wide)
+    stood[6] = size.of(high[number]!)
+    const across = size.of(plain.width[id]!)
+    stood[9] = across * FOOT.width
+    stood[10] = across * FOOT.height
+    stood[7] = foot - stood[9]! / 2
+    stood[8] = ground - stood[10]! * FOOT.above
+    stood[11] = share
+    sorted.person(this.bucket, things.cell[i]!, i, number, isMirrored)
+    const up = size.of(plain.height[id]!)
+    things.painted(i, foot - size.cut(across / 2), ground - up, across, up, this.bucket, size.share)
   }
 
   private effect(address: number, type: number, column: boolean): void {
@@ -204,7 +251,7 @@ export class Sprites {
   }
 
   private person(address: number, type: number): void {
-    const { at, banks, game, size } = this
+    const { at, banks, game, size, me, clock, showsLives } = this
     const { data, bytes } = game.engine
     const { animations } = banks
     const flags3 = data.getUint32(address + at.flags3, true)
@@ -216,11 +263,11 @@ export class Sprites {
       animation = 0x60
       step = 0
     }
-    const heading = Math.floor(this.camera.angle) - data.getUint16(address + at.angle, true)
-    animation += ((heading - ANGLE_OF_VIEW) & 0x700) >> 8
+    const facing = Math.floor(this.camera.angle)
+    const angle = data.getUint16(address + at.angle, true)
+    animation += headingOf(facing, angle)
 
     const own = data.getInt8(address + at.tribe)
-    const me = game.globals.player_tribe
     let tribe = own
     if (flags4 & DISGUISED) {
       // A new disguise flickers
@@ -242,7 +289,7 @@ export class Sprites {
 
     const frame = animations.frames[animations.start[animation]! + step]!
     const height = size.of(animations.height[frame]!)
-    if (game.globals.render_state_flags & LIVES && group === 1 && own === me) {
+    if (showsLives && group === 1 && own === me) {
       if (!(flags3 & SHIMMER || flags4 & GONE)) this.life(address, height)
     }
     this.isSoul = this.sorted.lit && group === 10 && (flags & SEE_THROUGH) !== 0
@@ -254,7 +301,6 @@ export class Sprites {
     const x = this.place[0]!
     const y = this.place[1]!
     this.painted(x - size.cut(width / 2), y - height, width, height)
-    const clock = game.globals.frame_counter
     // From here on lights and marks
     this.sorted.kind = SHINES + 1.6
     if (flags3 & SHIMMER) this.light(SHIMMER_LIGHT + (clock % 10), (height * 40) / 36, 0)
@@ -268,6 +314,12 @@ export class Sprites {
       this.light(HYPNOTISE_LIGHT + (clock % 11), (height * 40) / 32, 0)
     }
     this.sorted.kind = AS_IT_IS
+    if (this.shown >= 0 && coloured && !showsLives) {
+      const { mirrored, width: wide, height: high } = animations
+      const id = this.things.id[this.number]!
+      const isMirrored = mirrored[animation] !== 0
+      this.plain.keep(id, address, facing, this.shown, isMirrored, wide[frame]!, high[frame]!)
+    }
     const shown = flags4 & DISGUISED ? own : tribe
     if (shown === me && group === 1 && bytes[address + at.selection_flags]! & 0x80) {
       this.light(ARROW, this.overArrow(height), undefined, true)
@@ -283,9 +335,10 @@ export class Sprites {
     // A soul that rises casts nothing, and who flies has no ground under him
     if (flags & SEE_THROUGH) sorted.kind = this.isSoul ? SOUL : LIES
     if (flags & (SEE_THROUGH | IN_FLIGHT)) return
-    const [width, height] = [wide * SPOT.width, wide * SPOT.height]
+    const [width, height] = [wide * FOOT.width, wide * FOOT.height]
     sorted.kind = DARK
-    sorted.dark(place[0]! - width / 2, place[1]! - height * 0.62, width, height, SPOT.opacity)
+    const left = place[0]! - width / 2
+    sorted.dark(left, place[1]! - height * FOOT.above, width, height, FOOT.opacity)
     sorted.kind = STANDS
   }
 
@@ -344,6 +397,7 @@ export class Sprites {
     tribe: number,
     type: number
   ): void {
+    this.shown = -1
     const { place, size, sorted, worn } = this
     const { finished } = sorted
     const { bytes } = this.game.engine
@@ -413,6 +467,7 @@ export class Sprites {
 
   /** A person as one picture. */
   private whole(number: number, mirrored: boolean): void {
+    this.shown = number
     const { place, size, sorted } = this
     const { x, y, width, height } = sorted.finished!
     const wide = width[number]!

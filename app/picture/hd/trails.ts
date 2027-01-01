@@ -56,6 +56,8 @@ const [ROOM, STRIDE] = [MOST_OBJECTS, 5]
 const WIDE = 0.3
 /** The same for boulders and vehicles. */
 const LARGE = 0.55
+/** From so many things on they are drawn three times in a turn, and not in each picture. */
+const CROWD = 1000
 /** Who is so much above the ground does not touch it. */
 const ABOVE = 40
 
@@ -79,6 +81,7 @@ export class Trails {
   private readonly faded = uniform(new Vector2())
   /** The time that was drawn last, in turns, or none. */
   private time = -1
+  private beat = 0
   private count = 0
 
   constructor(stage: Stage) {
@@ -141,6 +144,11 @@ export class Trails {
     const part = ground.part.value
     const now = things.shownTurn - 1 + part
     if (now === time) return
+    if (things.count > CROWD) {
+      const beat = things.beat(part)
+      if (beat === this.beat && now > time) return
+      this.beat = beat
+    }
     // A new beginning: all that was there fades at once
     const isFirst = time < 0 || now < time
     // In whole steps of a byte, however many pictures a turn has

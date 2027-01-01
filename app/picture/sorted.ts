@@ -46,7 +46,7 @@ import { Finished } from './finished.ts'
 import type { Hd } from './hd/hd.ts'
 import { type Layer, PASS, type Stage } from './stage.ts'
 import { twice } from './twice.ts'
-import { paintOf, type View } from './view.ts'
+import { paintOf, STEP, type View } from './view.ts'
 
 /**
  * Numbers per entry: 3 corners, 3 texture places, paint depth, opacity, tint, kind. Opacity 0
@@ -79,6 +79,8 @@ export const [AS_IT_IS, STANDS, LIES, SIDE, DARK, SOUL, SHINES] = [0, 1, 2, 3, 4
  */
 export const faceOf = (triangle: number, angle: number): number =>
   -1 - triangle - ((angle >> 3) & 255) / 256
+/** In 2D-HD: the dark spot under the feet, as part of his width, and how dark it is. */
+export const FOOT = { width: 0.95, height: 0.42, above: 0.62, opacity: 0.9 }
 /** People throw their shadow from so far below their feet, or it would begin beside them. */
 const SUNK = 9
 /** Numbers for that per entry: place on the map or depths of three corners, and one of these. */
@@ -262,6 +264,75 @@ export class Sorted {
     this.corner(at, 1, x + box[2]!, y, mirrored ? left : right, top)
     const bottom = top + finished.height[place]!
     this.corner(at, 2, x, y + box[3]!, mirrored ? right : left, bottom)
+  }
+
+  /** For `person`: where he stands, the boxes of his picture and of the spot under him, and how much of him shows. */
+  readonly stood = new Float64Array(12)
+  /**
+   * All of a person who is only his picture, as `begin`, `light`, `dark` and `whole` would add him one by one. There
+   * are thousands of them in a crowd, and that takes a third of the time.
+   */
+  person(bucket: number, cell: number, order: number, place: number, mirrored: boolean): void {
+    const { stood } = this
+    this.begin(bucket, cell, STEP.sprite, order)
+    const isLit = this.isLit
+    const at = this.room(isLit ? 2 : 1)
+    const { entries, spots } = this
+    const paint = this.paint[0]!
+    const share = stood[11]!
+    let to = at
+    if (isLit) {
+      const x = stood[7]!
+      const y = stood[8]!
+      const right = x + stood[9]!
+      const bottom = y + stood[10]!
+      entries[to] = x
+      entries[to + 1] = y
+      entries[to + 2] = right
+      entries[to + 3] = y
+      entries[to + 4] = x
+      entries[to + 5] = bottom
+      entries[to + 6] = 0
+      entries[to + 7] = 0
+      entries[to + 8] = 1
+      entries[to + 9] = 0
+      entries[to + 10] = 0
+      entries[to + 11] = 1
+      entries[to + 12] = paint
+      entries[to + 13] = FOOT.opacity * share
+      entries[to + 14] = WHITE
+      entries[to + 15] = SPOT
+      const on = to / 4
+      spots[on] = spots[on + 4] = stood[0]!
+      spots[on + 1] = spots[on + 5] = stood[1]!
+      spots[on + 2] = spots[on + 6] = stood[2]!
+      spots[on + 3] = DARK
+      spots[on + 7] = STANDS
+      to += STRIDE
+    }
+    const finished = this.finished!
+    const first = finished.left[place]!
+    const last = first + finished.width[place]!
+    const left = mirrored ? last : first
+    const top = finished.top[place]!
+    const x = stood[3]!
+    const y = stood[4]!
+    entries[to] = x
+    entries[to + 1] = y
+    entries[to + 2] = x + stood[5]!
+    entries[to + 3] = y
+    entries[to + 4] = x
+    entries[to + 5] = y + stood[6]!
+    entries[to + 6] = left
+    entries[to + 7] = top
+    entries[to + 8] = mirrored ? first : last
+    entries[to + 9] = top
+    entries[to + 10] = left
+    entries[to + 11] = top + finished.height[place]!
+    entries[to + 12] = paint
+    entries[to + 13] = share
+    entries[to + 14] = WHITE
+    entries[to + 15] = FINISHED
   }
 
   /** Left, top, width and height of what is added. */
@@ -462,13 +533,19 @@ export class Sorted {
     buffer.count = to / STRIDE
   }
 
-  private entry(opacity: number, tint: number, kind: number): number {
+  /** Room for so many entries: where the first one begins. */
+  private room(many: number): number {
     const at = this.used
-    this.used += STRIDE
+    this.used += many * STRIDE
     if (this.used > this.entries.length) {
       this.entries = twice(this.entries)
       if (this.isLit) this.spots = twice(this.spots)
     }
+    return at
+  }
+
+  private entry(opacity: number, tint: number, kind: number): number {
+    const at = this.room(1)
     const { entries, spots, spot } = this
     if (this.isLit) for (let i = 0; i < SPOTS; i++) spots[at / 4 + i] = spot[i]!
     entries[at + 12] = this.paint[0]!

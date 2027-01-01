@@ -137,15 +137,18 @@ export class Painter {
    * opacity of a pixel says what it is: 0 water, a half and more land, see `kindOf`.
    */
   isFlat = false
-  /** Is told of each cell that is painted. */
-  painted: ((cell: number) => void) | undefined
+  /** Is told of each cell that is painted, and whether only footprints are new there. */
+  painted: ((cell: number, isTrodden: boolean) => void) | undefined
   /** Counts whenever a corner has changed. */
   version = 0
 
   /** These cells, in the order of their change: a ring that begins at `oldest`. */
   private readonly changed = new Uint16Array(CELLS)
   private oldest = 0
+  /** 1 for these, 2 if only footprints are new there. */
   private readonly waiting = new Uint8Array(CELLS)
+  /** Cells where only footprints are new, in the order of their change. They wait for `tread`. */
+  private readonly trodden = new Set<number>()
   readonly rows = new Int32Array(CELLS)
   readonly darkness = new Int32Array(CELLS)
   readonly cliffs = new Int32Array(CELLS)
@@ -225,7 +228,7 @@ export class Painter {
     for (let i = 0, cell = cells; i < CELLS; i++, cell += CELL) {
       if (footprints && newest[i] !== footprints.last[i]) {
         newest[i] = footprints.last[i]!
-        this.add(i)
+        if (!this.waiting[i]) this.trodden.add(i)
       }
       const height = data.getInt16(cell + HEIGHT, true)
       const cliff = bytes[cell + CLIFF]!
@@ -256,9 +259,23 @@ export class Painter {
   }
 
   private add(cell: number): void {
-    if (this.waiting[cell]) return
+    const isWaiting = this.waiting[cell]! > 0
     this.waiting[cell] = 1
+    if (isWaiting) return
+    this.trodden.delete(cell)
     this.changed[(this.oldest + this.count++) & (CELLS - 1)] = cell
+  }
+
+  /**
+   * So many cells with new footprints are to be painted too, those that wait longest first. A crowd leaves some
+   * everywhere in each turn, and painting all of them each time would take as long as all else.
+   */
+  tread(most: number): void {
+    for (const cell of this.trodden) {
+      if (most-- <= 0) return
+      this.add(cell)
+      this.waiting[cell] = 2
+    }
   }
 
   /** A corner looks different for another reason than its own numbers. */
@@ -289,8 +306,8 @@ export class Painter {
     const cell = this.changed[this.oldest]!
     this.oldest = (this.oldest + 1) & (CELLS - 1)
     this.count--
+    this.painted?.(cell, this.waiting[cell] === 2)
     this.waiting[cell] = 0
-    this.painted?.(cell)
     return cell
   }
 

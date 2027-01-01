@@ -63,6 +63,10 @@ const FOOTPRINT = 0x100
  * at 60 pictures a second. The original paints 150 in each of its pictures (004be330).
  */
 const [PAINTED, FASTER] = [2400, 8]
+/** Of those where only footprints are new, so many in a second: each has its turn 12 times with a hundred walkers. */
+const TRODDEN = 1200
+/** But in 2D-HD only for this share of the time of a picture. */
+const TROD = 0.05
 /**
  * But in 2D-HD never faster than that, but for this many cells, and only for a share of the time of a picture or so many
  * milliseconds. Else a slow picture would have more to paint in the next one, and that would be slower still. With
@@ -444,6 +448,8 @@ export function land(stage: Stage): Layer {
     geometry.instanceCount = count
   }
   let begun = false
+  /** So many cells with new footprints may be painted now. */
+  let trodden = 0
   /** Milliseconds that a cell takes here. */
   let cost = LONGEST / MOST_PAINTED
   const pools = new Pools(game)
@@ -477,6 +483,13 @@ export function land(stage: Stage): Layer {
         const more = stage.hd ? 2 + MORE * Math.max(Math.log2(view.back.value / EYE), 0) : 0
         geometry.instanceCount = within[Math.min(Math.round(REACH + more), FARTHEST)]!
       }
+      trodden = Math.min(trodden + dt * TRODDEN, TRODDEN)
+      const walked = Math.min(
+        Math.floor(trodden),
+        stage.hd ? Math.ceil((1000 * dt * TROD) / cost) : Infinity
+      )
+      trodden -= walked
+      painter.tread(walked)
       const most = cellsFor(dt, painter.count, stage.hd ? cost : undefined)
       const waiting = painter.count
       const before = performance.now()

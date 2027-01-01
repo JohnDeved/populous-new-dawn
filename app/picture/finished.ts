@@ -32,6 +32,8 @@ export class Finished {
   /** For each kind the place of each of its pictures, from 1, or 0 for none yet. */
   private readonly known = new Map<number, Uint16Array>()
   private count = 0
+  /** Counts up whenever all are forgotten, and their places with them. */
+  version = 0
   private isFull = false
   /** So many can still be painted for this list. */
   private more = AT_ONCE
@@ -64,6 +66,7 @@ export class Finished {
 
   /** The colours or pictures are other ones. Not while a list is being filled: it knows their places. */
   forget(): void {
+    this.version++
     this.known.clear()
     this.count = this.bottom = 0
     this.isFull = false

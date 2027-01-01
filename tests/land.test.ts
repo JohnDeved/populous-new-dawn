@@ -51,6 +51,7 @@ test('painting only what has changed gives the same land', { skip }, async () =>
   /** Bring a picture of all cells up to date. Gives the number of painted ones. */
   const update = (from: Painter, picture: Uint32Array) => {
     from.look(game, ground)
+    from.tread(CELLS)
     const { count } = from
     for (let i = 0; i < count; i++) {
       const cell = from.take()
@@ -97,11 +98,13 @@ test('the cells that wait longest are painted first', { skip }, async () => {
   for (let turn = 1; turn <= 200; turn++) {
     game.turn()
     eager.look(game, ground)
+    eager.tread(CELLS)
     while (eager.count) {
       const cell = eager.take()
       if (!since.has(cell)) since.set(cell, turn)
     }
     painter.look(game, ground)
+    painter.tread(CELLS)
     most = Math.max(most, painter.count)
     for (let i = Math.min(painter.count, PAINTED); i > 0; i--) {
       const cell = painter.take()
@@ -114,3 +117,25 @@ test('the cells that wait longest are painted first', { skip }, async () => {
   // The cells before it in the longest queue take so many pictures
   assert.ok(longest < most / PAINTED, `a cell waited ${longest} turns, ${most} cells at once`)
 })
+
+test(
+  'footprints wait until somebody asks for them, those that are there longest come first',
+  { skip },
+  async () => {
+    const { game, footprints, ground, painter } = await start()
+    painter.look(game, ground)
+    while (painter.count) painter.take()
+    const walk = (cell: number) => void (footprints.last[cell]! += 1)
+    for (const cell of [900, 300, 600, 900]) walk(cell)
+    painter.look(game, ground)
+    assert.equal(painter.count, 0)
+    painter.tread(2)
+    assert.deepEqual([painter.take(), painter.take(), painter.count], [300, 600, 0])
+    // The land itself changes there, so the cell waits no longer
+    painter.refresh(900)
+    assert.equal(painter.count, 4)
+    while (painter.count) painter.take()
+    painter.tread(CELLS)
+    assert.equal(painter.count, 0)
+  }
+)

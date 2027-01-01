@@ -75,6 +75,7 @@ const CLEAR = { '2d-hd weather': 'clear' }
 const DAY = { ...HD, mission: 10, set: CLEAR } as const
 
 const FULL = { mission: LARGEST, look: 'Original', at: FIELD } as const
+const HD_FULL = { ...HD, mission: LARGEST, at: FIELD, hour: 16, set: CLEAR } as const
 
 const TESTED: Station[] = [
   {
@@ -107,6 +108,7 @@ const TESTED: Station[] = [
     at: FIELD,
     begin: battle,
   },
+  { ...FULL, name: 'Crowd 0', about: 'the same place without more people' },
   { ...FULL, name: 'Crowd 1000', about: '1,000 more people', crowd: 1000 },
   { ...FULL, name: 'Crowd 2000', about: '2,000 more people', crowd: 2000 },
   { ...FULL, name: 'Crowd 4000', about: '4,000 more people', crowd: 4000 },
@@ -206,16 +208,10 @@ const TESTED: Station[] = [
     set: CLEAR,
     begin: battle,
   },
-  {
-    ...HD,
-    name: 'HD crowd 4000',
-    about: '4,000 more people',
-    mission: LARGEST,
-    at: FIELD,
-    hour: 16,
-    set: CLEAR,
-    crowd: 4000,
-  },
+  { ...HD_FULL, name: 'HD crowd 0', about: 'the same place without more people' },
+  { ...HD_FULL, name: 'HD crowd 1000', about: '1,000 more people', crowd: 1000 },
+  { ...HD_FULL, name: 'HD crowd 2000', about: '2,000 more people', crowd: 2000 },
+  { ...HD_FULL, name: 'HD crowd 4000', about: '4,000 more people', crowd: 4000 },
   {
     ...HD,
     name: 'HD fire',

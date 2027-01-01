@@ -30,6 +30,10 @@ extern "C" {
   void note_attacker_tribe(Object *person, i8 attacker);
   /** Where he rests when he has nothing to do: the middle of this cell. */
   void set_person_anchor(Object *person, const MapPoint *point);
+  /** Whether people may rest in a cell: open land without a boat. */
+  u8 resting_cell_available(const Cell *cell);
+  /** Finds him a free place near his anchor, and keeps it for him. False if there is none. */
+  u8 find_resting_slot(Object *person);
   void set_person_animation(Object *person, i16 number);
   /** The animation that fits his state, speed and load. */
   void refresh_person_animation(Object *person);
