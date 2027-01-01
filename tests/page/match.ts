@@ -668,8 +668,8 @@ if (team >= 0) {
     for (let i = 1; i < 16; i++)
       for (let k = 0; k < 16; k++) {
         const [x, y] = [(camera_x + i * 4096) & 0xffff, (camera_y + k * 4096) & 0xffff]
-        const seen = picture.project(x, y, game.engine.call('calc_point_height', x, y))
-        const ground = seen && picture.pick(seen.x, seen.y).ground
+        const spot = picture.project(x, y, game.engine.call('calc_point_height', x, y))
+        const ground = spot && picture.pick(spot.x, spot.y).ground
         if (ground && Math.hypot(((ground.x - x) << 16) >> 16, ((ground.y - y) << 16) >> 16) > 5120)
           wrong.push([x, y])
       }
