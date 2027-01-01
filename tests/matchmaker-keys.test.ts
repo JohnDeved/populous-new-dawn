@@ -225,20 +225,19 @@ test('the space bar turns a building and takes one down, as in 1.5', { skip }, a
 })
 
 test('what has its moment shares a key with anything, as in 1.5', { skip }, async () => {
-  const all = ['Rotate building marker', 'Dismantle building', 'Deselect one']
+  const all = ['Rotate building marker', 'Dismantle building']
   // One of ours, and one of the original
   for (const [plain, code, key] of [
     ['Select Shaman', 'F6', 'F6'],
     ['Pause', 'KeyP', 'p'],
   ] as const) {
-    const { game, controls, tap, tick, globals, choose, selected, pointAtBuilding } =
-      await mission()
+    const { game, controls, tap, tick, globals, selected, pointAtBuilding } = await mission()
     for (const name of [...all, plain]) assert.ok(give(controls, name, code, key), name)
     const event = { code, key, ...NONE }
     const { action } = rowOf(controls, plain)
     assert.deepEqual(controls.ownKeys.othersOn(event, action).toSorted(), all.toSorted())
-    // Two with the same moment do not share it
-    assert.equal(controls.ownKeys.userOf(event, 'deselect several'), 'Deselect one')
+    // One press would do both in 1.5: letting go comes when the key comes up
+    assert.equal(controls.ownKeys.userOf(event, 'deselect one'), plain)
     const done: number[] = []
     game.hooks.add('process_cmd', { before: ({ args }) => void done.push(args[0]!) })
     const press = () => (tap(code, { key }), tick(9))
@@ -248,11 +247,6 @@ test('what has its moment shares a key with anything, as in 1.5', { skip }, asyn
     assert.deepEqual([goes(), selected().length, done], [true, 0, []], 'on the building')
     press()
     assert.ok(!goes())
-    choose(3)
-    press()
-    assert.deepEqual([goes(), selected().length, done], [false, 3, []], 'people are chosen')
-    for (let i = 0; i < 3; i++) press()
-    assert.equal(selected().length, 0)
     globals.pointer_tool = BUILDS
     press()
     assert.deepEqual([goes(), selected().length, done], [false, 0, [TURNS]], 'one in hand')

@@ -4,13 +4,16 @@
  */
 import type { Game } from '../../bridge/game.ts'
 import type { Records } from '../../bridge/names.ts'
-import type { Bound, KeyPress, OwnKeys } from '../parts.ts'
-import { nameOf as keyName, type OwnActions } from './actions.ts'
+import { showsBox } from '../../bridge/situation.ts'
+import type { KeyPress, OwnKeys } from '../parts.ts'
+import { nameOf as keyName, type OwnActions, placeNameOf } from './actions.ts'
 import { BUTTONS, hears, type Keys, NO_KEY } from './keys.ts'
 import { keyOf as fileKeyOf, placeOf } from './key-file.ts'
 import { groupOfRow, inGroups, TURN } from './groups.ts'
-import { createKeySets, isOfMod, pressOf } from './key-sets.ts'
+import { CLICKS, LET_GO, PRESS } from './first-fit.ts'
+import { createKeySets, isInFile, isOfMod, pressOf } from './key-sets.ts'
 import { onLayout, placeOfLetter } from './layout.ts'
+import { clash, type Moment } from './moments.ts'
 import { firstOf, rowOf, secondOf } from './second.ts'
 
 /** Where the browser keeps them. */
@@ -19,8 +22,13 @@ const PLACE = 'own keys'
 const FIXED = 0x4c
 /** `key_binding.gate`: only with cheats. */
 const CHEAT = 2
-/** `key_binding.events`: the key is a scan code, or a letter. */
-const [BY_CODE, BY_LETTER] = [8, 0x10]
+/** `key_binding.events`: when it acts, and whether the key is a scan code or a letter. */
+const [ON_PRESS, WHILE_HELD, ON_LET_GO, BY_CODE, BY_LETTER] = [1, 2, 4, 8, 0x10]
+/** `session_flags`. */
+const CHEATS_ON = 0x8000
+/** Codes of the keys that answer, and of the left, the middle and the right button. */
+const [ENTER, YES, NO] = [0x1c, 0x15, 0x31]
+const MOUSE_CODES = [0xf0, 0xf2, 0xf1]
 /** `key_binding.modifiers`: Shift, Ctrl and Alt, if it does not look at them. */
 const IGNORED = 0x38
 /** What the original does not change and has no name for, but version 1.5 does. */
@@ -90,10 +98,10 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
    * Turning has its moment too, see `Bound.when`: the condition of its row in the table. Then it comes before all others
    * on its key, and else the engine goes on to those behind it.
    */
-  const turns = () => game.globals.pointer_tool === BUILDS
+  const turning: Moment = { when: () => game.globals.pointer_tool === BUILDS }
   /** All others of the original have none. */
-  const whenOf = (action: number | string): Bound['when'] =>
-    typeof action === 'string' ? actions?.whenOf(action) : action === TURN ? turns : undefined
+  const momentOf = (action: number | string): Moment | undefined =>
+    typeof action === 'string' ? actions?.momentOf(action) : action === TURN ? turning : undefined
 
   /** As the program has them, by action. */
   const defaults = new Map<number, Setting>()
@@ -102,14 +110,15 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
   function isTaken(action: number, wanted: Setting): boolean {
     const code = keys.codeOf(wanted)
     const { modifiers, ...own } = defaults.get(action)!
-    if (action === TURN || (keys.codeOf(own) === code && modifiers === wanted.modifiers))
-      return false
+    if (keys.codeOf(own) === code && modifiers === wanted.modifiers) return false
     const free = rows()
     return table.some(
       row =>
         row.key &&
         !free.includes(row) &&
         !(row.gate & CHEAT) &&
+        // Turning is for a moment, and lets these have the key else
+        (action !== TURN || row.events & WHILE_HELD) &&
         keys.codeOf(row) === code &&
         HELD.some(held => hears(row, held) && hears(wanted, held))
     )
@@ -120,22 +129,10 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
     rows().filter(
       one =>
         one !== row &&
-        whenOf(one.action) === whenOf(row.action) &&
+        clash(momentOf(one.action), momentOf(row.action)) &&
         keys.codeOf(one) === keys.codeOf(wanted) &&
         HELD.some(held => hears(one, held) && hears(wanted, held))
     )
-
-  /**
-   * Two want the same key. But one that is for any Shift, Ctrl and Alt can stand behind one that wants them: the first
-   * row that fits wins.
-   */
-  function clashes(row: Row, wanted: Setting): boolean {
-    const wide = (one: Setting) => HELD.filter(held => hears(one, held)).length
-    return others(row, wanted).some(one => {
-      const isBehind = table.indexOf(row) > table.indexOf(one)
-      return wide(wanted) === wide(one) || wide(wanted) > wide(one) !== isBehind
-    })
-  }
 
   /** Other keys move the camera now, so what was on them gets back what it had at first. */
   function putBack() {
@@ -161,10 +158,9 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
       for (const row of rows()) {
         const { modifiers } = defaults.get(row.action)!
         const loose = MODIFIERS.filter((_, i) => modifiers & ANY || (modifiers >> (i + 3)) & 1)
-        const when = whenOf(row.action)
         actions?.bindSecond(
           row.action,
-          { label: labelOf(row), key: '', ...(when && { when }) },
+          { label: labelOf(row), key: '', ...momentOf(row.action) },
           loose
         )
       }
@@ -226,33 +222,52 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
     return true
   }
 
-  /** The game listens to this key in the same moment, or both have none. */
-  const isHeard = (code: number, held: number, when?: Bound['when']) =>
+  const isHere = (row: Row, code: number, held: number) =>
+    row.key !== 0 && !(row.gate & CHEAT) && keys.codeOf(row) === code && hears(row, held)
+  /** The game listens to this key, and an action with this moment cannot share it. What moves the camera is alone. */
+  const isHeard = (code: number, held: number, moment?: Moment) =>
     table.some(
       row =>
-        row.key &&
-        !(row.gate & CHEAT) &&
-        whenOf(row.action) === when &&
-        keys.codeOf(row) === code &&
-        hears(row, held)
+        isHere(row, code, held) && (row.events & WHILE_HELD || clash(momentOf(row.action), moment))
     )
+  /** By the address of the condition of a row. */
+  const conditions = new Map(
+    Object.entries(engine.description?.functions ?? {}).map(([name, one]) => [one.address, name])
+  )
+  const conditionOf = (action: number): (() => boolean) | undefined => {
+    const row = table.find(one => one.key && one.action === action)
+    const name = conditions.get(row?.condition ?? 0)
+    return name === undefined || !row?.condition ? undefined : () => Boolean(engine.call(name))
+  }
+  /** What the engine itself does with this key now. */
+  const rowNow = (code: number | undefined, held: number, event: number) =>
+    table.find(
+      row =>
+        (row.events & (ON_PRESS | ON_LET_GO)) === event &&
+        row.key !== 0 &&
+        (!(row.gate & CHEAT) || game.globals.session_flags & CHEATS_ON) &&
+        keys.codeOf(row) === code &&
+        hears(row, held) &&
+        (!row.condition || engine.call(conditions.get(row.condition)!))
+    )?.action
 
   if (actions) {
     actions.moves = place => keys.moves.at(place) !== undefined
-    actions.isTaken = (key, when) => {
+    actions.isTaken = (key, moment) => {
       const words = key.split('+')
       const own = words.pop()!
       const place = own.length > 1 ? own : /\d/.test(own) ? `Digit${own}` : placeOfLetter(own)
       const held = MODIFIERS.reduce((sum, one, i) => sum | (Number(words.includes(one)) << i), 0)
       const code = keys.heard(place, own)
-      return keys.isOurs(place) || (code !== undefined && isHeard(code, held, when))
+      return keys.isOurs(place) || (code !== undefined && isHeard(code, held, moment))
     }
     actions.rowNow = event => {
-      if (!turns()) return undefined
+      if (!turning.when!()) return undefined
       const [code, held] = [keys.heard(event.code, event.key), heldWith(event)]
-      if (code === undefined || !isHeard(code, held, turns)) return undefined
+      const row = table.find(one => one.action === TURN)
+      if (code === undefined || !row || !isHere(row, code, held)) return undefined
       // Alone it is for the engine
-      const isShared = actions.heard(event).length > 0 || keys.actionOf(code, held) !== TURN
+      const isShared = actions.heard(event).length > 0 || rowNow(code, held, ON_PRESS) !== TURN
       return isShared ? TURN : undefined
     }
   }
@@ -308,21 +323,21 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
       const code = keys.heard(event.code, event.key)
       if (code === undefined) return false
       const needed = heldWith(event)
-      const when = whenOf(action)
+      const moment = momentOf(action)
       if (typeof action === 'string')
-        return !isHeard(code, needed, when) && (actions?.change(action, event) ?? true)
+        return !isHeard(code, needed, moment) && (actions?.change(action, event) ?? true)
       const row = rows().find(one => one.action === action)
-      return row !== undefined && !actions?.find(event, when) && change(row, code, needed)
+      return row !== undefined && !actions?.find(event, moment) && change(row, code, needed)
     },
     userOf(event, asks) {
       const { code: place, key } = event
       const held = heldWith(event)
       const code = keys.heard(place, key)
-      const when = whenOf(asks)
-      const name = actions?.find(event, when)
+      const moment = momentOf(asks)
+      const name = actions?.find(event, moment)
       // Some that nobody can change share a key with one of the list
       const row = rows().find(
-        one => keys.codeOf(one) === code && hears(one, held) && whenOf(one.action) === when
+        one => keys.codeOf(one) === code && hears(one, held) && clash(momentOf(one.action), moment)
       )
       const action = name === undefined ? row?.action : rowNamed(name)
       const all = own.list()
@@ -336,10 +351,14 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
         .filter(one => code !== undefined && keys.codeOf(one) === code && hears(one, held))
         .map(one => one.action)
       const all = new Set<number | string>([...names, ...numbers])
-      return own
-        .list()
-        .filter(({ action }) => action !== asks && all.has(action))
-        .map(({ name }) => name)
+      return (
+        own
+          .list()
+          // With Shift a key can be for something else, and then they do not share it
+          .filter(({ action }) => action !== asks && !clash(momentOf(action), momentOf(asks)))
+          .filter(({ action }) => all.has(action))
+          .map(({ name }) => name)
+      )
     },
     clear(first, isSecond) {
       const action = isSecond ? secondOf(first) : first
@@ -354,8 +373,48 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
       keep()
     },
     reset: () => reset(),
+    press: event => (isAsked(event) ? undefined : actions?.press(event)),
+    letGo: () => undefined,
+    click: () => undefined,
   }
   if (!actions) return own
+
+  /** A box or a question waits for this key. Nothing else gets it. */
+  function isAsked({ code: place, key }: KeyPress): boolean {
+    const code = keys.heard(place, key)
+    if (code === ENTER) return showsBox(game) || Boolean(engine.call('question_open'))
+    return (code === YES || code === NO) && Boolean(engine.call('question_open'))
+  }
+  /** What the engine would do with it anyway is for the engine. */
+  function unlessEngine(
+    found: string | undefined,
+    code: number | undefined,
+    held: number,
+    event: number
+  ) {
+    const row = found === undefined ? undefined : rowOf(found)
+    return row !== undefined && row === rowNow(code, held, event) ? undefined : found
+  }
+  /** Keys that went down for one action, and may do something else when they come up. */
+  const pressed = new Set<string>()
+  function pressInFile(event: KeyPress): string | undefined {
+    const [lists, key, held] = [sets.lists()!, fileKeyOf(placeNameOf(event)), heldWith(event)]
+    const code = keys.heard(event.code, event.key)
+    const now = key === undefined ? undefined : lists.find(key, held, PRESS)
+    if (now !== undefined) {
+      pressed.add(event.code)
+      return unlessEngine(now, code, held, ON_PRESS)
+    }
+    // Alone it need not wait until the key comes up
+    const later = key === undefined ? undefined : lists.find(key, held, LET_GO)
+    return (
+      later ??
+      actions!
+        .heard(event)
+        .map(firstOf)
+        .find(name => !isInFile(name))
+    )
+  }
 
   const byAction = (action: number) => rows().find(row => row.action === action)
   const sets = createKeySets(
@@ -368,7 +427,6 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
         return key === undefined ? undefined : { key, flags: row!.modifiers }
       },
       set(wanted) {
-        const failed: number[] = []
         for (const row of rows())
           Object.assign(row, { key: NO_KEY, events: (row.events & ~BY_LETTER) | BY_CODE })
         keys.learn()
@@ -377,19 +435,14 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
           const { code: place, key: typed } = pressOf(placeOf(key)!)
           const code = keys.heard(place, typed)
           if (!row) continue
+          // A few keys of a file have no code of the original. They work by the file alone
+          if (code === undefined) continue
           const first = defaults.get(action)!
-          const setting = code !== undefined && { ...keyAt(code, row.events), modifiers }
-          const isFirst =
-            code !== undefined && keys.codeOf(first) === code && first.modifiers === modifiers
-          // Some of the original share a key from the start
-          if (isFirst) Object.assign(row, first)
-          else if (!setting || isTaken(action, setting) || clashes(row, setting))
-            failed.push(action)
-          else Object.assign(row, setting)
+          const isFirst = keys.codeOf(first) === code && first.modifiers === modifiers
+          Object.assign(row, isFirst ? first : { ...keyAt(code, row.events), modifiers })
           keys.learn()
         }
         keep()
-        return failed
       },
       get kept() {
         return Object.fromEntries(rows().map(row => [row.action, settingOf(row)]))
@@ -401,6 +454,10 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
             Object.assign(row, { key, events, modifiers })
         }
         keep()
+      },
+      conditionOf(name) {
+        const action = rowOf(name)
+        return action === undefined ? momentOf(name)?.when : conditionOf(action)
       },
       labelOf(name) {
         const action = rowNamed(name)
@@ -426,5 +483,23 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
     keys.moves,
     actions
   )
-  return { ...own, sets }
+  return {
+    ...own,
+    sets,
+    press: event =>
+      isAsked(event) ? undefined : sets.lists() ? pressInFile(event) : actions.press(event),
+    letGo(event) {
+      const key = fileKeyOf(placeNameOf(event))
+      if (!pressed.delete(event.code) || key === undefined) return undefined
+      const held = heldWith(event)
+      const found = sets.lists()?.find(key, held, LET_GO)
+      return unlessEngine(found, keys.heard(event.code, event.key), held, ON_LET_GO)
+    },
+    click(button, held, down) {
+      const [lists, key] = [sets.lists(), CLICKS[button]]
+      if (!lists || key === undefined || !lists.isChanged(key)) return undefined
+      const found = lists.find(key, held, down ? PRESS : LET_GO)
+      return unlessEngine(found, MOUSE_CODES[button], held, down ? ON_PRESS : ON_LET_GO)
+    },
+  }
 }

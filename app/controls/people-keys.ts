@@ -214,12 +214,18 @@ export function createPeopleKeys(game: Game, fly: (person: Person) => void) {
     {
       name: 'deselect one',
       run: (_, down) => void (down && letGo(1)),
-      bound: { label: 'Deselect one', key: 'U', group: FOR_PEOPLE, when: hasPeople },
+      bound: { label: 'Deselect one', key: 'U', group: FOR_PEOPLE, when: hasPeople, onLetGo: true },
     },
     {
       name: 'deselect several',
       run: (_, down) => void (down && letGo(SEVERAL)),
-      bound: { label: 'Deselect five', key: 'Shift+U', group: FOR_PEOPLE, when: hasPeople },
+      bound: {
+        label: 'Deselect five',
+        key: 'Shift+U',
+        group: FOR_PEOPLE,
+        when: hasPeople,
+        onLetGo: true,
+      },
     },
     {
       name: 'take down',

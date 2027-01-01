@@ -109,6 +109,9 @@ export class SpeedTest implements Controls {
   readonly ownKeys = {
     list: () => [],
     change: () => false,
+    press: () => undefined,
+    letGo: () => undefined,
+    click: () => undefined,
     othersOn: () => [],
     userOf: () => undefined,
     clear() {},

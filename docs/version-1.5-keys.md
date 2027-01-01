@@ -58,9 +58,9 @@ The camera is easier: its entries are in `HoldActions`, and there only `KeyValue
 
 - **Leave `VERSION` at 17.** With an older number the game throws all your keys away. Stonehead makes such a file new: Open, then Save.
 - **Keep all seven lines of an entry.** If one is missing, the game does not take the file.
-- **One key for two actions** works if one of them has its moment: 117 (turn) with a building in hand, 110 (dismantle) over your own building, 256 and 257 (let go) while people are selected. Put that one first in the list of the key.
+- **One key for several actions:** the game goes through the list of the key from the top, and the first action that fits at the moment gets the press. 117 (turn) fits with a building in hand, 110 (dismantle) over your own building with nobody selected, 132 to 143 (groups) outside the world view. All others always fit, so put these first. 256 and 257 (let go) work when the key comes up, so they can stand anywhere. The camera works beside everything.
 - Leave `ActionFlags`, `Function` and `Flags` as they are.
-- **One key, one action.** Most letters have one already, for example S (92) and D (186). Give those another key first, or put them into `value0` with `KeyValue` 0. What has 2 or 4 in `Flags` is for cheats or for the makers and does no harm.
+- **Most letters have an action already**, for example S (92) and D (186). Yours would stand behind it and never work. Give those another key first, or put them into `value0` with `KeyValue` 0. What has 2 or 4 in `Flags` is for cheats or for the makers and does no harm.
 - For a second key, copy the entry. `keyCount` need not be right.
 
 **W, A, S, D for the camera:** in `HoldActions` set `KeyValue` of action 1 to 87, of 2 to 83, of 193 to 65 and of 194 to 68. Actions 1 and 2 stand there twice, for the arrows and for the number pad. Change one of the two. Then free S (92, statistics) and D (186, scatter).

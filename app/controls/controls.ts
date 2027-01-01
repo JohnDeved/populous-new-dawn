@@ -288,7 +288,7 @@ export function createControls(
     pushExtra(() => actions.get(name)?.(game, down), !down || actions.isAlways(name))
 
   /** A click happens where the pointer was, on the picture that the player saw. */
-  function click(button: number, down: boolean, own?: 'takes down' | 'all around') {
+  function click(button: number, down: boolean, own?: 'takes down' | 'all around', held = 0) {
     const { x, y } = pointer
     if (down && button === FIRST && interfaces.pressOwnRow(x, y)) return void buttons.delete(button)
     const code = BUTTONS[button]!
@@ -299,7 +299,12 @@ export function createControls(
         const mayBe = own !== undefined && !at.covered && isCalm() && !locked()
         isOwnPress = mayBe && (own === 'takes down' ? people.click() : people.allAround(clicked!))
       }
-      if (button !== FIRST || !isOwnPress) game.mouse(code, down)
+      if (button === FIRST && isOwnPress) return
+      const isOnLand = !at.covered && !globals.pointer_on_panel && !globals.info_panel_pointed
+      const mayBe = isOnLand && isCalm() && !locked() && !showsBox(game)
+      const other = mayBe ? ownKeys.click(button, held, down) : undefined
+      if (other) doNow(other)
+      else game.mouse(code, down)
     }
     if (button === FIRST && !down) clicked = (from ? from.pointed : at.pointed).person
     waiting.push({ at, from, code, down, act })
@@ -565,11 +570,13 @@ export function createControls(
     if (metaKey && typed !== 'Meta') return keys.forget().forEach(code => pushKey(code, false))
     if (isOnPage(event)) return
     const isOurs = !keys.types && !showsDemo(game) && !keys.cheats
-    const action = isOurs ? actions.press(event) : undefined
+    const action = isOurs ? ownKeys.press(event) : undefined
     const mayZoom = camera.isFree && !keys.types && !locked() && isCalm()
     if (action && (actions.isAlways(action) || (isCalm() && !locked()))) {
       event.preventDefault()
       if (repeat || acting.has(place)) return
+      // A key file can have it beside the camera, and then the key does both
+      if (keys.movesCamera(place)) pressHeld(place, typed)
       const row = rowOf(action)
       if (row === undefined && actions.isAtOnce(action)) return actions.get(action)?.(game, true)
       if (row === undefined) {
@@ -588,20 +595,34 @@ export function createControls(
       if (zoom) startZoom(place, zoom)
       else if (code !== undefined) {
         pushKey(code, true, typed)
+        for (const other of keys.more(place)) pushKey(other, true)
         if (!MODIFIERS.has(code) && !keys.types && !locked())
           tapGroup(held ? undefined : keys.groupOf(keys.actionOf(code, held)), event.timeStamp)
       }
     }
     if (keys.takes(event)) event.preventDefault()
   }
+  function pressHeld(place: string, typed: string) {
+    const code = keys.press(place, typed)
+    if (code !== undefined) pushKey(code, true, typed)
+    for (const other of keys.more(place)) pushKey(other, true)
+  }
   function startZoom(place: string, zoom: 'nearer' | 'higher' | 'leap') {
     zooming = place
     if (zoom === 'leap') camera.leap()
     else camera.holdKey(zoom === 'higher' ? 1 : -1)
   }
-  function release(event: Pick<KeyboardEvent, 'code' | 'preventDefault'>) {
+  /** An action of ours, or one of the original, that is over at once. */
+  function doNow(name: string) {
+    const row = rowOf(name)
+    if (row !== undefined) return runRow(row)
+    for (const down of [true, false]) actions.get(name)?.(game, down)
+  }
+  function release(event: KeyPress & Pick<KeyboardEvent, 'preventDefault'>) {
     const action = acting.get(event.code)
-    if (action && acting.delete(event.code)) return pushAction(action, false)
+    if (action && acting.delete(event.code)) pushAction(action, false)
+    const later = ownKeys.letGo(event)
+    if (later && isCalm() && !locked()) pushExtra(() => doNow(later))
     const code = keys.release(event.code)
     if (event.code === zooming) {
       zooming = undefined
@@ -609,6 +630,7 @@ export function createControls(
     }
     if (code === undefined) return
     pushKey(code, false)
+    for (const other of keys.more(event.code)) pushKey(other, false)
     // Alt alone opens the browser's menu
     event.preventDefault()
   }
@@ -673,7 +695,9 @@ export function createControls(
       return
     }
     buttons.add(button)
-    if (button === MIDDLE && camera.isFree && playing()) {
+    // Unless a key file has something on it
+    const isTaken = ownKeys.click(button, heldWith(event), true) !== undefined
+    if (button === MIDDLE && camera.isFree && playing() && !isTaken) {
       if (!locked()) startTurning()
       return
     }
@@ -683,7 +707,8 @@ export function createControls(
     click(
       button,
       true,
-      isPlain ? (altKey ? 'takes down' : isDouble ? 'all around' : undefined) : undefined
+      isPlain ? (altKey ? 'takes down' : isDouble ? 'all around' : undefined) : undefined,
+      heldWith(event)
     )
     if (button === MIDDLE && playing()) {
       drags = true
@@ -695,7 +720,7 @@ export function createControls(
     const key = keyOfButton(event)
     if (key) {
       if (playing()) event.preventDefault()
-      return release({ code: key.code, preventDefault() {} })
+      return release({ ...key, preventDefault() {} })
     }
     // One that went down near the land comes up for the engine
     if (globe && button !== MIDDLE && !buttons.has(button)) {
@@ -711,7 +736,7 @@ export function createControls(
       waiting.push({ act: () => game.action(DRAG_END) })
       return
     }
-    click(button, false)
+    click(button, false, undefined, heldWith(event))
     if (button === MIDDLE) {
       drags = false
     } else if (button === FIRST) {
@@ -928,7 +953,7 @@ export function createControls(
 }
 
 /** Shift, Ctrl and Alt as in `key_binding.modifiers`. */
-const heldWith = ({ shiftKey, ctrlKey, altKey }: KeyPress) =>
+const heldWith = ({ shiftKey, ctrlKey, altKey }: Omit<KeyPress, 'code' | 'key'>) =>
   Number(shiftKey) + 2 * Number(ctrlKey) + 4 * Number(altKey)
 
 /** A coordinate of the pointer. On the edge the engine scrolls, so only a real one counts. */

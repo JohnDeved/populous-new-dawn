@@ -561,6 +561,8 @@ export interface Bound {
    * While nothing else is there the key is for it alone.
    */
   when?: () => boolean
+  /** In version 1.5 it acts when the key comes up. So beside something that is always there one press would do both. */
+  onLetGo?: boolean
 }
 
 export interface Sound extends Part {
@@ -686,6 +688,14 @@ export interface OwnKeys {
   userOf(event: KeyPress, action: number | string): string | undefined
   /** The names of all others on this key. They share it with this action. */
   othersOn(event: KeyPress, action: number | string): readonly string[]
+  /**
+   * What a key does now that goes down, or comes up. The name of one of ours, or `row` and the number of one of the
+   * original. Nothing: the engine gets the key.
+   */
+  press(event: KeyPress): string | undefined
+  letGo(event: KeyPress): string | undefined
+  /** The same for a button that clicks, 0 to 2 as the browser counts them. Only a key file puts something there. */
+  click(button: number, held: number, down: boolean): string | undefined
   /** It has no key any more, or no second one. */
   clear(action: number | string, isSecond?: boolean): void
   /** As at first. `KeySets.keep` before that keeps those of the player. */

@@ -1,6 +1,7 @@
 /** Keys as a whole: the sets to choose from, and the file of version 1.5. */
 import type { KeyPress, KeySets, Opened } from '../parts.ts'
 import { ANY, type OwnActions } from './actions.ts'
+import { type FirstFit, firstFit, isHold } from './first-fit.ts'
 import {
   changedKeys,
   type FileKey,
@@ -19,7 +20,7 @@ import {
 import { letterAt, placeOfLetter } from './layout.ts'
 import type { MoveKeys } from './move-keys.ts'
 import type { Setting } from './own-keys.ts'
-import { firstOf, isSecond, rowOf, secondOf } from './second.ts'
+import { firstOf, isSecond, rowName, rowOf, secondOf } from './second.ts'
 
 /**
  * Where the browser keeps the last file that came in with the keys that it has brought, and the set that the player
@@ -97,8 +98,44 @@ const OWN: Record<string, number> = {
   'all 5': 264,
 }
 for (let spell = 2; spell <= 21; spell++) OWN[`spell ${spell}`] = 225 + spell
+/**
+ * Actions of the original that nobody can change here, by their numbers in the file. 1.5 can have them on other keys,
+ * and looks for its keys among them too.
+ */
+const FIXED = new Map([
+  ...[
+    [65, 65],
+    [67, 67],
+    [69, 70],
+    [81, 89],
+    [82, 90],
+    [83, 91],
+    [149, 155],
+    [150, 156],
+    [151, 157],
+    [153, 159],
+    [170, 176],
+    [173, 179],
+    [179, 185],
+    [180, 186],
+  ].map(([value, row]) => [value!, row!] as const),
+  // What a click does: to cast, to choose, to send people out, to build, and to give orders
+  ...[99, 100, 101, 102, 103, 104, 106, 107, 108, 109].map(value => [value, value + 7] as const),
+  ...[111, 112, 113, 114, 115, 116, 118, 120, 121, 125, 147, 148].map(
+    value => [value, value + 6] as const
+  ),
+])
 /** Ours that the file has no number for, or not at first. They stand behind it. */
 const ONLY_OURS = ['find', 'idle', 'take down', 'building 17']
+const NAMES = new Map([
+  ...[...FIXED].map(([value, row]) => [value, rowName(row)] as const),
+  ...[...ROWS].map(([row, value]) => [value, rowName(row)] as const),
+  ...Object.entries(OWN).map(([name, value]) => [value, name] as const),
+])
+/** Our name for a number of the file, if that is here. */
+export const nameOfValue = (value: number): string | undefined => NAMES.get(value)
+/** Whether the file has a number for it. Then it is the file that says which key it has. */
+export const isInFile = (name: string): boolean => name in OWN || rowOf(name) !== undefined
 /** An action of a mod. Sets and files leave its key alone. */
 export const isOfMod = (name: string): boolean => {
   const first = firstOf(name)
@@ -208,6 +245,9 @@ const isClash = (a: FileKey, b: FileKey) =>
 /** World view at once is also on Ctrl+Enter, in the original too, and that one stays. */
 const isTwin = (values: readonly number[], { key, flags }: FileKey) =>
   values[0] === 191 && key === 13 && flags === 2
+/** Also for a button that clicks. */
+const wordOf = ({ key, flags }: FileKey): string | undefined =>
+  inWords({ key, flags: sensible(flags) }) ?? CLICKS[key]
 const isKey = <T>(one: T | undefined): one is T => one !== undefined
 const flagged = (key: string, name: string) => key.split('+').slice(0, -1).includes(name)
 /** As if the player pressed it. */
@@ -266,8 +306,8 @@ function isWhole(one: unknown): one is Kept {
 interface Rows {
   /** Its key in the words of the file. */
   keyOf(action: number): FileKey | undefined
-  /** They get these, and all others none. Gives those that did not get theirs. */
-  set(keys: ReadonlyMap<number, FileKey>): number[]
+  /** They get these, and all others none. */
+  set(keys: ReadonlyMap<number, FileKey>): void
   /** All of them as they are in the table, by action, and back. */
   kept: Record<string, Setting>
   /** The name on the page. */
@@ -276,11 +316,17 @@ interface Rows {
   readonly isFirst: boolean
   original: boolean
   reset(): void
+  /** When its key counts, for our name or `row` and a number. Nothing: always. */
+  conditionOf(name: string): (() => boolean) | undefined
   change(name: string, key: KeyPress): boolean
   clear(name: string): void
 }
 
-export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions): KeySets {
+export function createKeySets(
+  rows: Rows,
+  moves: MoveKeys,
+  actions: OwnActions
+): KeySets & { lists(): FirstFit | undefined } {
   /** What the keys are, to see whether the player has changed one since. */
   const state = () =>
     JSON.stringify([
@@ -363,7 +409,8 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
       if (stays.length < before.length) setKeys(file, values, stays, isLost)
     }
   }
-  function save(): string {
+  /** The file as it would be saved now. */
+  function current(): KeyFile {
     const { file, had } = lastFile() ?? { file: firstFile(), had: {} }
     // What nobody has changed since stays as it is, also what could not be taken
     for (const [name, values, keys] of entries())
@@ -372,18 +419,66 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
     dropLost(file, had)
     const more = extra()
     delete file.Stonehead
-    return writeFile(more ? { ...file, Stonehead: more } : file)
+    return more ? { ...file, Stonehead: more } : file
+  }
+  const save = () => writeFile(current())
+
+  let known: { for: string; lists?: FirstFit } | undefined
+  /** How the last file gives the keys, with what the player has changed since. Nothing if none was opened. */
+  function lists(): FirstFit | undefined {
+    const text = read(FILE)
+    const now = text === null ? '' : text + state()
+    if (known?.for !== now) {
+      const found = now
+        ? firstFit(current(), firstFile(), nameOfValue, rows.conditionOf)
+        : undefined
+      known = { for: now, ...(found && { lists: found }) }
+      moves.given = found?.holds
+    }
+    return known.lists
   }
 
-  /** Keys that the player has given to something that is not here. They stay in the file. */
+  /** What works in this file, as an action and its key. So nothing can refuse it, whatever else is on that key. */
+  function worksIn(file: KeyFile): Set<string> {
+    const fit = firstFit(file, firstFile(), nameOfValue, rows.conditionOf)
+    const all = [
+      ...Object.values(file.ControlTable.Actions).flat(),
+      ...file.ControlTable.HoldActions,
+    ]
+    return new Set(
+      all
+        .filter(one => (NAMES.has(one.Value) || isHold(one.Value)) && !fit.isDead(one))
+        .map(
+          one =>
+            `${nameOfValue(one.Value) ?? one.Value} ${wordOf({ key: one.KeyValue, flags: one.ShiftFlags })}`
+        )
+    )
+  }
+  let told: { text: string | null; works: Set<string> } | undefined
+  actions.isGiven = (name, key) => {
+    const text = read(FILE)
+    if (told?.text !== text) {
+      const last = text === null ? undefined : lastFile()
+      told = { text, works: last ? worksIn(last.file) : new Set() }
+    }
+    return told!.works.has(`${firstOf(name)} ${key}`)
+  }
+
+  /** What the player has changed and does nothing here, or never gets its key in 1.5 either. It stays in the file. */
   function notHere(file: KeyFile): string[] {
-    const known = new Set([...ROWS.values(), ...Object.values(OWN), ...Object.values(WAYS).flat()])
+    const works = worksIn(file)
     return changedKeys(file)
-      .filter(({ value, isFixed }) => isFixed || !known.has(value))
+      .filter(({ value, key, flags }) => {
+        const word = wordOf({ key, flags })
+        return word === undefined || !works.has(`${nameOfValue(value) ?? value} ${word}`)
+      })
       .map(({ value, ...key }) => {
         const way = Object.keys(WAYS).find(name => WAYS[name]!.includes(value))
-        const name = way ? rows.labelOf(way) : (NOT_HERE[value] ?? `Action ${value}`)
-        return `${name}: ${(inWords(key) ?? CLICKS[key.key] ?? `key ${key.key}`).replace(ANY, '')}`
+        const own = NAMES.get(value)
+        const name = way ? rows.labelOf(way) : (NOT_HERE[value] ?? (own && rows.labelOf(own)))
+        const isKnown = name !== undefined && rowOf(name) === undefined
+        const word = (wordOf(key) ?? `key ${key.key}`).replace(ANY, '')
+        return `${isKnown ? name : `Action ${value}`}: ${word}`
       })
   }
 
@@ -392,17 +487,12 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
     if (!file) return undefined
     keep(hasCamera)
     const moved = putRight(file)
+    const works = worksIn(renewed(file))
     const { modern = false, keys: ours = {} } = file.Stonehead ?? {}
-    const left: string[] = []
-    const fails = (name: string, key: FileKey | string) => {
-      const word =
-        typeof key === 'string' ? key : (inWords(key) ?? CLICKS[key.key] ?? `key ${key.key}`)
-      left.push(`${rows.labelOf(name)}: ${word.replace(ANY, '')}`)
-    }
     const camera = new Map<string, KeyPress>()
     const own = new Map<string, string>()
     const game = new Map<number, FileKey>()
-    /** The first two keys of an action. We have no more. */
+    /** The page shows two keys of an action. The others work too, see `lists`. */
     const both = (
       name: string,
       values: number[],
@@ -411,26 +501,20 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
       // The file goes by the keys. So the one that it has from the start comes first
       const first = firstKeys(values)
       const isFirst = (key: FileKey) => first.some(one => isLike(one, key))
-      // A click that it has from the start works here without it
-      const isClick = (key: FileKey) => placeOf(key.key) === undefined && isFirst(key)
       const keys = keysOf(file, values)
         .map(({ key, flags }) => ({ key, flags: sensible(flags) }))
-        .filter(key => !isTwin(values, key) && !isClick(key))
+        .filter(key => !isTwin(values, key) && placeOf(key.key) !== undefined)
+        .filter(key => name in WAYS || works.has(`${name} ${inWords(key)}`))
       const sorted = [...keys.filter(isFirst), ...keys.filter(key => !isFirst(key))]
-      for (const [i, key] of sorted.entries()) {
-        const slot = i ? secondOf(rowOf(name) ?? name) : name
-        const place = placeOf(key.key)
-        const mayBe = i < 2 && place !== undefined && !NEVER.includes(place)
-        if (!mayBe || !take(slot, key)) fails(name, key)
-      }
+      for (const [i, key] of sorted.slice(0, 2).entries())
+        take(i ? secondOf(rowOf(name) ?? name) : name, key)
     }
     for (const [name, values] of Object.entries(WAYS))
       both(name, values, (slot, key) => {
         const word = placeOf(key.key)!
         const isLetter = /^[A-Z]$/.test(word)
         const press = { ...pressOf(word), ...(isLetter && { code: placeOfLetter(word) }) }
-        const isFree =
-          press.code !== 'Tab' && ![...camera.values()].some(one => one.code === press.code)
+        const isFree = ![...camera.values()].some(one => one.code === press.code)
         return isFree && camera.set(slot, press)
       })
     for (const [row, value] of ROWS)
@@ -446,7 +530,9 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
 
     rows.original = !modern
     moves.give(camera)
-    for (const row of rows.set(game)) fails(`row ${row}`, game.get(row)!)
+    // From here on the file says what may be on one key
+    write(FILE, JSON.stringify({ text, had: {} }))
+    rows.set(game)
     const others = (name: string) =>
       isOfMod(name) ? 'stays' : ONLY_OURS.includes(name) ? 'first' : 'none'
     const before = new Map(
@@ -455,12 +541,14 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
         .flatMap(({ action }) => [action, secondOf(action)])
         .map(name => [name, actions.keyOf(name)])
     )
-    for (const name of actions.set(own, others))
-      fails(firstOf(name), own.get(name) ?? before.get(name) ?? '')
+    const gone = actions
+      .set(own, others)
+      .filter(isOfMod)
+      .map(name => `${rows.labelOf(firstOf(name))}: ${before.get(name) ?? ''}`)
     const had = Object.fromEntries(entries().map(([name, , keys]) => [name, JSON.stringify(keys)]))
     write(FILE, JSON.stringify({ text, had }))
     write(SET, JSON.stringify([OPENED, state()]))
-    const lines = [...new Set([...left, ...notHere(renewed(file))])]
+    const lines = [...new Set([...notHere(renewed(file)), ...gone])]
     const more = lines.length - LINES
     return {
       left: more > 0 ? [...lines.slice(0, LINES), `And ${more} more`] : lines,
@@ -572,6 +660,7 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
     choose,
     save,
     open,
+    lists,
   }
 }
 
