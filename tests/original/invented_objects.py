@@ -733,7 +733,7 @@ def orders(s):
                 put_fields(s, 'order', row + offset('tribe', 'staged_orders') + 10 * i, command=s.one((3, 7, 8, 26, 27, 28)),
                            flags=s.one((0, 0, 1)), a=s.ident(s.one(things)) if not s.chance(5) else 0)
         within = s.random.sample(people, s.below(4))
-        put_fields(s, 'building', building, inside=len(within), state=2)
+        put_fields(s, 'building', building, inside=len(within), state=2, smoke=s.one((0, 0, s.ident(s.one(things)))))
         for i in range(6):
             s.set('building', 'occupants', building, s.ident(within[i]) if i < len(within) else 0, i)
         s.call('set_dismantling', building, s.below(2))

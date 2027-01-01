@@ -22,8 +22,10 @@ const [SELECT, ORDER, GO] = [0x48, 0x57, 3]
 const [MISSION, MANY, PERSON, CELL] = [5, 5000, 1, 512]
 /** The orders of the original, and behind them those that people of a crowd give themselves. */
 const [ORDERS, FIRST_MORE, MORE] = [800, 24_504, 6553]
-/** So many of the 800 others than the player have at the most, such as the computer. */
+/** In the first turns so many of the 800 others than the player have at the most, such as the computer. */
 const LEFT = 100
+/** Bytes from an object to its place. */
+const PLACE = 0x3d
 /** `state` of who fights. */
 const FIGHTS = 25
 
@@ -351,26 +353,101 @@ test(
     )
     engine.call('set_dismantling', game.object(house)!.address, 0)
     assert.equal(order(game, build).flags & 1, 1)
+    // People who build there change over, also with the last of the orders
+    const { x, y } = game.object(house)!
+    const cell = ((y >> 8) << 8) | (x >> 8)
+    Object.assign(order(game, last), { command: 6, flags: 0, a: 0, b: cell })
+    engine.call('set_dismantling', game.object(house)!.address, 1)
+    assert.deepEqual([order(game, last).command, order(game, last).a], [10, house])
+    // Once in a turn a guard order moves its helper
+    const helper = game.object(house)!
+    const made = engine.call('create_object', 10, 10, 0, helper.address + PLACE)
+    assert.ok(made)
+    const guards = game.view('guard_helper', made)
+    guards.last_turn = state.turn - 1
+    Object.assign(order(game, attack), {
+      command: 11,
+      flags: 0,
+      object: game.view('object', made).id,
+    })
     engine.call('step_guard_orders')
-    // Only the house itself is another one: no more to be taken apart
+    assert.equal(guards.last_turn, state.turn)
     const now = between()
     const changed = before.reduce((sum, byte, i) => sum + Number(byte !== now[i]), 0)
     assert.equal(changed, 0)
   }
 )
 
+/** `level_flags_1`: the objects take their step, and who asks for an order then asks for himself. */
+const STEPS = 0x40
+/** Whether the orders that people hold are those that the engine counts. */
+const agree = (game: Game) => {
+  const held = new Map<number, number>()
+  game.each(({ address }) => {
+    const { orders, immediate_order } = game.view('person', address)
+    const row = Array.from({ length: 8 }, (_, i) =>
+      game.engine.data.getUint16(orders + 2 * i, true)
+    )
+    for (const number of [...row, immediate_order])
+      if (number) held.set(number, (held.get(number) ?? 0) + 1)
+  }, PERSON)
+  const all = [
+    ...Array(ORDERS).keys(),
+    ...Array.from({ length: MORE - 1 }, (_, i) => FIRST_MORE + 1 + i),
+  ]
+  const wrong = all.filter(i => order(game, i).references !== (held.get(i) ?? 0))
+  const used = all.filter(i => order(game, i).references).length
+  return !wrong.length && used === game.state.order_count
+}
+
 test(
-  'when all orders are in use nobody gets one, and the player still does',
+  'when nearly all orders are in use nobody gets one, but the player still does',
   { skip },
   async () => {
     const game = await newGame()
     game.crowd = true
     game.start(MISSION, 'single')
-    fill(game, Infinity)
-    play(game, 40)
-    const { state, engine } = game
-    assert.ok(state.order_count > 6000 && state.order_count < 6553, `${state.order_count} orders`)
-    const number = engine.call('allocate_person_order')
-    assert.ok(number > 0 && number < ORDERS)
+    const { globals, state, engine } = game
+    const ask = (itself: boolean) => {
+      if (itself) globals.level_flags_1 |= STEPS
+      else globals.level_flags_1 &= ~STEPS
+      return engine.call('allocate_person_order')
+    }
+    assert.ok(ask(true) > FIRST_MORE)
+    // All but 200 are in use. The search goes around the end, and finds each of the others
+    for (let i = 1; i < MORE; i++) order(game, FIRST_MORE + i).references = Number(i > 200)
+    state.order_count = MORE - 201
+    const number = ask(true)
+    assert.ok(number > FIRST_MORE && number <= FIRST_MORE + 200, `${number}`)
+    state.order_count++
+    assert.equal(ask(true), 0)
+    // Nor does it search for ever if the count is wrong
+    for (let i = 1; i < MORE; i++) order(game, FIRST_MORE + i).references = 1
+    state.order_count = 0
+    assert.equal(ask(true), 0)
+    const own = ask(false)
+    assert.ok(own > 0 && own < ORDERS)
   }
 )
+
+test('a crowd keeps its orders in the menu, and loses them with its level', { skip }, async () => {
+  const game = await newGame()
+  game.crowd = true
+  game.start(MISSION, 'single')
+  for (const begin of [() => game.restart(), () => game.start(MISSION, 'single')]) {
+    fill(game, 2000)
+    play(game, 60)
+    assert.ok(ordersOf(game, FIRST_MORE + 1, MORE - 1) > 1000)
+    assert.ok(agree(game))
+    // Back from the main menu into the mission that goes on
+    game.open()
+    assert.ok(agree(game))
+    play(game, 10)
+    assert.ok(agree(game))
+    // As after an error of the engine in the middle of a step
+    game.globals.level_flags_1 |= STEPS
+    begin()
+    assert.equal(ordersOf(game, FIRST_MORE, MORE), 0)
+    assert.ok(agree(game))
+  }
+})

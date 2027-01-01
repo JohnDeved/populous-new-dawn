@@ -18,7 +18,7 @@ import { manyPeople } from './many-people.ts'
 
 /** Bit of `selection_flags`. */
 const SELECTED = 0x80
-/** Pictures of people reach less than this below their feet. */
+/** Pictures of people reach less than so many texels below their feet. */
 const SOLE = 6
 /** `Camera.pitch`, 2048 around: straight down. */
 const STEEP = 1536
@@ -159,7 +159,7 @@ for (const isLit of [false, true])
         }) as [Shot, Shot]
         // So many pictures until it is a crowd
         if (things.crowd < 1) continue
-        if (walkers.isSeen && walkers.count > 500) seen++
+        if (walkers.isSeen && walkers.count > 200) seen++
         for (let i = 0; i < things.count; i++) {
           const [own, other] = [mine, all].map(({ frame }) => [
             ...frame.subarray(FRAME * i, FRAME * (i + 1)),
@@ -191,7 +191,7 @@ for (const isLit of [false, true])
         // Between two lists some of the card's can have left the picture. And it also draws those whose feet are above it
         const more = placed.filter(entry => !isIn(known, entry))
         assert.ok(
-          more.every(entry => isBeside(entry) || entry[5]! < SOLE),
+          more.every(entry => isBeside(entry) || entry[5]! < SOLE * unitIn(entry)),
           `${more.length} too many`
         )
       }
@@ -214,6 +214,8 @@ interface Shot {
 /** By all that is a whole number: its place in the store, and its kind. */
 const groupOf = (entry: number[]) => [...entry.slice(6, 12), entry[15]].join(' ')
 const groupsOf = (entries: number[][]) => Map.groupBy(entries, groupOf)
+/** Size of a texel of it. */
+const unitIn = (entry: number[]) => (entry[5]! - entry[1]!) / (entry[11]! - entry[7]!)
 /** One of them is at the same place, to less than one sees, and has the same depth. */
 const isIn = (groups: Map<string, number[][]>, entry: number[]) =>
   groups
