@@ -1,10 +1,10 @@
 /** People who are only their picture are listed in a shorter way between two ticks. It has to give the same list. */
+import { offsets } from '../bridge/game.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isBuilt, isPacked } from '../bridge/built.ts'
 import { CameraMan } from '../app/controls/camera.ts'
 import type { Moment } from '../app/parts.ts'
-import { offsets } from '../app/picture/banks.ts'
 import { FRAME, PERSON } from '../app/picture/objects.ts'
 import { Sprites } from '../app/picture/sprites.ts'
 import { screenOf } from '../app/screen.ts'

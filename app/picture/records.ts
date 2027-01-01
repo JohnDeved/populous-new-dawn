@@ -1,5 +1,5 @@
 /** Where models stand and how they look now, for the shaders and for the processor. */
-import type { Game } from '../../bridge/game.ts'
+import { type Game, offsets } from '../../bridge/game.ts'
 import {
   isBookOpen,
   LAND_SHAPING,
@@ -18,7 +18,6 @@ import {
   GLASS,
   HIDDEN,
   NORMAL,
-  offsets,
   PLAIN,
   SECOND,
   SOFT,

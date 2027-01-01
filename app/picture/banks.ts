@@ -10,8 +10,8 @@ import {
   RGBAFormat,
   RGFormat,
 } from 'three/webgpu'
-import type { Game } from '../../bridge/game.ts'
-import type { RecordName, Records } from '../../bridge/names.ts'
+import { type Game, offsets } from '../../bridge/game.ts'
+import type { Records } from '../../bridge/names.ts'
 import { eachRun, WHOLE } from '../../bridge/shared.ts'
 import type { Files, Looks } from '../parts.ts'
 import { type Colours, needed } from './colours.ts'
@@ -136,15 +136,6 @@ export interface Models {
   pointCount: Uint32Array
   scale: Float32Array
   flags: Uint16Array
-}
-
-/** Addresses of the fields of a record. For loops that read many of them. */
-export function offsets<Name extends RecordName>(game: Game, record: Name) {
-  const { fields } = game.engine.description.records[record]!
-  return Object.fromEntries(fields.map(([at, , name]) => [name, at])) as Record<
-    Exclude<keyof Records[Name], 'address'>,
-    number
-  >
 }
 
 /** Pictures, animations, tiles and models of the original, ready for the graphics card. */

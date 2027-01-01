@@ -825,6 +825,15 @@ export class Game {
   }
 }
 
+/** Addresses of the fields of a record. For loops that read many of them. */
+export function offsets<Name extends RecordName>(game: Game, record: Name) {
+  const { fields } = game.engine.description.records[record]!
+  return Object.fromEntries(fields.map(([at, , name]) => [name, at])) as Record<
+    Exclude<keyof Records[Name], 'address'>,
+    number
+  >
+}
+
 export class Mod {
   private readonly game: Game
   private readonly name: string

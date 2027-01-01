@@ -1,6 +1,5 @@
-import { type Game, MOST_OBJECTS as IDS } from '../../bridge/game.ts'
+import { type Game, MOST_OBJECTS as IDS, offsets } from '../../bridge/game.ts'
 import type { Part } from '../parts.ts'
-import { offsets } from './banks.ts'
 import type { Stage } from './stage.ts'
 import { twice } from './twice.ts'
 import { cellOf, REACH } from './view.ts'

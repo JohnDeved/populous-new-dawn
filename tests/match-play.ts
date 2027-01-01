@@ -20,8 +20,6 @@ const [TICK, REJOINS] = [25, 700]
 const [PERSON, SPELL] = [1, 11]
 /** Voices for an attack group near its goal, by its size, and so many turns a guess may be wrong about it. */
 const [MARCHES, LARGE_MARCH, NEAR] = [0x2d, 0x30, 12]
-/** Who prays asks for it in every turn. A match lets some of that fall away, see #1935. */
-const CHANT = 0x52
 /** Ticks after a turn. Sometimes it is one more. */
 const TICKS = 3
 /** Bytes of one attack group in the list of those that are on their way. */
@@ -110,6 +108,8 @@ export function stage(game: Game, { people = 30, storm = false, armageddon, bare
   })
 }
 
+/** See `Result.lost`. */
+const OFTEN = 20
 /** One number for a turn and the sound in it. */
 const IN_TURN = 0x1000
 /** What somebody hears of people and things: how often each sound in each turn, and the attack groups by themselves. */
@@ -159,7 +159,12 @@ function plainly(game: Game, plan: MatchPlan) {
     match['shown'].turn = turn
     match['playCertain']()
     const state = stateOf(game)
-    for (let i = 0; i < TICKS; i++) game.engine.call('announce_combat_marches')
+    for (let i = 0; i < TICKS; i++) {
+      game.engine.call('announce_combat_marches')
+      // Who prays is quiet for a while when his picture is over, as in every game
+      game.engine.call('step_animations')
+      game.globals.frame_counter++
+    }
     return state
   }
 }
@@ -198,6 +203,11 @@ export interface Result {
   healed: boolean
   /** Sounds of people and things that a player who was there all the time has heard, for each in the plain game. */
   sounds: number[]
+  /**
+   * The kinds that player 0 has heard less than half as often, of those that come again and again. The plain game has his
+   * ears: others hear his own spells, and theirs, as another kind.
+   */
+  lost: number[]
   /** Voices for attack groups in the plain game, and for each of the same players how his were different. */
   marches: {
     all: number
@@ -469,6 +479,8 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
   )
   ticks.sort((a, b) => a - b)
   const at = (part: number) => ticks[Math.floor(ticks.length * part)] ?? 0
+  // Some others belong to the ticks. The plain game has none
+  const kinds = new Set([...heard.sounds.keys()].map(key => key % IN_TURN))
   return {
     ...result,
     turns: Math.min(...turns),
@@ -476,12 +488,18 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
     ends: pages.map(({ match }) => match!.result),
     out: left[0]!.match!.out.slice(0, players),
     healed: left.every(({ seat }) => equal[seat]),
-    sounds: there.map(({ ears, silent }) => {
-      // Some belong to the ticks. The plain game has none
-      const both = new Set([...heard.sounds.keys()].map(key => key % IN_TURN))
-      both.delete(CHANT)
-      return ears!.count(both, silent) / heard.count(both, silent)
-    }),
+    sounds: there.map(
+      ({ ears, silent }) => ears!.count(kinds, silent) / heard.count(kinds, silent)
+    ),
+    lost: there
+      .filter(({ seat }) => !seat)
+      .flatMap(({ ears, silent }) =>
+        [...kinds].filter(kind => {
+          const one = new Set([kind])
+          const all = heard.count(one, silent)
+          return all >= OFTEN && ears!.count(one, silent) < all / 2
+        })
+      ),
     marches: {
       all: marches.length,
       players: there.map(({ ears, silent }) => {

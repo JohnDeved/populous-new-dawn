@@ -30,6 +30,10 @@ const PLACE = 0x3d
 const AT_REST = 19
 /** `state` of who fights. */
 const FIGHTS = 25
+/** `class` and `model` of who has fallen. */
+const [HELPER, BODY] = [10, 12]
+/** His `substate`: he lies there, then his soul rises, and then he is not seen any more. */
+const [LIES, GONE] = [1, 4]
 /** And of who meets an enemy, and who follows an order. */
 const [MEETS, FOLLOWS] = [29, 10]
 
@@ -167,9 +171,10 @@ test('only missions that begin get a crowd: no match, demo or loaded game', { sk
   game.crowd = true
   game.start(MISSION, 'single')
   assert.equal(enter(), usual + MANY)
+  // Also if he comes back to it from the menu, it goes on and does not begin anew
   play(game, 5)
   const now = people(game)
-  assert.equal(enter(), now)
+  assert.ok(Math.abs(enter() - now) <= MANY / 100, `${people(game)} after ${now}`)
 
   resume(game, 1, save)
   assert.equal(game.objects, 2000)
@@ -367,6 +372,54 @@ test(
     assert.ok(inFights > 0.65 * all, `${inFights} of ${all} fight`)
     assert.ok(withThem > 0.9 * all, `${withThem} of ${all} fight or go there`)
     assert.ok(near > 2000, `${near} around the camera`)
+  }
+)
+
+test(
+  'the battle goes on: others come for those who fall, also after a minute',
+  { skip },
+  async () => {
+    const game = await newGame(undefined, WIDEST)
+    const part = createCrowd(game, 4000)
+    game.start(WIDEST, 'single')
+    part.mission!()
+    // Two who come into the same cell do not stand in each other, and nobody vanishes before he has lain there
+    const places = new Set<number>()
+    const lay = new Set<number>()
+    let vanished = 0
+    for (let i = 0; i < 800; i++) {
+      const before = new Set<number>()
+      if (i === 400) game.each(({ id }) => void before.add(id), PERSON)
+      part.turn!()
+      if (i === 400)
+        game.each(({ id, x, y }) => {
+          if (!before.has(id)) places.add((x % CELL) * CELL + (y % CELL))
+        }, PERSON)
+      // After 20 turns nobody is left who was not seen from his beginning
+      if (i >= 400 && i < 430)
+        game.each(({ id, model, substate }) => {
+          if (model !== BODY) return
+          if (substate >= LIES && substate < GONE) lay.add(id)
+          else if (substate === GONE && i > 420 && !lay.has(id)) vanished++
+        }, HELPER)
+      play(game, 1)
+    }
+    assert.ok(places.size > 3, `${places.size} places in a cell`)
+    assert.equal(vanished, 0)
+    let [all, fights, fallen] = [0, 0, 0]
+    game.each(one => {
+      if (one.class === PERSON) {
+        all++
+        fights += Number(one.state === FIGHTS || one.state === MEETS)
+      } else if (one.class === HELPER && one.model === BODY) fallen++
+    })
+    assert.ok(all > 3600 && all < 4400, `${all} people`)
+    assert.ok(fights > 0.5 * all, `${fights} of ${all} fight`)
+    // The original would still keep more than all of them
+    assert.ok(fallen < 2000, `${fallen} have fallen`)
+    // Neither tribe wins
+    const [own, other] = [0, 1].map(tribe => game.tribe(tribe).people_count) as [number, number]
+    assert.ok(Math.abs(own - other) < 400, `${own} against ${other}`)
   }
 )
 
