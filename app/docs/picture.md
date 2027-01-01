@@ -632,6 +632,8 @@ With a processor that is slowed down five times (the developer tools of Chromium
 - **Cells where only footprints are new** wait in a line of their own (`Painter.tread`): 1,200 in a second, in a crowd 300, and in 2D-HD no more than a twentieth of the time. Of a known cell only the rows with new marks are looked at, and more than four marks on a texel look the same. In 2D-HD the materials of a cell are only made anew when a quarter of its footprints is new (`Footprints.wears`): a path wears slowly.
 - **Three times in a turn** is enough for the dots of the small map, and with more than 800 people around the camera for the trails in the grass (`Things.beat`). With 60 pictures a second or more that never falls on the one after a turn. While the camera moves, the card shifts the dots.
 
+**Turns.** With 4,000 more people of one tribe in mission 25 a turn takes about 2 ms on an M5, and the dearest 3.5. Before, all Braves who had come to rest together looked for work in the same turn, which took 10 ms (`find_idle_work`, see `engine/README.md`). Most of the rest is people looking for enemies around them.
+
 **What people lose in a crowd** (`Things.crowd`: it begins with 800 people around the camera, is whole from 1,200 on, and comes and goes within a second):
 
 - The dark spot under the feet fades away. The shadows that the sun of 2D-HD throws stay.

@@ -132,6 +132,7 @@ export class Things {
   /** A new mission: forget all places. */
   mission(): void {
     this.known.fill(0)
+    this.much[0] = 0
     this.shownTurn = -1
     this.turn()
   }

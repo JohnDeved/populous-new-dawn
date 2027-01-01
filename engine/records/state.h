@@ -5,7 +5,13 @@
 #include "records/tribes.h"
 #include "records/wood.h"
 
-enum class GameFlag : u32 { final_battle = 0x2, land_shaping = 0x20, special_spells_charge = 0x100 };
+enum class GameFlag : u32 {
+  final_battle = 0x2,
+  idle_braves_stay = 0x4,        // away from building sites
+  only_braves_enter_huts = 0x10,  // and Shamans, of those of a computer tribe that have nothing to do
+  land_shaping = 0x20,
+  special_spells_charge = 0x100,
+};
 
 /** Row numbers of `statistics`. The last two are bits of spells and buildings. */
 enum class Statistic : i32 {

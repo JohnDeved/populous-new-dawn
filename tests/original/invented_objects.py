@@ -6,7 +6,7 @@ from names import address, offset, size
 from original import OBJECTS, STATE
 from player import BUILDING, PERSON, SCENERY, VEHICLE
 
-GENERAL, EFFECT, HELPER = 6, 7, 10
+GENERAL, EFFECT, PLAN, HELPER = 6, 7, 9, 10
 MODELS = {1: 9, 2: 20, 3: 8, 4: 5, 5: 20, 6: 12, 7: 94, 8: 9, 9: 1, 10: 20, 11: 22}
 # Effects that delete_object knows
 EFFECTS = (3, 0x33, 0x3D, 0x41, 0x4A, 0x4B, 0xB, 0x12, 0x15, 0x1B, 0x20, 0x4F, 1, 34)
@@ -661,4 +661,42 @@ def resting(s):
         s.call('find_resting_slot', person)
 
 
-TOPICS = dict(objects=objects, triggers=triggers, guards=guards, resting=resting)
+def limit(s, model, name):
+    """A number of a building's type, or a little less or more."""
+    full = s.get('building_type', name, address('building_types') + model * size('building_type'))
+    return max(full + s.one((-9, -1, -1, 0, 0, 1)), 0)
+
+
+def idle(s):
+    """People without work, with building sites, huts and a home near and far."""
+    begin(s)
+    people = s.objects[PERSON]
+    idle_states = [i for i in range(46) if s.o.u8(address('person_state_types') + 5 * i + 1) & 2]
+    for tribe in range(4):
+        s.set('tribe', 'player_type', s.row('tribes', 'tribe', tribe), s.one((0, 1, 1)))
+    for at in s.random.sample(s.objects[SCENERY], s.one((0, 4, 12))):  # sites
+        building = s.one(s.objects[BUILDING])
+        become(s, at, PLAN, 0, tribe=s.below(4))
+        model = s.one((1, 2, 3, 4, 7, 13))
+        put_fields(s, 'building_plan', at, building_model=model, worker_count=limit(s, model, 'builders_wanted'),
+                   building=s.one((0, 0, s.ident(building), 1999)))
+        move(s, at, s.any_cell())
+    for at in s.objects[BUILDING]:
+        if s.chance(2):
+            put_fields(s, 'building', at, state=s.one((1, 2, 2, 2, 3)), inside=limit(s, s.get('building', 'model', at), 'slots'))
+    for _ in range(25):
+        s.set('game_state', 'game_flags', STATE, s.one((0, 0, 0, 4, 0x10, 0x14, 0x14, 0x14, 0x20)))
+        put_global(s, 'load_level_flags', s.one((0, 0, 0, 0x4000000)))
+        person = s.one(people)
+        put_fields(s, 'person', person, model=s.one((1, 2, 2, 2, 2, 3, 4, 5, 6, 7)), idle_turns=s.one((0, 255, 256, 256, 300, 300, 900)),
+                   state=s.one(idle_states) if not s.chance(8) else s.below(46), tribe=s.below(4),
+                   vehicle=0 if not s.chance(10) else 1)
+        s.set('person', 'flags4', person, s.get('person', 'flags4', person) & ~0x40000 | s.one((0, 0, 0x40000)))
+        near = s.one(s.objects[BUILDING] if not s.chance(3) else s.objects[SCENERY])
+        if not s.chance(4):
+            s.set('person', 'tribe', person, s.get('object', 'tribe', near))
+        move(s, person, s.near(s.cell(near), s.one((2, 20, 40, 100))))
+        s.call('find_idle_work', person)
+
+
+TOPICS = dict(objects=objects, triggers=triggers, guards=guards, resting=resting, idle=idle)

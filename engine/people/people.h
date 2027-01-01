@@ -30,6 +30,10 @@ extern "C" {
   void note_attacker_tribe(Object *person, i8 attacker);
   /** Where he rests when he has nothing to do: the middle of this cell. */
   void set_person_anchor(Object *person, const MapPoint *point);
+  /** Who has had nothing to do for long looks for some work near him. */
+  void find_idle_work(Object *person);
+  /** Where a convert walks to. False if he is near enough to his tribe. */
+  bool find_home_for_convert(Object *person, MapPoint *home);
   /** Whether people may rest in a cell: open land without a boat. */
   u8 resting_cell_available(const Cell *cell);
   /** Finds him a free place near his anchor, and keeps it for him. False if there is none. */
