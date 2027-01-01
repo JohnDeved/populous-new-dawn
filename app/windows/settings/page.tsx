@@ -132,7 +132,7 @@ function One({ settings, setting }: { settings: Settings; setting: Setting }) {
     disabled: missing !== undefined,
   }
   return (
-    <Row {...{ label, hint, missing }}>
+    <Row {...{ label, missing }} hint={typeof hint === 'function' ? hint(given.value) : hint}>
       {choices ? (
         <Dropdown choices={choices} {...given} />
       ) : range ? (

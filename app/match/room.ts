@@ -41,6 +41,8 @@ import { notePresses } from './presses.ts'
 
 /** Name of the setting with the name of the player, and how many letters the engine has room for. */
 const [NAME, LETTERS] = ['player name', 15]
+/** So many places that the team shows are remembered. */
+const BEACONS = 8
 /** So many lines of the chat stay. */
 const LINES = 50
 /** Bit of `session_flags`: the player leaves the statistics after a match. */
@@ -425,7 +427,7 @@ export function createRoom(needs: Needs): MatchRoom {
     },
     beacon(from, x, y) {
       if (!isOn()) return
-      beacons = [...beacons.filter(one => one.from !== from), { from, x, y, at: now() }]
+      beacons = [...beacons, { from, x, y, at: now() }].slice(-BEACONS)
       change()
     },
     bytes(message) {

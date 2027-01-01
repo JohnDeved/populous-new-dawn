@@ -386,8 +386,8 @@ export interface Setting<T extends number | string | boolean = any> {
   page: string
   group?: string
   label: string
-  /** One short sentence, if the label is not enough. */
-  hint?: string
+  /** One short sentence, if the label is not enough. It can say more about the value. */
+  hint?: string | ((value: T) => string)
   /** What there is to choose, or from, to and step of a slider. Neither: on and off. */
   choices?: readonly (readonly [value: T, label: string])[]
   range?: { from: number; to: number; step: number; show?(value: number): string }
@@ -1110,7 +1110,7 @@ export interface Room extends Part {
   say(text: string, toTeam?: boolean): boolean
   /** Others who play in the own team. */
   readonly allies: readonly number[]
-  /** The last one of each, the newest at the end. They stay here, and whoever draws them knows when they are old. */
+  /** The last ones, the newest at the end. */
   readonly beacons: readonly Beacon[]
   /** Shows the own team this place of the map. Without allies it does nothing. */
   show(x: number, y: number): void

@@ -627,18 +627,20 @@ if (team >= 0) {
   await one.mouse.move(420, 250)
   await wait(150)
   await one.keyboard.press('o')
-  const ring = '.pop-beacon > i'
-  await two.locator('.pop-spot').waitFor({ state: 'attached', timeout: 5000 })
+  const ring = '.pop-beacon > b'
+  await two.locator('.pop-beacon').waitFor({ state: 'attached', timeout: 5000 })
+  const tabs = (page: Page) => page.evaluate(() => game.globals.message_count)
+  report((await tabs(two)) === 1 && (await tabs(one)) === 0, 'only the ally has a tab for it')
   await one.locator(ring).waitFor({ timeout: 5000 })
   const at = (await one.locator(ring).boundingBox())!
-  const middle = [at.x + at.width / 2, at.y + at.height / 2] as const
-  report(Math.hypot(middle[0] - 420, middle[1] - 250) < 12, 'the ring is where he points', middle)
+  const foot = [at.x + at.width / 2, at.y] as const
+  report(Math.hypot(foot[0] - 420, foot[1] - 250) < 12, 'the name is where he points', foot)
   for (const [i, page] of [one, two].entries())
     await page.screenshot({ path: `${FOLDER}/beacon-${i}.png` })
   const heard = await Promise.all(
     others.map(
       async ({ page }) =>
-        (await page.getByText('come here').count()) + (await page.locator('.pop-spot').count())
+        (await page.getByText('come here').count()) + (await page.locator('.pop-beacon').count())
     )
   )
   report(
@@ -646,8 +648,8 @@ if (team >= 0) {
     'only his team reads and sees it',
     heard
   )
-  await wait(6500)
-  report((await two.locator('.pop-spot').count()) === 0, 'and it goes by itself')
+  await wait(10_500)
+  report((await two.locator('.pop-beacon').count()) === 0, 'and it goes by itself')
   // The last ally leaves while he types: then nobody reads it
   await one.keyboard.press('k')
   await one.locator('.pop-chat input').waitFor({ timeout: 2000 })
@@ -661,7 +663,7 @@ if (team >= 0) {
   await wait(300)
   const leaks = await Promise.all(others.map(({ page }) => page.getByText('from the left').count()))
   report(!leaks.some(Boolean), 'a line for the team stays one when nobody is left', leaks)
-  // A far place has no ring on other land
+  // A far place has no name on other land
   const far = await one.evaluate(() => {
     const wrong: unknown[] = []
     const { camera_x, camera_y } = game.player
@@ -679,9 +681,9 @@ if (team >= 0) {
   for (const [x, y] of far.slice(0, 3)) {
     await two.evaluate(([x1, y1]) => room.show(x1, y1), [x, y] as const)
     await wait(1200)
-    rings.push(await one.locator(ring).isVisible())
+    rings.push((await one.locator(`${ring}:visible`).count()) > 0)
   }
-  report(!rings.includes(true), `no ring on wrong land, of ${far.length} such places`, rings)
+  report(!rings.includes(true), `no name on wrong land, of ${far.length} such places`, rings)
 }
 
 for (const [who, { page }] of seats.entries())

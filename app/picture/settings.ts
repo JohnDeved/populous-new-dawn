@@ -59,6 +59,23 @@ export const PRESETS: Record<string, Record<string, unknown>> = {
   },
 }
 
+/** What the original shows with its resolutions, and version 1.5 of the community with wide ones. */
+const SIZES: readonly (readonly [seen: number, size: string, where: string])[] = [
+  [1, '640 x 480', 'the original'],
+  [1.25, '800 x 600', 'the original'],
+  [1.5, '1280 x 720', 'version 1.5'],
+  [1.6, '1024 x 768', 'the original'],
+  [2, '1280 x 1024', 'the original'],
+  [2.25, '1920 x 1080', 'version 1.5'],
+]
+/** Such as 'like 1280 x 720 in version 1.5'. */
+export function likeSize(seen: number): string {
+  const found = SIZES.find(([one]) => Math.abs(one - seen) < 0.01)
+  if (found) return `like ${found[1]} in ${found[2]}`
+  const next = SIZES.findIndex(([one]) => one > seen)
+  return `between ${SIZES[next - 1]?.[1]} and ${SIZES[next]?.[1]}`
+}
+
 /** `pace`: not in the speed test, which draws as fast as it can. */
 export function graphicsSettings(picture: Picture, pace?: Pace): Setting[] {
   const style = (
@@ -142,7 +159,7 @@ export function graphicsSettings(picture: Picture, pace?: Pace): Setting[] {
       page: PAGE,
       group: WORLD,
       label: 'View',
-      hint: 'How much of the world fits on the screen. In the original and in 1.5 the resolution does it: 800 x 600 is 125 %, 1280 x 720 is 150 %, 1024 x 768 is 160 % and 1920 x 1080 is 225 %.',
+      hint: seen => `How much of the world fits on the screen: ${likeSize(seen)}.`,
       range: {
         from: 1,
         to: 2.25,

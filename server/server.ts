@@ -68,8 +68,8 @@ const [RATE, BURST, PIECE] = [30, 1000, 20]
 const [CAMERAS, CAMERAS_BURST] = [6, 300]
 /** Moves of a guest in the waiting room in a second, and at once. Each of them takes Ready from everybody. */
 const [MOVES, MOVES_BURST] = [1 / 3, 4]
-/** Places that a player shows his team in a second, and at once. What comes over it is not shown. */
-const [BEACONS, BEACONS_BURST] = [1, 4]
+/** Places that a player shows his team in a second, and at once. As in version 1.5 it is one in 18 turns. */
+const [BEACONS, BEACONS_BURST] = [1000 / (18 * LENGTH), 2]
 /** Milliseconds in which new ways of several players come together, so that they make one message. */
 const TOGETHER = 1000
 /** Letters of a text, or bytes. Lines of one room, also those that are being closed, until nobody new gets in. */

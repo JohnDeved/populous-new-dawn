@@ -1,4 +1,5 @@
 /** Message tabs: they fall down the left edge of the view and lie on top of each other. */
+import { isBeaconTab, MARK } from '../../../bridge/beacon.ts'
 import type { Game } from '../../../bridge/game.ts'
 import type { Records } from '../../../bridge/names.ts'
 import { showsBox } from '../../../bridge/situation.ts'
@@ -97,7 +98,8 @@ function tab(game: Game, screen: Screen, message: Message): Item[] {
     box.x + half(box.width - size.width),
     box.y + half(box.height - size.height),
   ]
-  if (kind.icon_type === LETTER) {
+  const isOurs = isBeaconTab(message)
+  if (kind.icon_type === LETTER && !isOurs) {
     const letter = String.fromCharCode(engine.bytes[kind.letter]!)
     const size = { width: widthOf(SMALL, letter), height: lineHeight(SMALL) }
     return [...items, text(SMALL, letter, ...middle(size), look)]
@@ -107,6 +109,7 @@ function tab(game: Game, screen: Screen, message: Message): Item[] {
     const spell = rowOf(game, engine.address('spell_table'), 'spell_type', message.spell)
     picture = held ? spell.icon_pressed : spell.icon
   }
+  if (isOurs) picture = MARK
   return [...items, sprite(picture, ...middle(pictureOf(HFX, picture)), look)]
 }
 

@@ -481,10 +481,10 @@ test('only his own team reads and sees what a player shows it', () => {
   assert.equal(many(), 1)
   // More than that would only be noise, and nobody is cut for it
   for (let i = 0; i < 20; i++) a.say({ beacon: [i, 0] })
-  assert.equal(many(), 4)
+  assert.equal(many(), 2)
   pass(2000)
   a.say({ beacon: [7, 7] })
-  assert.equal(many(), 5)
+  assert.equal(many(), 3)
   assert.equal(a.socket.readyState, 1)
   const cat = place.join('cat', { watch: '1' })
   a.say({ ally: 'secret' })

@@ -1,6 +1,6 @@
 # Version 1.5 of the community
 
-What the players of the Matchmaker play with, as far as we know it. It is a program of its own, made by the PopRe development team out of the original, and not open. We take nothing from it but facts: what players expect, and the file that they share.
+What the players of the Matchmaker play with, as far as we know it. It is a program of its own, made by the PopRe development team out of the original, and not open. We take nothing from it but facts: what players see and expect, and the file that they share. None of its code, pictures and sounds is here. We look at it only to know what it does, and then do that in our own way, with what the original has.
 
 **Marks.** [P] read from the package of build 4752. [E] its own code did it in our CPU emulator. [M] its makers say so: [features](https://www.populous3.info/features.html), [tracker](https://www.populous3.info/bugs/changelog_page.php), release notes [3776](https://thebeginning.uk/populous-enhanced-edition-v1-5-3776/) and [3930](https://thebeginning.uk/populous-enhanced-edition-v1-5-3930/), [beta 2494](https://www.popre.net/forum/beta-build-2494-+-patches-2496-2523--t11390.html). [S] players say so.
 
