@@ -740,4 +740,52 @@ def orders(s):
         s.call('cancel_invalid_orders')
 
 
-TOPICS = dict(objects=objects, triggers=triggers, guards=guards, resting=resting, idle=idle, orders=orders)
+
+def targets(s):
+    """Many people of all tribes close together, with fights, buildings and plans, and some who choose whom to attack."""
+    begin(s)
+    people = s.objects[PERSON]
+    scratch, fights = s.scratch, []
+    for _ in range(8):
+        # With a wild person in a fight the original damages its own memory, see engine/README.md
+        for fight in fights:
+            for i in range(6):
+                s.set('fight', 'members', fight, 0, i)
+        s.set('game_state', 'game_flags', STATE, s.one((0, 0, 0, 2)))
+        for tribe in range(4):
+            s.set('game_state', 'alliances', STATE, s.one((1 << tribe, 1 << tribe, 1 << tribe | 1 << s.below(4))), tribe)
+            s.set('tribe', 'player_type', s.row('tribes', 'tribe', tribe), s.one((1, 2)))
+        middle = s.cell(s.one(s.objects[BUILDING] if s.chance(2) else people))
+        around = s.random.sample(people, min(len(people), s.one((3, 12, 40, 90))))
+        for at in around:
+            move(s, at, s.near(middle, s.one((1, 3, 6))))
+            put_fields(s, 'person', at, model=s.one((1, 2, 2, 3, 3, 4, 5, 6, 6, 7, 8)), tribe=s.one((0, 0, 1, 1, 2, 3, 255)),
+                       life=s.one((0, 50, 50, 50, 50)), fight=0, vehicle=0 if not s.chance(8) else 1, state=s.one((10, 10, 19, 25, 29, 23)),
+                       disguise=s.one((0, 0, 0x40, 0x80, 0x41)))
+            s.set('object', 'flags2', at, 0x20000 | s.one((0, 0, 0, 0, 0, 0x800000, 0x10000)))
+            s.set('object', 'flags4', at, 0x20000000 | s.one((0, 0, 0, 0x100000, 0x200000, 0x300000, 0x1000, 0x400, 0x2000000)))
+            put_fields(s, 'object', at, reaction_timer=s.below(8), reaction_duration=s.below(3))
+        for fight in s.random.sample(s.objects[SCENERY], s.one((0, 2, 5))):
+            one, other = s.random.sample(range(4), 2)
+            fights.append(fight)
+            become(s, fight, HELPER, s.one((8, 8, 8, 9)), 1, tribe=255, reaction_timer=s.below(8))
+            move(s, fight, s.near(middle, 3))
+            s.set('object', 'flags4', fight, 0x20000000 | s.one((0, 0, 0x100000, 0x200000)))
+            put_fields(s, 'fight', fight, tribe_a=one, tribe_b=other, winner=255, centre=s.one((0, s.ident(s.one(around)))))
+            members = [p for p in around if s.get('person', 'tribe', p) in (one, other)][:s.one((1, 3, 6))]
+            for i, member in enumerate(members):
+                s.set('fight', 'members', fight, s.ident(member), i)
+                s.set('person', 'fight', member, s.ident(fight))
+        for who in s.random.sample(around, min(len(around), 6)):
+            put_fields(s, 'person', who, model=s.one((2, 3, 5, 6, 6, 6, 7, 8)), life=50, tribe=s.below(4))
+            extent = s.one((2, 6, 12, 20))
+            order = struct.pack('<BBhHHBB', s.one((19, 19, 21, 21)), s.one((0, 2, 0x10, 0x12, 0x30)), 1, 0,
+                                s.near(middle, 2) & 0xFEFE, extent, s.one((extent, 2, 8)))
+            s.o.write(scratch, order)
+            if s.get('person', 'model', who) in (6, 8):
+                s.call('select_firewarrior_target', who, scratch, scratch + 16, s.below(2))
+            else:
+                s.call('select_combat_target', who, scratch, scratch + 16)
+
+
+TOPICS = dict(objects=objects, triggers=triggers, guards=guards, resting=resting, idle=idle, orders=orders, targets=targets)

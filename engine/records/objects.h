@@ -113,6 +113,7 @@ enum class Flag4 : u32 {
   unknown_20000 = 0x20000,      // smoke of a flame that still grows
   newly_converted = 0x40000,    // to this tribe, and not sent home yet
   reserved = 0x100000,          // enough attackers or carriers
+  reserved_by_shooter = 0x200000,
   unknown_400000 = 0x400000,    // what fire and storms leave behind
   may_wade_to_boat = 0x800000,  // people
   wades_from_boat = 0x1000000,  // until he stands on firm ground

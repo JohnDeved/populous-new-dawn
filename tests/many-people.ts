@@ -2,11 +2,11 @@
 import { Game } from '../bridge/game.ts'
 import { readProgram } from '../bridge/built.ts'
 import { crowd, Hand } from '../app/developer/crowd.ts'
-import { Banks } from '../app/picture/banks.ts'
+import { Banks, offsets } from '../app/picture/banks.ts'
 import { Colours } from '../app/picture/colours.ts'
 import { Finished } from '../app/picture/finished.ts'
 import { STANDARD } from '../app/picture/looks.ts'
-import { Things } from '../app/picture/objects.ts'
+import { PERSON, Things } from '../app/picture/objects.ts'
 import { Sorted } from '../app/picture/sorted.ts'
 import type { Painted } from '../app/picture/sprites.ts'
 import type { Stage } from '../app/picture/stage.ts'
@@ -55,4 +55,22 @@ export async function manyPeople(isLit: boolean, many: number) {
     return stage
   }
   return { game, things, view, create }
+}
+
+/** `object.render_flags` of who flies through the air, and `flags4` of who is not seen himself. */
+const [IN_FLIGHT, UNSEEN] = [0x8000, 0x400000]
+/** Some fly after a turn, and some are only a shape for a while, as in a battle. */
+export function disturb(game: Game, things: Things): void {
+  const { render_flags, flags4 } = offsets(game, 'object')
+  const { data } = game.engine
+  for (let i = 0; i < things.count; i++) {
+    if (things.kind[i] !== PERSON) continue
+    const address = things.address[i]!
+    const set = (at: number, flag: number, is: boolean) => {
+      const now = data.getUint32(at, true)
+      data.setUint32(at, is ? now | flag : now & ~flag, true)
+    }
+    set(address + render_flags!, IN_FLIGHT, (i + game.state.turn) % 7 === 0)
+    set(address + flags4!, UNSEEN, (i + game.state.turn) % 11 === 0)
+  }
 }

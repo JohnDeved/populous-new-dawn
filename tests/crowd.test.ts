@@ -26,6 +26,8 @@ const [ORDERS, FIRST_MORE, MORE] = [800, 24_504, 6553]
 const LEFT = 100
 /** Bytes from an object to its place. */
 const PLACE = 0x3d
+/** `state` of who rests in his place. */
+const AT_REST = 19
 /** `state` of who fights. */
 const FIGHTS = 25
 
@@ -449,4 +451,70 @@ test('a crowd keeps its orders in the menu, and loses them with its level', { sk
     assert.equal(ordersOf(game, FIRST_MORE, MORE), 0)
     assert.ok(agree(game))
   }
+})
+
+test('in a peaceful crowd most find a place to rest, and each has his own', { skip }, async () => {
+  const game = await newGame()
+  game.crowd = true
+  game.start(MISSION, 'single')
+  const { player, globals } = game
+  const own = globals.player_tribe
+  const [x, y] = [player.camera_x / CELL, player.camera_y / CELL]
+  crowd(new Hand(game), 1500, x, y, [own, own])
+  play(game, 300)
+  const places = new Map<string, number>()
+  let [all, rest] = [0, 0]
+  game.each(({ tribe, state, address }) => {
+    if (tribe !== own) return
+    all++
+    if (state !== AT_REST) return
+    rest++
+    const person = game.view('person', address)
+    const place = `${person.resting_cell} ${person.resting_slot & 15}`
+    places.set(place, (places.get(place) ?? 0) + 1)
+  }, PERSON)
+  // The others have given themselves an order, such as to preach
+  assert.ok(all > 1400 && rest > 0.7 * all, `${rest} of ${all} rest`)
+  assert.ok(places.size > 0.98 * rest, `${places.size} places for ${rest}`)
+})
+
+test('a mission with a crowd goes the same way again after another one', { skip }, async () => {
+  const sums = []
+  const game = await newGame()
+  const before = new Copy(game)
+  before.take()
+  for (let round = 0; round < 2; round++) {
+    // All but what the engine keeps for a crowd
+    if (round) before.put()
+    game.milliseconds = 0
+    game.crowd = true
+    game.start(MISSION, 'single')
+    fill(game, 2000)
+    play(game, 80)
+    sums.push(checksum(game))
+  }
+  assert.equal(sums[0], sums[1])
+})
+
+test('whom the player sends gets a route, and not only so many in a turn', { skip }, async () => {
+  const game = await newGame()
+  game.crowd = true
+  game.start(MISSION, 'single')
+  const { player, globals } = game
+  const own = globals.player_tribe
+  const [x, y] = [player.camera_x / CELL, player.camera_y / CELL]
+  crowd(new Hand(game), 600, x, y, [own, own])
+  play(game, 30)
+  const routes: number[] = []
+  game.hooks.add('build_person_route', {
+    before: ({ person }) => void (person.tribe === own && routes.push(game.state.turn)),
+  })
+  game.order(SELECT, 0, 0)
+  for (let i = 0; i < 20 && !player.selected_count; i++) play(game, 1)
+  const chosen = player.selected_count
+  assert.ok(chosen > 400)
+  game.order(ORDER, GO, (((Math.floor(y) + 12) & 127) << 9) | (((Math.floor(x) + 12) & 127) << 1))
+  play(game, 4)
+  const most = Math.max(...[...new Set(routes)].map(turn => routes.filter(t => t === turn).length))
+  assert.ok(most > 100, `${most} in a turn`)
 })

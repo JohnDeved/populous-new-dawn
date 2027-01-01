@@ -184,7 +184,10 @@ export class Sprites {
       const i = thing[one]!
       // For a moment he is still seen as he was
       if (things.kind[i] !== PERSON) continue
-      if (!plain.goesOn(things.id[i]!, things.address[i]!, facing, things.ahead > 0)) return false
+      const id = things.id[i]!
+      if (!plain.goesOn(id, things.address[i]!, facing)) return false
+      // Nobody has painted this step yet. If that has to wait too, he keeps the last one for a moment
+      if (!plain.isCurrent(id)) this.learn(i, facing)
     }
     if (things.version !== this.dressed) walkers.dress(things, plain, sorted)
     this.dressed = things.version
@@ -209,11 +212,32 @@ export class Sprites {
       things.locate(id, this.moment.turnPart, false)
       const height = things.shownHeight + this.supportOf(address)
       if (!view.locate(things.shownX, things.shownY, height) || !this.stands(BIAS, true)) continue
-      if (plain.has(id, address, facing)) walkers.add(i, this.bucket)
+      if (plain.has(id, address, facing) || this.learn(i, facing)) walkers.add(i, this.bucket)
       else this.other[this.others++] = i
     }
     walkers.finish(things, this.supportOf)
     walkers.dress(things, plain, sorted)
+  }
+
+  /** Makes somebody known who is only his picture, and paints that if nobody has yet. */
+  private learn(i: number, facing: number): boolean {
+    const { things, plain, at, game, sorted, worn } = this
+    const { bytes, data } = game.engine
+    const address = things.address[i]!
+    const id = things.id[i]!
+    if (!plain.isPlain(address) || bytes[address + at.class] !== 1) return false
+    if (bytes[address + at.model] === SHAMAN) return false
+    const type = things.type[i]!
+    const clothes = bytes[type + this.type.person_type_1]!
+    const variant = bytes[type + this.type.person_type_2]!
+    const tribe = data.getInt8(address + at.tribe)
+    const flies = Number(plain.flies(address))
+    const known = sorted.finished!.whole(outfitOf(clothes, variant, tribe, flies))
+    if (plain.keep(id, address, facing, known)) return true
+    const { frame } = plain
+    this.dress(frame, flies, tribe, clothes, variant)
+    if (sorted.finished!.person(known, frame, worn, this.wears) < 0) return false
+    return plain.keep(id, address, facing, known)
   }
 
   private readonly supportOf = (address: number): number =>
@@ -306,7 +330,7 @@ export class Sprites {
     stood[7] = foot - stood[9]! / 2
     stood[8] = ground - stood[10]! * FOOT.above
     stood[11] = share
-    stood[12] = this.spotted
+    stood[12] = plain.flies(things.address[i]!) ? 0 : this.spotted
     sorted.person(this.bucket, things.cell[i]!, i, number, isMirrored)
     const up = size.of(plain.height[id]!)
     things.painted(i, foot - size.cut(across / 2), ground - up, across, up, this.bucket, size.share)
@@ -528,9 +552,7 @@ export class Sprites {
     const variant = bytes[type + this.type.person_type_2]!
     const flies = flags & IN_FLIGHT ? 1 : 0
     const seeThrough = flags & SEE_THROUGH
-    // A number for all that decides which layers he has
-    const outfit = (((variant << 8) | clothes) << 4) | ((tribe + 1) << 1) | flies
-    const known = seeThrough ? undefined : finished?.whole(outfit)
+    const known = seeThrough ? undefined : finished?.whole(outfitOf(clothes, variant, tribe, flies))
     if (known?.[frame]) {
       this.outfit = known
       return this.whole(known[frame] - 1, mirrored)
@@ -688,6 +710,10 @@ export class Sprites {
     return bytes[address + time]! < 16 && (bytes[address + this.at.counter]! & 2) !== 0
   }
 }
+
+/** A number for all that decides which layers somebody has. `tribe`: -1 for none. */
+const outfitOf = (clothes: number, variant: number, tribe: number, flies: number): number =>
+  (((variant << 8) | clothes) << 4) | ((tribe + 1) << 1) | flies
 
 /** People, effects and everything half transparent, sorted. */
 export function sprites(stage: Stage): Part {

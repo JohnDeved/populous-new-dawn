@@ -1,5 +1,6 @@
 // Which record a new order gets.
 #include "orders/orders.h"
+#include "people/people.h"
 
 /**
  * In a crowd so many people give themselves orders, to fight or to rest, that none of the 800 would be left for the
@@ -27,7 +28,8 @@ static i16 allocate_more() {
 }
 
 #ifdef __wasm__  // the judge has no address for it
-void clear_more_orders() {
+void begin_crowd() {
+  forget_full_cells();
   for (int i = 0; i < more_orders; i++) game_state.orders[first_more_order + i] = {};
 }
 #endif

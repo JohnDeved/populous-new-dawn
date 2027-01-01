@@ -14,7 +14,7 @@ import { Sprites } from '../app/picture/sprites.ts'
 import { BIAS, bucketOf, paintOf, STEP, type View } from '../app/picture/view.ts'
 import { Walkers } from '../app/picture/walkers.ts'
 import { screenOf } from '../app/screen.ts'
-import { manyPeople } from './many-people.ts'
+import { disturb, manyPeople } from './many-people.ts'
 
 /** Bit of `selection_flags`. */
 const SELECTED = 0x80
@@ -91,6 +91,7 @@ for (const isLit of [false, true])
       for (let picture = 0; picture < 130; picture++) {
         if (picture % 10 === 9) {
           game.turn()
+          disturb(game, things)
           raise()
           things.turn()
         }

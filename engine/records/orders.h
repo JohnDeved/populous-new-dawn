@@ -59,7 +59,7 @@ constexpr int most_orders = 800;
 /**
  * Ours, for a crowd: so many more, for what people order themselves, from this number on. An order is found by its
  * number everywhere, and there `ghost0_mem` lies behind the others: a table for what the original draws. Nothing else
- * uses it here, and `clear_more_orders` empties it. The first record only holds where the next search begins.
+ * uses it here, and `begin_crowd` empties it. The first record only holds where the next search begins.
  */
 constexpr int first_more_order = 24504, more_orders = 6553;
 

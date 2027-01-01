@@ -49,6 +49,9 @@ Here ours does something else on purpose:
 | `main_loop_inner` | The same. With a crowd the page plays it in parts instead, by `begin_turn` and `go_on_with_turn`, which are ours. Only what happens between two parts, such as a click, can change the turn |
 | `allocate_person_order` | With a crowd people who ask for themselves get one of the orders behind those of the original, and none when nearly all of these are in use. So the 800 are there for the player |
 | `cancel_invalid_orders`, `set_dismantling`, `step_guard_orders` | With a crowd they also go through those orders |
+| `find_resting_slot` | With a crowd it remembers which cells were full, and goes past them for the rest of the turn |
+| `reusable_person_route` | With a crowd it looks at no more than the 100 newest routes |
+| `plan_person_destination` | With a crowd no more than about 40 people of a tribe who go after an enemy by themselves get a new route in a turn. The others go straight on, and ask again |
 | `find_idle_work` | With a crowd each has up to 63 turns more patience, by his number. Thousands who come to rest in the same turn would else look for work in the same turn again and again, each through all objects |
 | `insert_by_distance` | With a crowd it ends at the 100th place of the list. The original writes behind it from the 102nd person on whom it puts in. Up to 200 people that is a small piece of memory, with thousands a large one |
 | `list_saves`, `delete_picked_game` | The list to load also has the automatic saves and the quick saves of other tabs. If there are some, empty places are left out, so a row is not the number of a place |

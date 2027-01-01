@@ -22,8 +22,8 @@ extern "C" {
   /** Where an order leads to. */
   u8 order_target_position(const Order *order, MapPoint *place);
 #ifdef __wasm__
-  /** Ours: before a crowd gives its first orders. */
-  void clear_more_orders();
+  /** Ours: a mission with a crowd begins. Nothing of the last one may be left in what only a crowd has. */
+  void begin_crowd();
 #endif
   void move_point_out_of_building(const Object *person, MapPoint *point);
   void plan_wood_deliveries(Object *helper);

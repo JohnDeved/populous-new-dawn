@@ -269,7 +269,7 @@ export class Game {
         this.engine.call('start_campaign_level', mission)
         this.engine.call('set_interface_state_2_3', PLAYING)
       }
-      this.emptyOrders()
+      this.beginCrowd()
       // The menu may still be open, over a mission that ends here
       this.run('leave_pause_menu')
       this.engine.call('release_frame_limit', 0xff)
@@ -339,8 +339,8 @@ export class Game {
    * A level has just begun, and its land may have put the table there. Whoever starts a level in another way than `start`
    * and `restart` has to do this too.
    */
-  private emptyOrders(): void {
-    if (this.isCrowd) this.run('clear_more_orders')
+  private beginCrowd(): void {
+    if (this.isCrowd) this.run('begin_crowd')
   }
 
   /** The mission that runs has room for a crowd. */
@@ -372,7 +372,7 @@ export class Game {
       this.run('stop_sounds_at_once')
       const { flags } = this.view('level_header', globals.level_header)
       engine.call('start_level', globals.landscape_bank, globals.current_obj_num, flags)
-      this.emptyOrders()
+      this.beginCrowd()
       this.run('clear_pause_text')
       const text = engine.data.getUint32(globals.texts + 4 * GENERATING, true)
       engine.call('show_status_text', text, 16, -1, 0)
