@@ -103,10 +103,12 @@ export class MoveKeys {
       const [key, isKey] = [own[way], (one: unknown) => typeof one === 'string']
       if (!Array.isArray(key) || key.length !== 2 || !key.every(isKey)) delete own[way]
     }
-    for (const way of ways) {
+    const isTwice = (way: Way) => {
       const place = own[way]?.[0]
-      if (place && ways.some(one => one !== way && this.keyOf(one)[0] === place)) delete own[way]
+      return place && ways.some(one => one !== way && this.keyOf(one)[0] === place)
     }
+    // Who gives one back has his first key again, and somebody may have that
+    for (let way; (way = ways.find(isTwice));) delete own[way]
   }
   private learn(): void {
     this.byPlace = new Map(

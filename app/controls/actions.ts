@@ -145,7 +145,9 @@ export class OwnActions extends Places<Action> implements Actions {
     const all = read()
     for (const name of names) {
       const { key, first } = this.bound.get(name)!
-      if (key === first) delete all[name]
+      // One that is not here now had it too, and would win at the next start
+      const isWished = Object.entries(all).some(([other, one]) => other !== name && one === key)
+      if (key === first && !(key && isWished)) delete all[name]
       else all[name] = key
     }
     try {

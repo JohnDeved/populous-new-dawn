@@ -3,7 +3,7 @@
  * selected people, and take a building down without its panel. All are orders of the original.
  */
 import type { Game } from '../../bridge/game.ts'
-import { GLOBE, LOST, WON } from '../../bridge/situation.ts'
+import { DRAGS_BOX, GLOBE, LOST, WON } from '../../bridge/situation.ts'
 import type { Action, Bound } from '../parts.ts'
 import { carryOut } from './at-once.ts'
 
@@ -53,6 +53,8 @@ export function createPeopleKeys(game: Game) {
 
   /** In the order of the tribe, and the Shaman last: she is never let go by accident. */
   function letGo(count: number) {
+    // The order would put the box away
+    if (globals.pointer_tool === DRAGS_BOX) return
     const people: Way[] = []
     let shaman: Way | undefined
     const goes = ({ id, vehicle }: Way) =>

@@ -424,6 +424,13 @@ test('I and R belong to statistics and scatter while they stand for them', { ski
   assert.equal(shown(controls, 'Forward'), 'I')
 })
 
+/** The page is loaded again, with one new action and the key that it has then. */
+function comesBack() {
+  const actions = new OwnActions()
+  actions.bind('take down', { label: '', key: 'K' })
+  actions.gameHasOtherKeys()
+  return [actions, actions.keys()[0]!.key] as const
+}
 test('broken keys of the camera are repaired, and a new action takes no chosen key', () => {
   const kept: Record<string, string> = {}
   const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
@@ -442,6 +449,11 @@ test('broken keys of the camera are repaired, and a new action takes no chosen k
     for (const wrong of [null, [1], 'x', { 'move forward': [] }, { 'move forward': ['KeyT', {}] }])
       assert.deepEqual(keys(wrong), usual)
     assert.deepEqual(keys({ 'move forward': ['KeyS', 'S'] }), usual)
+    const [s, a] = [
+      ['KeyS', 'S'],
+      ['KeyA', 'A'],
+    ]
+    assert.deepEqual(keys({ 'move forward': s, 'move back': a, 'move left': a }), usual)
     assert.deepEqual(keys({ 'move forward': ['KeyT', 'T'] }), ['T', ...usual.slice(1)])
     assert.deepEqual(keys({ 'move forward': ['', ''] }), ['', ...usual.slice(1)])
     // The mod comes only after the game has told its keys
@@ -454,7 +466,34 @@ test('broken keys of the camera are repaired, and a new action takes no chosen k
       actions.keys().map(({ key }) => key),
       ['', 'K']
     )
+    // That mod is gone, and the player gives its key to the new action. Or he resets the page
+    for (const does of ['change', 'reset']) {
+      kept['mod keys'] = JSON.stringify({ zoom: 'K' })
+      const [alone, none] = comesBack()
+      assert.equal(none, '')
+      if (does === 'reset') alone.reset()
+      else alone.change('take down', { code: 'KeyK', key: 'k', ...NONE })
+      assert.equal(comesBack()[1], 'K', does)
+    }
   } finally {
     if (before) Object.defineProperty(globalThis, 'localStorage', before)
   }
+})
+
+test('a box that is drawn stays when somebody would be let go', { skip }, async () => {
+  const { page, game, globals, tick, tap, pointAt } = await mission()
+  const { x, y } = game.view('person', game.player.shaman)
+  const orders: number[] = []
+  game.hooks.add('process_tribe_cmd', {
+    before: ({ args }) => void orders.push(game.engine.bytes[args[1]! + 12]!),
+  })
+  pointAt({ ground: { x: (x - 1500) & 0xffff, y: (y - 1500) & 0xffff } })
+  page.fire('mousedown', { button: LEFT })
+  tick(3)
+  pointAt({ ground: { x: (x + 1500) & 0xffff, y: (y + 1500) & 0xffff } })
+  assert.equal(globals.pointer_tool, 9)
+  tap('KeyU', { shiftKey: true })
+  page.fire('mouseup', { button: LEFT })
+  tick(9)
+  assert.ok(orders.includes(0x6d))
 })
