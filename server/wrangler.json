@@ -11,6 +11,8 @@
     "bindings": [],
     "code_update_strategy": { "mode": "deferred", "max_delay": 86400 }
   },
+  "d1_databases": [{ "binding": "RECORDS", "database_name": "stonehead-records" }],
+  "triggers": { "crons": ["17 4 * * *"] },
   "ratelimits": [
     { "name": "JOINS", "namespace_id": "480012", "simple": { "limit": 60, "period": 60 } }
   ]

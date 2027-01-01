@@ -5,6 +5,8 @@ A Cloudflare Worker at `match.stonehead.app`, with one Durable Object for each m
 | File | Holds |
 | --- | --- |
 | `server.ts` | The whole server |
+| `records.ts` | What is written down of each match, for the owner |
+| `matches.ts` | Asks these records |
 | `cloudflare.d.ts` | The few parts of Cloudflare's runtime that it uses |
 | `place.ts` | Stand-ins for the network, the storage and the time, for tests |
 | `probe.ts` | Asks the real server, and measures it |
@@ -134,9 +136,29 @@ The free plan has [100,000 requests, 13,000 GB-s, 100,000 written rows and 5 mil
 - [Pings](https://developers.cloudflare.com/durable-objects/platform/pricing/) are not charged and do not wake the object. For [a place near the players](https://developers.cloudflare.com/durable-objects/reference/data-location/#provide-a-location-hint) and for the count of new lines the docs name no price. A place is a wish, not a promise: `sam`, `afr` and `me` get the nearest place that has objects.
 - An empty room is deleted after an hour. For 30 days Cloudflare [can still restore it](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/#pitr-point-in-time-recovery-api).
 
+## Records
+
+Who plays, and who has played? `records.ts` writes it into a D1 database, `stonehead-records`. Nobody can read it but who has the login of the Cloudflare account.
+
+    node server/matches.ts              what goes on now, and the last matches
+    node server/matches.ts days         how many matches, names and minutes on each day
+    node server/matches.ts "SELECT …"   any other question
+
+| Table | Has |
+| --- | --- |
+| `rooms` | When it was made, began, ended and was last seen, `state`, the map, closed turns, how often games were not the same, and the version |
+| `people` | The name, the country that Cloudflare tells, the team (none for who watches), whether he is here, the usual ping and the one that 95 of 100 are not above, how often his line broke, and the turn in which he was out |
+
+- **States:** `waits`, `plays`, `over` once one team is left, and `left` when all have gone before that. The server does not know who has won. A match that plays is seen once in a minute. If that is longer ago, nobody plays there.
+- **What is never in there:** addresses, the chat, the secret `id` of a player, and the code of a room, because who knows it can come in.
+- **After 30 days it is deleted,** each night by the cron in `wrangler.json`. The page says at the name and in the room what we keep (`KEPT` in `app/windows/match/people.ts`). Who changes one of them has to change the others.
+- **A match never waits for it.** If the database does not answer, or its free day is used up, nothing is written and the match goes on.
+- **It costs** one write for the room and one for each person, in a minute. The free plan has [100,000 a day](https://developers.cloudflare.com/d1/platform/pricing/), which is 300 hours of matches between four.
+
 ## Test
 
     node --test server/server.test.ts      the server alone, with stand-ins
+    node --test server/records.test.ts     what is written down, with an SQLite in place of D1
     node server/probe.ts                   the real server, for half a minute
 
 ## Deploy
@@ -147,4 +169,4 @@ A page goes out with each merge, and the server only by hand. So each has to get
     npx wrangler@4.177.0 deploy --dry-run  only checks
     npx wrangler@4.177.0 deploy
 
-It needs `wrangler login` once. Matches that run should keep the old code until they end, for a day at most. That is best effort at Cloudflare: an object can start again earlier, with the new code. So the new code has to read what the old one has stored, or a deploy waits until an hour after the last match. After such a start the match jumps 3 to 13 seconds ahead. Wait a minute before you probe the new one. The logs of the Worker stay off in `wrangler.json`: the address of a line holds the secret `id`.
+It needs `wrangler login` once. The first deploy makes the database, and the first room its tables. Matches that run should keep the old code until they end, for a day at most. That is best effort at Cloudflare: an object can start again earlier, with the new code. So the new code has to read what the old one has stored, or a deploy waits until an hour after the last match. After such a start the match jumps 3 to 13 seconds ahead. Wait a minute before you probe the new one. The logs of the Worker stay off in `wrangler.json`: the address of a line holds the secret `id`.

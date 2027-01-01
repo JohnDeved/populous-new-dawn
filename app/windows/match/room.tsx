@@ -5,7 +5,7 @@ import { Button, Field, List, Row, SURE, Text, useSure, Window } from '../parts/
 import { Calm } from './calm.tsx'
 import { Land, Maps } from './land.tsx'
 import type { Given } from './match.ts'
-import { NAME, type People, WORDS } from './people.ts'
+import { KEPT, NAME, type People, WORDS } from './people.ts'
 import { gameOf, Speaker, Teams, TRIBES } from './teams.tsx'
 import css from './match.css?inline'
 
@@ -76,7 +76,7 @@ function Enter({ game, room, settings, isWrong, hasMods, onBack }: Given) {
             Mods rest in a match. The page loads again without them. Afterwards they come back.
           </Text>
         )}
-        <Row label={game.text(PLAYER_NAME)}>
+        <Row label={game.text(PLAYER_NAME)} hint={KEPT}>
           <Field
             value={name}
             onChange={value => {
