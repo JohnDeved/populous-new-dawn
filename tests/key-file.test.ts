@@ -411,6 +411,37 @@ test(
   }
 )
 
+test('own keys come back after a set was tried', { skip }, async () => {
+  const one = await mission()
+  const { sets, ownKeys } = one
+  const none = { shiftKey: false, ctrlKey: false, altKey: false, metaKey: false }
+  assert.ok(!sets.hasOwn)
+  sets.choose('Original and 1.5')
+  assert.ok(!sets.hasOwn, 'a set is nothing of his own')
+  sets.choose('W A S D')
+  const action = (name: string) => ownKeys.list().find(row => row.name === name)!.action
+  assert.ok(ownKeys.change(action('Blast'), { code: 'KeyX', key: 'x', ...none, ctrlKey: true }))
+  assert.ok(
+    ownKeys.change(action('Pause'), { code: 'KeyP', key: 'p', ...none, altKey: true }, true)
+  )
+  assert.ok(ownKeys.change('move forward', { code: 'Mouse5', key: 'Mouse5', ...none }))
+  const before = keysNow(one)
+  for (const name of sets.names) sets.choose(name)
+  assert.notDeepEqual(keysNow(one), before)
+  assert.deepEqual(sets.bringOwn(), [])
+  assert.deepEqual(keysNow(one), before)
+  assert.equal(sets.now, undefined)
+})
+
+test('a key that needs Shift and does not look at it has one meaning', { skip }, async () => {
+  const { sets, shown } = await mission()
+  const file = firstFile()
+  setKeys(file, [15], [{ key: 80, flags: 0x40 | 1 }])
+  setKeys(file, [227], [{ key: 82, flags: 1 | 8 }])
+  sets.open(writeFile(file))
+  assert.deepEqual([shown('Pause'), shown('Blast')], ['P', 'Shift+R'])
+})
+
 test('a set comes before the key of a mod, and says so', { skip }, async () => {
   for (const [name, free, letter] of [
     ['W A S D', 'Call to arms', 'B'],

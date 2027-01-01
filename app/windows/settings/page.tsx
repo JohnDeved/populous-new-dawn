@@ -91,7 +91,9 @@ export function SettingsPage(given: Given) {
             ))}
           </section>
         ))}
-        {page === CONTROLS && <Keys {...{ ownKeys, settings }} />}
+        {page === CONTROLS && (
+          <Keys {...{ ownKeys, settings }} draw={() => setCount(count => count + 1)} />
+        )}
         {page === GAME && onReport && (
           <section>
             <Heading>Help</Heading>
@@ -161,24 +163,24 @@ function Look({ settings, presets }: Pick<Given, 'settings' | 'presets'>) {
   )
 }
 
-/** What the hands of a player know: the camera, the keys and the speeds at once. */
+/** What the hands of a player know: the camera and the keys at once. */
 const HABITS = { Stonehead: false, 'Version 1.5': true } as const
-const SPEEDS = { 'drag speed': 1, 'move speed': 1, 'turn speed': 1, 'turn faster': false }
 function Habit({ settings, sets }: { settings: Settings; sets: KeySets }) {
   const [gone, setGone] = useState<readonly string[]>([])
   const [ours, theirs] = sets.names
   const isSame = (isOld: boolean) =>
     sets.now === (isOld ? theirs : ours) &&
     // Only 2D-HD has another one
-    (settings.get('2d-hd') === 'off' || settings.get('original camera') === isOld) &&
-    Object.entries(SPEEDS).every(([name, value]) => settings.get(name) === value)
+    (settings.get('2d-hd') === 'off' || settings.get('original camera') === isOld)
   const now = Object.entries(HABITS).find(([, isOld]) => isSame(isOld))?.[0] ?? OWN
   function choose(name: string) {
     const isOld = HABITS[name as keyof typeof HABITS]
-    if (isOld === undefined) return
+    if (isOld === undefined) {
+      if (now !== OWN) setGone(sets.bringOwn())
+      return settings.set('original keys', sets.isOriginal)
+    }
     setGone(sets.choose((isOld ? theirs : ours)!))
     settings.set('original camera', isOld)
-    for (const [speed, value] of Object.entries(SPEEDS)) settings.set(speed, value)
     // The last one draws the page with the new keys
     settings.set('original keys', isOld)
   }
@@ -186,11 +188,11 @@ function Habit({ settings, sets }: { settings: Settings; sets: KeySets }) {
     <>
       <Row
         label="Play as in"
-        hint="Camera, keys and speeds at once. Version 1.5 is the one of the community, with the camera of 1998."
+        hint="Camera and keys at once. Version 1.5 is the one of the community, with the camera of 1998."
       >
         <Dropdown
           value={now}
-          choices={[...Object.keys(HABITS), ...(now === OWN ? [OWN] : [])].map(
+          choices={[...Object.keys(HABITS), ...(now === OWN || sets.hasOwn ? [OWN] : [])].map(
             name => [name, name] as const
           )}
           onChange={choose}
@@ -201,10 +203,8 @@ function Habit({ settings, sets }: { settings: Settings; sets: KeySets }) {
   )
 }
 
-function Keys({ ownKeys, settings }: Pick<Given, 'ownKeys' | 'settings'>) {
-  const [, setCount] = useState(0)
-  // Another one may have got the key that was free
-  const draw = () => setCount(count => count + 1)
+/** `draw`: all anew. Another one may have got the key that was free, and the row at the top can say something else. */
+function Keys({ ownKeys, settings, draw }: Pick<Given, 'ownKeys' | 'settings'> & { draw(): void }) {
   const { sets } = ownKeys
   const groups = Map.groupBy(ownKeys.list(), ({ group }) => group ?? 'Keys of mods')
   const all = [...groups].map(([group, members]) => (
@@ -255,12 +255,14 @@ function Sets({ sets, settings, draw }: { sets: KeySets; settings: Settings; dra
       <Row label="Set of keys">
         <Dropdown
           value={now ?? OWN}
-          choices={[...names, ...(now ? [] : [OWN])].map(name => [name, name] as const)}
+          choices={[...names, ...(now && !sets.hasOwn ? [] : [OWN])].map(
+            name => [name, name] as const
+          )}
           onChange={name => {
-            if (name === OWN) return
-            const gone = sets.choose(name)
+            if (name === OWN && !now) return
+            const gone = name === OWN ? sets.bringOwn() : sets.choose(name)
             done()
-            setSaid(gone.length ? ['The set has taken these keys:', ...gone] : [])
+            setSaid(gone.length ? ['These keys are gone:', ...gone] : [])
           }}
         />
       </Row>

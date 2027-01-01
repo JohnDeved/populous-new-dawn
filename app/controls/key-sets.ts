@@ -22,6 +22,8 @@ import { firstOf, isSecond, rowOf, secondOf } from './second.ts'
  * has chosen.
  */
 const [FILE, SET] = ['key file', 'key set']
+/** And the keys that the player had made himself before he chose a set, as a file. */
+const KEPT = 'kept keys'
 
 /** `ShiftFlags` of a file: Shift, Ctrl, Alt, and any. */
 const MODIFIERS = [
@@ -178,6 +180,9 @@ function inWords({ key, flags }: FileKey): string | undefined {
   if (flags & ANY_FLAG) return ANY + place
   return [...MODIFIERS.filter(([, bit]) => flags & bit).map(([name]) => name), place].join('+')
 }
+/** Any is any, and what is needed is looked at. A file that somebody has written can say both. */
+const sensible = (flags: number) =>
+  flags & ANY_FLAG ? ANY_FLAG : flags & 0x3f & ~((flags & 7) << 3)
 const isLike = (a: FileKey, b: FileKey) => a.key === b.key && a.flags === b.flags
 /** One press would be for both. */
 const isClash = (a: FileKey, b: FileKey) =>
@@ -325,7 +330,9 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
       values: number[],
       take: (name: string, key: FileKey) => unknown
     ) => {
-      const keys = keysOf(file, values).filter(key => !isTwin(values, key))
+      const keys = keysOf(file, values)
+        .map(({ key, flags }) => ({ key, flags: sensible(flags) }))
+        .filter(key => !isTwin(values, key))
       // The file goes by the keys. So the one that it has from the start comes first
       const first = firstKeys(values)
       const isFirst = (key: FileKey) => first.some(one => isLike(one, key))
@@ -376,9 +383,19 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
     return more > 0 ? [...lines.slice(0, LINES), `And ${more} more`] : lines
   }
 
+  function nowOf(): string | undefined {
+    if (rows.isFirst) return rows.original ? ORIGINAL : WASD
+    try {
+      const [name, was] = JSON.parse(read(SET) ?? '[]') as string[]
+      return name && name in SETS && was === state() ? name : undefined
+    } catch {
+      return undefined
+    }
+  }
   function choose(name: string): string[] {
     const set = SETS[name]
     if (!set) return []
+    if (!nowOf()) write(KEPT, save())
     const away = actions.putAway(isOfMod)
     rows.original = set.original
     rows.reset()
@@ -392,14 +409,12 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
   return {
     names: Object.keys(SETS),
     get now() {
-      if (rows.isFirst) return rows.original ? ORIGINAL : WASD
-      try {
-        const [name, was] = JSON.parse(read(SET) ?? '[]') as string[]
-        return name && name in SETS && was === state() ? name : undefined
-      } catch {
-        return undefined
-      }
+      return nowOf()
     },
+    get hasOwn() {
+      return read(KEPT) !== null
+    },
+    bringOwn: () => open(read(KEPT) ?? '') ?? [],
     get isOriginal() {
       return rows.original
     },

@@ -414,7 +414,7 @@ The community plays with its own version 1.5 and the Matchmaker. What we know of
 | Alt + click on an own building: take it down, or stop that | the same in improved gameplay, with nothing in hand. And **Shift+K** for the one under the pointer, always |
 | Any resolution | View, 100 % to 200 % (2.6) |
 | Mouse speed | Drag speed, and Moving speed for the keys and the edge |
-| All of it at once | "Play as in" at the top of the page Controls: camera, keys and speeds |
+| All of it at once | "Play as in" at the top of the page Controls: camera and keys |
 | Two keys for one action | the small + on the page Controls |
 | Keys for all followers, all idle, and all of each kind | the page Controls, without keys at first |
 | Turning speed, and faster with Shift | two settings |
@@ -460,6 +460,8 @@ W, A, S, D, Q and E move the camera from the start. What the original has on the
 ### 5.3 Key sets and the key file of 1.5
 
 Set of keys on the page Controls changes all keys at once (`app/controls/key-sets.ts`): W A S D, the original, which 1.5 also begins with, and the letters beside W, A, S, D for spells, with or without the buttons at the side of a mouse. That last layout is the one of a 1.5 player whose file goes around.
+
+**Own** is what the player has made himself. The browser keeps it when he chooses a set, so a try costs nothing, and "Own" brings it back.
 
 **Save and Open** use `key_def.json` of 1.5 (`app/controls/key-file.ts`). [version-1.5.md](../../docs/version-1.5.md), 3, has its format and what the code of 1.5 does with it.
 

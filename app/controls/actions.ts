@@ -142,6 +142,7 @@ export class OwnActions extends Places<Action> implements Actions {
   private on = (wanted: string) =>
     wanted ? [...this.bound].find(([, { key }]) => shown(key) === shown(wanted)) : undefined
   private isUsed = (key: string) => key !== '' && (this.isTaken(key) || this.on(key) !== undefined)
+  isAtOnce = (name: string): boolean => this.bound.get(name)?.bound.atOnce ?? false
   isAlways = (name: string): boolean => this.bound.get(name)?.bound.always ?? false
 
   keys(): { action: string; name: string; key: string; second: string; group?: string }[] {

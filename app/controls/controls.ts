@@ -524,9 +524,16 @@ export function createControls(
   actions.add('find', (_, down) => void (down && find()))
   actions.bind('find', { label: 'Go to the selected', key: 'T', withShift: true, group: CAMERA })
   // As in version 1.5, but beside W, A, S and D the I is for statistics. What they do comes from app/windows/match
-  actions.bind('team chat', { label: 'Chat with your team', key: 'K', group: ALLIES })
+  // The chat opens at once, or the next letters would be keys of the game
+  actions.bind('team chat', {
+    label: 'Chat with your team',
+    key: 'K',
+    atOnce: true,
+    group: ALLIES,
+  })
   actions.bind('beacon', {
     label: 'Show your team a place',
+    atOnce: true,
     get key() {
       return keys.originalKeys ? 'I' : 'O'
     },
@@ -566,6 +573,7 @@ export function createControls(
       event.preventDefault()
       if (repeat || acting.has(place)) return
       const row = rowOf(action)
+      if (row === undefined && actions.isAtOnce(action)) return actions.get(action)?.(game, true)
       if (row === undefined) {
         acting.set(place, action)
         return pushAction(action)

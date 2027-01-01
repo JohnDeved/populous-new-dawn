@@ -128,6 +128,11 @@ export function TalkLayer(given: Given) {
     return () => removeEventListener('pointerup', shut)
   }, [types])
 
+  /** For the others, or for all. */
+  function turn() {
+    wasForTeam.current = !toTeam
+    setToTeam(!toTeam)
+  }
   function send() {
     // The line may be back in a moment
     if (!room.say(text, toTeam)) return
@@ -167,6 +172,10 @@ export function TalkLayer(given: Given) {
         onKeyDownCapture={event => {
           // Among the words of a Japanese keyboard it only closes their list
           if (event.key === 'Escape' && !isForWords(event)) setTypes(false)
+          else if (event.key === 'Tab' && hasTeam) {
+            event.preventDefault()
+            if (!event.repeat) turn()
+          }
           // The key that has opened it is still held
           else if (event.repeat && !text) event.preventDefault()
         }}
@@ -213,24 +222,15 @@ export function TalkLayer(given: Given) {
           </div>
         </div>
         {types && (
-          <div className="pop-line">
-            {hasTeam && (
-              <Button
-                onClick={() => {
-                  wasForTeam.current = !toTeam
-                  setToTeam(!toTeam)
-                }}
-              >
-                {toTeam ? 'Team' : 'All'}
-              </Button>
-            )}
+          <section className="pop-line">
+            {hasTeam && <Button onClick={turn}>{toTeam ? 'Team' : 'All'}</Button>}
             <Field
               value={text}
               placeholder={toTeam ? 'To your team' : game.text(486)}
               onChange={value => setText(value.slice(0, WORDS))}
               onEnter={send}
             />
-          </div>
+          </section>
         )}
       </div>
     </div>

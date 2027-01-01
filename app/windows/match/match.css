@@ -757,8 +757,15 @@
   }
   .pop-line {
     display: flex;
+    align-items: stretch;
     gap: calc(4 * var(--u));
-    > :last-child {
+    > .pop-button {
+      flex: none;
+      /* Both words have room, so the field stays where it is */
+      width: calc(62 * var(--u));
+      padding: 0;
+    }
+    > .pop-field {
       flex: 1;
       min-width: 0;
     }
