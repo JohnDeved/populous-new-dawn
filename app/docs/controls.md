@@ -411,14 +411,15 @@ The community plays with its own version 1.5 and the Matchmaker. What we know of
 | Extra mouse buttons as keys | Mouse4 and Mouse5 |
 | A key for each spell, each building and the Shaman | the page Controls, see above |
 | Deselect one, deselect five | **U**, **Shift+U** |
-| Alt + click on an own building: take it down, or stop that | the same in improved gameplay, with nothing in hand. And **K** for the one under the pointer, always |
+| Alt + click on an own building: take it down, or stop that | the same in improved gameplay, with nothing in hand. And **Shift+K** for the one under the pointer, always |
 | Any resolution | View, 100 % to 200 % (2.6) |
-| Mouse speed | Drag speed |
+| Mouse speed | Drag speed, and Moving speed for the keys and the edge |
+| All of it at once | "Play as in" at the top of the page Controls: camera, keys and speeds |
 | Two keys for one action | the small + on the page Controls |
 | Keys for all followers, all idle, and all of each kind | the page Controls, without keys at first |
 | Turning speed, and faster with Shift | two settings |
 | Key files that players give each other | the same files, 5.3 |
-| A beacon for the ally (I), a chat for the team only (K) | missing |
+| A chat for the team only (K), a beacon for the ally (I) | the same keys. Beside W, A, S and D the beacon is on **O**, because I is for statistics there. See [match.md](match.md) |
 
 **From other games,** and for both gameplays unless it says more:
 
@@ -464,7 +465,7 @@ Set of keys on the page Controls changes all keys at once (`app/controls/key-set
 
 - `FIRST` has the keys that 1.5 begins with. Without a file our keys go into these.
 - We read versions 16 and 17 and write 17, the only one that 1.5 takes today. So a file that goes around comes out as one that works again.
-- **What is in a file and not here stays in it,** such as the chat of a team. So does a key that could not be taken, until the player changes that action, or another one gets or loses the key. A file of today that nobody changes comes out byte by byte as it came in. `tests/key-file.test.ts` checks that.
+- **What is in a file and not here stays in it,** such as the key for a picture of the screen. So does a key that could not be taken, until the player changes that action, or another one gets or loses the key. A file of today that nobody changes comes out byte by byte as it came in. `tests/key-file.test.ts` checks that.
 - What we have and 1.5 has not stands behind it as `Stonehead`, where 1.5 does not look.
 - The page says which keys it could not take: a third one for the same action, one that two want, Esc, F5 and F11, and the buttons that click.
 - **Mods keep their keys,** unless the set or the file wants the same one. Then the page names them.
