@@ -679,7 +679,7 @@ export function createControls(
     }
     const { altKey, ctrlKey, shiftKey, detail } = event
     const isPlain = !ctrlKey && !shiftKey && isAtOnce(game)
-    const isDouble = detail === 2 && !altKey && clicked !== undefined
+    const isDouble = controls.doubleClick && detail === 2 && !altKey && clicked !== undefined
     click(
       button,
       true,
@@ -819,6 +819,7 @@ export function createControls(
     moveSpeed: 1,
     turnSpeed: 1,
     turnsFaster: false,
+    doubleClick: true,
     ownKeys,
     actions,
     get fingers() {

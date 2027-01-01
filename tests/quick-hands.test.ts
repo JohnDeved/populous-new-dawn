@@ -266,6 +266,19 @@ test('a double click takes all of his kind around him', { skip }, async () => {
   }
 })
 
+test('without the double click he alone stays chosen', { skip }, async () => {
+  const { controls, people, selected, click, pointAt } = await mission()
+  controls.doubleClick = false
+  const one = people().find(({ model }) => model === BRAVE)!
+  pointAt({ person: one.id, ground: { x: one.x, y: one.y } })
+  click(1)
+  click(2)
+  assert.deepEqual(
+    selected().map(({ id }) => id),
+    [one.id]
+  )
+})
+
 test(
   'a double click is two clicks for the Shaman, on land, and in the original gameplay',
   { skip },
