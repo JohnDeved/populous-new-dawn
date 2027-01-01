@@ -46,8 +46,8 @@ const [HAS_TARGET, NOTHING, PEOPLE] = [1, 0, 12]
 /** `pointer_tool`: a building. */
 const BUILDS = 7
 /**
- * Actions of the original that never want the key while the pointer is on an own building with no other in hand, or may
- * wait then: turn the one in hand, go to an alarm or end the flight over the land, end that to a reward, and leave.
+ * Actions of the original that do not want the key while it is for a building under the pointer: turn the one in hand,
+ * go to an alarm or end the flight over the land, end the flight to a reward, and leave.
  */
 const ELSEWHERE = [TURN, 89, 90, 91]
 /** The sound of a click that does something, and the ticks for which its target is marked. */
