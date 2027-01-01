@@ -3,6 +3,7 @@
  *
  *   node server/matches.ts              what goes on now, and the last matches
  *   node server/matches.ts days         how many matches, players and minutes on each day, by the clock of Greenwich
+ *   node server/matches.ts errors       which errors there were, and on what
  *   node server/matches.ts "SELECT …"   any other question
  *
  * It needs `wrangler login` once. `LOCAL=1` asks the database of `wrangler dev`.
@@ -11,9 +12,13 @@ import { execFileSync } from 'node:child_process'
 
 /** A match counts as one that runs as long as it was seen in these milliseconds. It writes once in a minute. */
 const LIVES = 150_000
-const WHO = `(SELECT group_concat(name || ' (' || coalesce(country, '?') || ', ' || coalesce(ping || ' ms, worst ' ||
-  worst, 'no ping') || CASE WHEN breaks THEN ', ' || breaks || ' breaks' ELSE '' END || ')', CASE WHEN 1 THEN ' | ' END)
-  FROM people WHERE room = rooms.id AND `
+/** In one line: name, country, how it ended, pings, and how well the game ran there. */
+const PERSON = `name || ' (' || coalesce(country, '?') || coalesce(', ' || how, '') ||
+  coalesce(', ' || ping || ' ms, worst ' || worst, '') || CASE WHEN breaks THEN ', ' || breaks || ' breaks' ELSE '' END ||
+  coalesce(', ' || machine, '') || coalesce(', ' || fps || ' fps, slow ' || low, '') ||
+  CASE WHEN behind THEN ', behind ' || behind || ' times' ELSE '' END ||
+  CASE WHEN errors THEN ', ' || errors || ' errors' ELSE '' END || ')'`
+const WHO = `(SELECT group_concat(${PERSON}, char(10)) FROM people WHERE room = rooms.id AND `
 const FIELDS = `map, ${WHO} team IS NOT NULL) AS players, ${WHO} team IS NULL) AS watch`
 const LENGTH = 'round((coalesce(ended, seen) - began) / 60000.0, 1) AS minutes'
 
@@ -36,25 +41,52 @@ const QUESTIONS: Record<string, [title: string, query: string][]> = {
        FROM rooms WHERE began IS NOT NULL ORDER BY rooms.began DESC LIMIT 20`,
     ],
   ],
+  errors: [
+    [
+      'Errors',
+      `SELECT rooms.began AS began, name, machine, errors, error, substr(version, 1, 9) AS version FROM people
+       JOIN rooms ON rooms.id = room WHERE errors > 0 ORDER BY rooms.began DESC LIMIT 50`,
+    ],
+  ],
   days: [
     [
       'Days',
-      `SELECT date(began / 1000, 'unixepoch') AS day, count(*) AS matches,
-       (SELECT count(DISTINCT name) FROM people JOIN rooms AS r ON r.id = room WHERE team IS NOT NULL AND
-       date(r.began / 1000, 'unixepoch') = date(rooms.began / 1000, 'unixepoch')) AS names,
-       round(sum(coalesce(ended, seen) - began) / 60000.0) AS minutes, sum(differs) AS differs
-       FROM rooms WHERE began IS NOT NULL GROUP BY day ORDER BY day DESC`,
+      `SELECT day, count(*) AS matches, names, round(sum(length) / 60000.0) AS minutes, sum(differs) AS differs FROM
+       (SELECT date(began / 1000, 'unixepoch') AS day, coalesce(ended, seen) - began AS length, differs FROM rooms
+        WHERE began IS NOT NULL) JOIN
+       (SELECT date(began / 1000, 'unixepoch') AS named, count(DISTINCT name) AS names FROM rooms JOIN people ON
+        room = rooms.id WHERE began IS NOT NULL AND team IS NOT NULL GROUP BY named) ON named = day
+       GROUP BY day ORDER BY day DESC`,
     ],
   ],
 }
 
 function ask(query: string): Record<string, unknown>[] {
   const where = process.env.LOCAL ? '--local' : '--remote'
-  const text = execFileSync(
-    'npx',
-    ['--yes', 'wrangler@4.177.0', 'd1', 'execute', 'RECORDS', where, '--json', '--command', query],
-    { cwd: import.meta.dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }
-  )
+  let text: string
+  try {
+    text = execFileSync(
+      'npx',
+      [
+        '--yes',
+        'wrangler@4.177.0',
+        'd1',
+        'execute',
+        'RECORDS',
+        where,
+        '--json',
+        '--command',
+        query,
+      ],
+      { cwd: import.meta.dirname, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
+    )
+  } catch (error) {
+    const { stdout = '', stderr = '' } = error as { stdout?: string; stderr?: string }
+    // The first room makes the tables
+    if (/no such table/.test(stdout + stderr)) return []
+    console.error(stderr || stdout)
+    process.exit(1)
+  }
   return (JSON.parse(text) as { results: Record<string, unknown>[] }[])[0]!.results
 }
 
@@ -71,5 +103,14 @@ for (const [title, query] of QUESTIONS[asked] ?? [['', asked]]) {
   const named = rows.map(row =>
     Object.fromEntries(Object.entries(row).map(([name, value]) => [name, shown(name, value)]))
   )
-  if (rows.length) console.table(named)
+  for (const { players, watch, ...row } of named) {
+    console.log(
+      Object.entries(row)
+        .map(([name, value]) => `${name} ${value ?? '-'}`)
+        .join(' | ')
+    )
+    for (const line of `${players ?? ''}`.split('\n').filter(Boolean)) console.log(`    ${line}`)
+    for (const line of `${watch ?? ''}`.split('\n').filter(Boolean))
+      console.log(`    watches: ${line}`)
+  }
 }

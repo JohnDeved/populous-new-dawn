@@ -31,7 +31,7 @@ function records() {
   return {
     db,
     rooms: () => all('SELECT * FROM rooms ORDER BY made'),
-    people: () => all('SELECT * FROM people ORDER BY number'),
+    people: () => all('SELECT * FROM people ORDER BY name'),
     get batches() {
       return batches
     },
@@ -163,4 +163,186 @@ test('after 30 days it is gone', async () => {
   await forget(kept.db)
   Date.now = now
   assert.deepEqual([kept.rooms(), kept.people()], [[], []])
+})
+
+test('it says how each one has ended, and how well it ran there', () => {
+  const kept = records()
+  const place = new Place(kept.db)
+  const { a, b } = begin(place)
+  a.say({ health: { on: 'Firefox 146, Windows', fps: 60, low: 31, behind: 1, errors: 0 } })
+  b.say({
+    health: { on: 'Safari 26, Mac', fps: 22.4, low: 9, behind: 3, errors: 2, error: 'room: x' },
+  })
+  answer(61, a, b)
+  const person = (name: string) => kept.people().find(one => one.name === name)!
+  const { machine, fps, low, behind, errors, error, how } = person('bob')
+  assert.deepEqual(
+    [machine, fps, low, behind, errors, error, how],
+    ['Safari 26, Mac', 22, 9, 3, 2, 'room: x', null]
+  )
+  // A reload begins to count anew, and nothing of before is lost
+  b.say({ health: { on: 'Safari 26, Mac', behind: 0, errors: 0, result: 'lost' } })
+  b.say({ leave: true })
+  answer(1, a)
+  a.say({
+    health: { on: 'Firefox 146, Windows', fps: 58, low: 30, behind: 1, errors: 0, result: 'won' },
+  })
+  a.say({ leave: true })
+  pass(4000)
+  assert.deepEqual([person('ann').how, person('bob').how], ['won', 'lost'])
+  assert.deepEqual([person('bob').behind, person('bob').error], [3, 'room: x'])
+})
+
+test('who leaves before the end has given up, and who is silent is gone', () => {
+  for (const [leaves, how] of [
+    [true, 'gave up'],
+    [false, 'gone'],
+  ] as const) {
+    const kept = records()
+    const { a, b } = begin(new Place(kept.db))
+    answer(5, a, b)
+    if (leaves) b.say({ leave: true })
+    answer(330, a)
+    assert.equal(kept.people().find(({ name }) => name === 'bob')!.how, how)
+  }
+})
+
+test('whatever a page says of itself, only what is wanted is written down', () => {
+  const kept = records()
+  const { a, b } = begin(new Place(kept.db))
+  for (const health of [
+    7,
+    null,
+    'x',
+    [],
+    { on: 5, fps: -1, low: NaN, errors: 1e12, result: 'king' },
+  ])
+    a.say({ health })
+  b.say({
+    health: { on: 'y'.repeat(900), error: `'); DROP TABLE people; --${'z'.repeat(900)}`, more: 1 },
+  })
+  answer(61, a, b)
+  const [ann, bob] = kept.people() as [Record<string, unknown>, Record<string, unknown>]
+  assert.deepEqual([ann.machine, ann.fps, ann.errors, ann.how], ['unknown', null, 9999, null])
+  assert.deepEqual([(bob.machine as string).length, (bob.error as string).length], [40, 160])
+})
+
+test('a room that never starts stays one, and keeps who was there', async () => {
+  const kept = records()
+  const place = new Place(kept.db)
+  const a = place.join('ann', { new: '1' }, 'DE')
+  pass(5000)
+  a.say({ leave: true })
+  a.gone()
+  pass(3_700_000)
+  await place.match.alarm()
+  const [room] = kept.rooms()
+  assert.deepEqual([room!.state, room!.began], ['left', null])
+  assert.ok((room!.ended as number) > (room!.made as number))
+  assert.deepEqual(
+    kept.people().map(({ name, here }) => [name, here]),
+    [['ann', 0]]
+  )
+})
+
+test('what comes right after an entry is written a moment later', () => {
+  const kept = records()
+  const place = new Place(kept.db)
+  const a = place.join('ann', { new: '1' })
+  a.say({ options: { map: 80 }, places: 2 })
+  pass(1000)
+  const b = place.join('bob')
+  pass(5000)
+  assert.deepEqual([kept.rooms()[0]!.map, kept.people().length], [80, 2])
+  a.say({ leave: true })
+  a.gone()
+  pass(500)
+  b.say({ leave: true })
+  b.gone()
+  pass(5000)
+  assert.ok(kept.people().every(({ here }) => here === 0))
+})
+
+test('the end is a time of day, also when the clock has stood', () => {
+  const kept = records()
+  const place = new Place(kept.db)
+  const { a, b } = begin(place)
+  answer(60, a, b)
+  for (const one of [a, b]) one.gone()
+  pass(1_800_000)
+  const [c, d] = ['ann', 'bob'].map(name => place.join(name, { played: '1' })) as [Page, Page]
+  answer(10, c, d)
+  d.say({ leave: true })
+  answer(5, c)
+  const [room] = kept.rooms()
+  const length = ((room!.ended as number) - (room!.began as number)) / 1000
+  assert.ok(length > 1860 && length < 1880, `${length}`)
+  // Who only looks at a match that stands does not make it play
+  const other = records()
+  const still = new Place(other.db)
+  const { a: e, b: f } = begin(still)
+  answer(60, e, f)
+  for (const one of [e, f]) one.gone()
+  pass(1_800_000)
+  const { seen } = other.rooms()[0]!
+  still.join('cat', { watch: '1' })
+  pass(5000)
+  assert.equal(other.rooms()[0]!.seen, seen)
+})
+
+test('nobody gets what belongs to another one, also after a sleep', () => {
+  const kept = records()
+  const place = new Place(kept.db)
+  const a = place.join('ann', { new: '1' }, 'DE')
+  const guest = place.join('guest', {}, 'US')
+  guest.say({ trip: 900 })
+  pass(5000)
+  guest.say({ leave: true })
+  guest.gone()
+  pass(5000)
+  place.wake()
+  const b = place.join('bob')
+  b.say({ trip: 40 })
+  // He watches first, and keeps his country on the way to a seat
+  const c = place.join('cat', { watch: '1' }, 'FR')
+  c.say({ team: 9 })
+  pass(5000)
+  const person = (name: string) => kept.people().find(one => one.name === name)!
+  assert.deepEqual([person('bob').worst, person('bob').country], [40, null])
+  assert.deepEqual([person('guest').worst, person('cat').country], [900, 'FR'])
+  assert.ok(person('cat').team !== null)
+  void a
+})
+
+test('breaks are added up over a restart, and a sleep alone writes nothing', () => {
+  const kept = records()
+  const place = new Place(kept.db)
+  const { a } = begin(place)
+  const back = () => place.join('bob', { played: '1' })
+  for (let i = 0; i < 2; i++) {
+    const page = back()
+    answer(2, a, page)
+  }
+  answer(60, a)
+  place.restart()
+  const [c, d] = [place.join('ann', { played: '1' }), back()]
+  answer(61, c, d)
+  const before = kept.people().find(({ name }) => name === 'bob')!.breaks as number
+  assert.ok(before >= 2)
+  d.gone()
+  const again = back()
+  answer(61, c, again)
+  assert.equal(kept.people().find(({ name }) => name === 'bob')!.breaks, before + 1)
+  const other = records()
+  const room = new Place(other.db)
+  const e = room.join('ann', { new: '1' })
+  pass(5000)
+  const { batches } = other
+  for (let i = 0; i < 20; i++) {
+    room.wake()
+    e.say({ trip: 20 + 5 * i })
+    e.say({ chat: 'x' })
+    pass(60_000)
+  }
+  assert.equal(other.batches, batches)
 })

@@ -30,7 +30,18 @@ import {
   type State,
 } from 'cloudflare:workers'
 import { ALLOWED } from '../bridge/match-orders.ts'
-import { forget, type Lines, measure, type Person, write } from './records.ts'
+import type { Health } from '../app/match/health.ts'
+import {
+  forget,
+  healthOf,
+  type How,
+  keyOf,
+  type Lines,
+  measure,
+  type Person,
+  type State as Stage,
+  write,
+} from './records.ts'
 
 const SECOND = 12 // turns
 const LENGTH = 1000 / SECOND // milliseconds of a turn
@@ -203,6 +214,12 @@ export default {
   },
 }
 
+/** Of somebody, for the records. `out`: the turn. */
+interface About extends Lines {
+  out?: number
+  how?: How
+  health?: Health
+}
 /** `RECORDS`: without it nothing is written down. */
 interface Env {
   RECORDS?: Database
@@ -242,10 +259,13 @@ export class Match extends DurableObject<Env> {
   private readonly left = new Map<string, { many: number; at: number }>()
 
   /** For the records: what we know of the line of each one, by his number, and when he was out. */
-  private readonly about = new Map<number, Lines & { out?: number }>()
+  private readonly about = new Map<string, About>()
   private differs = 0
-  /** What is written down there, and when that was. */
+  /** When it was decided, or the last one had gone. */
+  private ended = 0
+  /** What is written down there, and when that was. Later: something new comes too soon after that. */
   private noted = { what: '', urgent: '', at: 0 }
+  private later: ReturnType<typeof setTimeout> | undefined
 
   constructor(ctx: State, env: Env) {
     super(ctx, env)
@@ -268,6 +288,11 @@ export class Match extends DurableObject<Env> {
       if (!this.room.playing && !hasLine) this.waitFor(player.id, BREAKS)
     }
     this.watchAway()
+    if (!env.RECORDS || !this.room.record) return
+    try {
+      // All of that was written down before the sleep
+      this.noted = { ...this.newsOf(this.everybody(), this.stateOf()), at: 0 }
+    } catch {}
   }
 
   /**
@@ -298,6 +323,9 @@ export class Match extends DurableObject<Env> {
     const whose = this.enter(id, ask)
     if (typeof whose === 'string') this.refuse(ours, whose)
     else {
+      // The new line can be here before the old one is known to be gone
+      const back = this.room!.seats[this.seatOf(id)]
+      if (back && this.lines(id).length) this.broke(back)
       for (const old of this.lines(id)) this.refuse(old, 'again')
       const country = request.headers.get('CF-IPCountry')?.slice(0, 2)
       ours.serializeAttachment({
@@ -470,7 +498,7 @@ export class Match extends DurableObject<Env> {
   private measured(line: Line, trip: number) {
     const whose = whoseIs(line)!
     const rounded = Math.min(Math.max(Math.round(trip / 5) * 5, 0), 9995)
-    if (this.room?.record) measure(this.aboutOf(this.numberIn(whose)), rounded)
+    if (this.room?.record) measure(this.aboutOf(whose.id), rounded)
     if (whose.trip === rounded) return
     line.serializeAttachment({ ...whose, trip: rounded } satisfies Whose)
     this.trips ??= setTimeout(() => {
@@ -525,9 +553,14 @@ export class Match extends DurableObject<Env> {
       this.sendTeam(player, { beacon: said.beacon, from: seat })
     if (said.leave) {
       this.forget(id)
-      if (seat >= 0) return this.leave(seat)
+      if (seat >= 0) return this.leave(seat, 'gave up')
       for (const line of this.lines(id)) line.serializeAttachment({ id } satisfies Whose)
       return this.tell()
+    }
+    if (playing && player && said.health !== undefined && room.record) {
+      const health = healthOf(said.health)
+      if (health) this.aboutOf(id).health = health
+      return this.note()
     }
     if (playing) return
     if ('updates' in said) this.update(id, said.updates === true)
@@ -642,10 +675,10 @@ export class Match extends DurableObject<Env> {
       const [line] = this.lines(id)
       // He updates
       if (!line || !seats.slice(0, places).includes(null) || !may()) return false
-      const { watches: name, number, trip, version, time, since } = whoseIs(line)!
+      const { watches: name, number, trip, version, time, since, country } = whoseIs(line)!
       const who = { id, number: number!, version: version ?? this.room!.version, time }
       if (!name || !this.sit({ ...who, name }, to, side)) return false
-      line.serializeAttachment({ id, trip, since } satisfies Whose)
+      line.serializeAttachment({ id, trip, since, country } satisfies Whose)
       return true
     }
     const isAlone = seats.every(one => one === player || one?.team !== player.team)
@@ -710,13 +743,16 @@ export class Match extends DurableObject<Env> {
         line.serializeAttachment({ ...whoseIs(line)!, watches: name } satisfies Whose)
   }
 
-  private leave(seat: number) {
+  private leave(seat: number, how: How = 'gone') {
     const { room } = this
     if (room!.playing) {
       if (room!.seats[seat]!.out) return
       this.order(seat, GONE)
       room!.seats[seat]!.out = true
-      this.aboutOf(room!.seats[seat]!.number).out ??= this.turn
+      const about = this.aboutOf(room!.seats[seat]!.id)
+      about.out ??= this.turn
+      // The last ones only close the page of a match that is over
+      if (!this.decided) about.how ??= how
     } else {
       room!.seats[seat] = null
       this.changed()
@@ -752,8 +788,7 @@ export class Match extends DurableObject<Env> {
   private lost(id: string, whose?: Whose) {
     if (!this.room) return
     const player = this.room.seats[this.seatOf(id)]
-    if (this.room.playing && player && !player.out && !this.decided)
-      this.aboutOf(player.number).breaks++
+    if (player) this.broke(player)
     if (!this.room.playing && (whose?.watches || this.seatOf(id) >= 0)) {
       this.waitFor(id, BREAKS)
       if (whose?.watches) Object.assign(this.awayOf(id)!, whose)
@@ -785,7 +820,8 @@ export class Match extends DurableObject<Env> {
     if (next > Date.now()) return this.ctx.storage.setAlarm(next)
     // Only spectators can still be here
     for (const line of this.lines()) this.refuse(line, 'gone')
-    this.note(true, at || next - KEEP)
+    this.ended ||= at || Date.now()
+    this.note(true, true)
     this.room = undefined
     await this.ctx.storage.deleteAll()
   }
@@ -824,6 +860,7 @@ export class Match extends DurableObject<Env> {
     const turn = ++this.turn
     if (isDecided && !this.decided) {
       this.decided = turn
+      this.ended = Date.now()
       this.note()
     }
     if (turn % MINUTE === 0) this.note(true)
@@ -913,59 +950,97 @@ export class Match extends DurableObject<Env> {
     }
   }
 
-  private aboutOf(number: number) {
-    const found = this.about.get(number) ?? { trips: [], breaks: 0 }
-    this.about.set(number, found)
+  private aboutOf(id: string) {
+    const found = this.about.get(id) ?? { trips: [], breaks: 0 }
+    this.about.set(id, found)
     return found
   }
-  private numberIn({ id, number }: Whose) {
-    return number ?? this.room!.seats[this.seatOf(id)]?.number ?? -1
+  /** His line has ended while he plays. */
+  private broke({ id, out }: Player) {
+    if (this.room!.playing && !out && !this.decided) this.aboutOf(id).breaks++
+  }
+  /** All who are here or have a seat, as the records have them. */
+  private everybody(isOver = false): Person[] {
+    const { seats, record } = this.room!
+    const person = (id: string, name: string, team?: number) => {
+      const [line] = this.lines(id)
+      const { out, how, health, ...lines } = this.aboutOf(id)
+      const here = line !== undefined && !isOver
+      const country = line && whoseIs(line)!.country
+      const key = keyOf(record!.id, id)
+      return { key, name, team, country, here, out, how: health?.result ?? how, lines, health }
+    }
+    return [
+      ...seats.flatMap(one => (one ? person(one.id, one.name, one.team) : [])),
+      ...this.watchers().map(one => person(one.id, one.watches!)),
+    ]
+  }
+  /** What makes a new entry, and what of it at once. */
+  private newsOf(people: Person[], state: Stage) {
+    const { map } = this.room!.options as { map?: unknown }
+    const who = people.map(({ key, name, team, here, out, how }) => [
+      key,
+      name,
+      team,
+      here,
+      out,
+      how,
+    ])
+    return { what: JSON.stringify([state, map, who]), urgent: state }
+  }
+  private stateOf(isOver = false): Stage {
+    if (this.room!.playing && this.decided) return 'over'
+    return isOver ? 'left' : this.room!.playing ? 'plays' : 'waits'
   }
   /**
-   * For the records, when somebody comes or goes, when a match begins or is decided, and once in a minute. `ended`:
-   * nobody has been here since then. A match never waits for it, and never hears that it did not work.
+   * For the records, when somebody comes or goes, when a match begins or is decided, and once in a minute. `isOver`:
+   * nobody is here any more. A match never waits for it, and never hears that it did not work.
    */
-  private note(always = false, ended?: number) {
+  private note(always = false, isOver = false) {
+    try {
+      this.writeDown(always, isOver)
+    } catch {}
+  }
+  private writeDown(always: boolean, isOver: boolean) {
     const { room, env } = this
     if (!env.RECORDS || !room?.record) return
-    const { playing, seats, record, version } = room
-    const { map } = room.options as { map?: unknown }
-    const person = (number: number, name: string, id: string) => {
-      const [line] = this.lines(id)
-      const { out, ...lines } = this.aboutOf(number)
-      const country = line && whoseIs(line)!.country
-      return { number, name, country, here: line !== undefined && ended === undefined, out, lines }
+    const [people, state] = [this.everybody(isOver), this.stateOf(isOver)]
+    const news = this.newsOf(people, state)
+    if (!always && news.what === this.noted.what) return
+    const wait = this.noted.at + SOON - Date.now()
+    if (!always && wait > 0 && news.urgent === this.noted.urgent) {
+      this.later ??= setTimeout(() => {
+        this.later = undefined
+        if (this.room) this.note()
+      }, wait)
+      return
     }
-    const people: Person[] = [
-      ...seats
-        .flatMap(one => one ?? [])
-        .map(one => ({ ...person(one.number, one.name, one.id), team: one.team })),
-      ...this.watchers().map(one => person(one.number!, one.watches!, one.id)),
-    ]
-    const isOver = playing && this.decided > 0
-    const state =
-      !playing && ended === undefined ? 'waits' : isOver ? 'over' : ended ? 'left' : 'plays'
-    const urgent = `${state} ${playing}`
-    const what = JSON.stringify([
-      urgent,
-      map,
-      people.map(({ number, name, team, here, out }) => [number, name, team, here, out]),
-    ])
-    const { noted } = this
-    const isSoon = Date.now() - noted.at < SOON && urgent === noted.urgent
-    if (!always && (what === noted.what || isSoon)) return
-    this.noted = { what, urgent, at: Date.now() }
+    clearTimeout(this.later)
+    this.later = undefined
+    this.noted = { ...news, at: Date.now() }
+    const { map } = room.options as { map?: unknown }
+    const { id, made, began } = room.record
+    const begins = state === 'plays' && this.turn === 0
     const entry = {
-      ...record,
-      ended: isOver ? record.began! + this.decided * LENGTH : ended,
+      id,
+      made,
+      began,
       state,
-      map: typeof map === 'number' ? map : undefined,
-      turns: this.turn,
-      differs: this.differs,
-      version,
+      begins,
       people,
-    } as const
+      ended: this.ended || undefined,
+      // A match whose clock stands is not seen, whoever looks at it
+      isSeen: state === 'waits' || begins || this.timer !== undefined,
+      map: typeof map === 'number' ? map : undefined,
+      // An object that is built again stands at a turn that nobody has played
+      turns: this.began ? this.turn : 0,
+      differs: this.differs,
+      version: room.version,
+    }
     this.ctx.waitUntil(write(env.RECORDS, entry).catch(() => {}))
+    // Those are in there now, and the next ones are added to them
+    this.differs = 0
+    for (const one of this.about.values()) one.breaks = 0
   }
 
   private seatOf(id: unknown) {
