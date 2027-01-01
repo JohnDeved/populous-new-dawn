@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { isBuilt, isPacked, readProgram } from '../bridge/built.ts'
 import { Clock, SHOW_TURN } from '../bridge/clock.ts'
 import { Game } from '../bridge/game.ts'
-import { Match } from '../bridge/match.ts'
+import { Match, TOO_FAR } from '../bridge/match.ts'
 import type { MatchFile } from '../bridge/match-file.ts'
 import type { MatchPlan } from '../bridge/match-start.ts'
 import { sumOf } from '../bridge/match-sum.ts'
@@ -354,8 +354,12 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
       const play = match['playCertain'].bind(match)
       match['playCertain'] = () => {
         // It tells the attack groups of the turn before first
-        // So far from the picture, or from the last closed turn, that the match leaves its sounds out
-        if (match['isTooFar'](match.certainTurn)) this.silent.add(match.certainTurn)
+        // The match leaves the sounds of this turn out. It needs a reason that is seen here too, or nobody would find
+        // a mistake in its own rule: far from the picture or from the last closed turn, or the picture jumps
+        const turn = match.certainTurn
+        const far = Math.max(Math.abs(match.turn - turn), match.closed - turn)
+        const mayBe = far > TOO_FAR || match['jumps'](Date.now())
+        if (mayBe && match['isTooFar'](turn)) this.silent.add(turn)
         play()
         compare(match, stateOf(game), seat)
       }
