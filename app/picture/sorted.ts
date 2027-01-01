@@ -793,6 +793,7 @@ export function createCaster(
   return material
 }
 
+/** `people` gives the entries if they are not in the buffer, and then all are finished pictures of people. */
 export function createMaterial(
   banks: Banks,
   half: Node<'vec2'>,
@@ -802,8 +803,7 @@ export function createMaterial(
   shaded: SortedDrawing['shade'],
   world?: Lit,
   finished?: Finished,
-  read = inBuffer,
-  people = false
+  people?: () => Entry
 ): NodeMaterial {
   const [uv, look] = [varying(vec2(0)), varying(vec4(0))]
   /** Place on the flat world, distance from the eye and kind of light. */
@@ -818,7 +818,7 @@ export function createMaterial(
   const bounds = margin && varying(vec4(0))
   const material = new NodeMaterial()
   material.vertexNode = Fn(() => {
-    const entry = read()
+    const entry = people ? people() : inBuffer()
     const { places, middle, source, look: given } = entry
     const kind = given.w
     let isQuad = kind.lessThan(TILE_KIND).or(kind.equal(STRIP))

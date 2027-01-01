@@ -34,8 +34,6 @@ static bool wants_builder(const Object &plan) {
   return !building || building->building_state == BuildingState::damaged;
 }
 
-static PackedCell corner_of(const Object &object) { return object.position.point().half_cell().corner().packed(); }
-
 static Object *find_site(const Object &person) {
   const i32 reach = is_computer(person) ? far : near;
   for (Object *o = objects_active; o; o = o->next) {
@@ -56,8 +54,9 @@ static Object *find_hut(const Object &person) {
 }
 
 static bool may_enter_hut(const Object &person) {
-  return is_computer(person) && (!game_state.has(GameFlag::only_braves_enter_huts) ||
-                                 person.person_model == PersonModel::brave || person.person_model == PersonModel::shaman);
+  return is_computer(person) &&
+         (!game_state.has(GameFlag::only_braves_enter_huts) || person.person_model == PersonModel::brave ||
+          person.person_model == PersonModel::shaman);
 }
 
 static bool walks_home(Object &person) {

@@ -740,7 +740,6 @@ def orders(s):
         s.call('cancel_invalid_orders')
 
 
-
 def targets(s):
     """Many people of all tribes close together, with fights, buildings and plans, and some who choose whom to attack."""
     begin(s)

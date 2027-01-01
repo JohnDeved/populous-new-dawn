@@ -18,7 +18,7 @@
 import { Clock, SHOW_TURN, type Tick } from '../bridge/clock.ts'
 import { demoEnds, endList, FIRST_DEMO, nextDemo, showsDemo } from '../bridge/demo.ts'
 import { startCampaign } from '../bridge/campaign.ts'
-import { type Game, MOST_OBJECTS } from '../bridge/game.ts'
+import type { Game } from '../bridge/game.ts'
 import { CREDITS, landOf, LEVELS, MENUS, PLAYING, STAR_MAP } from '../bridge/situation.ts'
 import type { Controls, Files, Part } from './parts.ts'
 
@@ -201,7 +201,7 @@ export function createFlow(needs: Needs): Flow {
     }
     another = false
     // A crowd is shown a tick later, so that there are always some pictures between a turn and its places
-    const late = game.objects === MOST_OBJECTS ? game.tickLength : 0
+    const late = game.isCrowd ? game.tickLength : 0
     clock = new Clock(Math.floor(1000 / globals.turns_per_second), late)
   }
 

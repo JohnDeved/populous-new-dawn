@@ -616,43 +616,31 @@ Models turn by `x' = x cos + z sin`, `z' = z cos - x sin` with the object's angl
 
 CPU per picture for people, measured in Node while other work ran [T]: 500 people 0.05 ms, 5,000 people 0.4 ms, 20,000 people 1.4 ms.
 
-The pixel work is small: two texture reads for land, one for models, five for people. So the resolution decides, not the number of people. If a laptop is too slow, lower the world's resolution first.
+The pixel work is small: two texture reads for land, one for models and for people. So the resolution decides, not the number of people. If a laptop is too slow, lower the world's resolution first.
 
-**Thousands of people.** `?crowd=4000` shows them in a battle, and the speed test has scenes with 1,000, 2,000 and 4,000 more, and in 2D-HD with 8,000 and 14,000. A person is one entry of the sorted list, with his shadow and clothes, see `finished.ts`. Before he was three to five. Mission 25 with 4,000 more people on an Apple M5 at 1920 x 1080, in ms:
+**Thousands of people.** `?crowd=4000` shows them in a battle, and the speed test has scenes with 1,000, 2,000 and 4,000 more, and in 2D-HD with 8,000 and 14,000. A person is one entry of the sorted list, with his shadow and clothes, see `finished.ts`, or is placed by the card, see below. The time grows in a straight line with the people in view. While they fight, 2D-HD at 120 pictures a second and 2560 x 1440 takes an M5 so many ms of the processor for a picture, and misses none:
 
-| | Processor, still picture | Card | Sent to the card | One turn |
-| --- | ---: | ---: | ---: | ---: |
-| Original, 4,286 people, layers | 1.89 | 1.36 | 1,270 KB | 1.1 to 1.9 |
-| Original, 4,286 people, one picture each | 1.33 | 0.93 | 830 KB | the same |
-| 2D-HD, the same people | 2.4 | 2.7 | 1,320 KB | the same |
-
-With a processor that is slowed down five times (the developer tools of Chromium) the original's look has 139 pictures a second there if no screen limits it, and 2D-HD 48. Without the crowd these are 371 and 120. The time grows in a straight line with the people in view. At 120 pictures a second and 2560 x 1440 an M5 misses none: in 2D-HD the processor needs 2.7 ms for a picture, 1.5 of them without the crowd, and at most 7.9 in the picture after a turn.
-
-**With the places worked out by the card** (next list, first point), 2D-HD at 120 pictures a second and 2560 x 1440 on an M5, in ms of the processor:
-
-| More people | All pictures | Most of them | With a turn | Slowest |
+| More people | All pictures | The middle one | With a turn | Slowest |
 | ---: | ---: | ---: | ---: | ---: |
-| 0 | 1.6 | 1.5 | 2.2 | 3.4 |
-| 4,000 | 2.2 | 1.9 | 3.1 | 5.5 |
-| 8,000 | 2.8 | 2.4 | 3.8 | 6.6 |
-| 14,000 | 3.4 | 2.9 | 4.5 | 8.6 |
+| 0 | 1.9 | 1.8 | 2.5 | 3.6 |
+| 4,000 | 3.0 | 2.9 | 3.9 | 6.8 |
+| 8,000 | 3.8 | 3.7 | 5.3 | 9.9 |
+| 14,000 | 4.5 | 4.5 | 6.6 | 9.4 |
 
-None was missed. The Mac was busy with other work then.
-
-**On a slow computer,** a processor slowed down five times and a screen with 60 pictures a second at 1920 x 1080, the original's look with 4,000 more people misses hardly any: 8 of 239 pictures take longer than they may. Those with a turn take 13 ms. 2D-HD on its highest level takes 16 to 18 ms for a picture there, 11 of them without the crowd, so it does not keep up.
+**On a slow computer,** a processor slowed down five times (the developer tools of Chromium) and a screen with 60 pictures a second at 1920 x 1080, a battle with 4,000 more people takes 14 ms for a picture in the original's look, and 75 of 239 pictures take longer than they may. 2D-HD on its highest level takes 17 ms with 2,000 more, 11 of them without the crowd, so it does not keep up.
 
 **What a crowd must not do in each picture:**
 
 - **The card places the plain people** (`walkers.ts`) when the crowd is whole. It gets where each of them is and where he goes, and works out place, size and depth between two turns by itself. So in most pictures the processor only looks whether all are still plain. After a tick they get the pictures of their next step, and only after a turn, or when somebody was selected, or the camera turned, zoomed or came to another cell, is the list made and sorted anew. They write their depth, so what is painted later stays behind them. Where one stands before a tree or a sail, the edge of his outline can show the land in place of that, one pixel wide: about a thousandth of all pixels. **In a whole crowd the things around the camera are only gathered after a turn or in another cell,** not after each tick. While the engine is a turn ahead, which lasts up to two ticks, people are seen as they were, who is gone is nothing, and who is new comes with the turn. Only what a click makes between two turns, such as a plan, is there at once. So the list is made once in a turn, and not in the picture that has the turn of the engine in it. Who asks for `Things.frame`, such as the pointer, has the places worked out for him then. `tests/walkers.test.ts` compares all with the sorted list. Exact pictures, a held key for life bars, and smaller crowds use the sorted list.
 - **Most people are only their picture,** without lights, marks or a selection. `plain.ts` remembers the place of that in `Finished` for as long as they wear the same, and looks up each step of their walk. So between two ticks only their places are new. `tests/plain.test.ts` compares this with the long way, number by number.
 - **Cells where only footprints are new** wait in a line of their own (`Painter.tread`): 1,200 in a second, in a crowd 300, and in 2D-HD no more than a twentieth of the time. Of a known cell only the rows with new marks are looked at, and more than four marks on a texel look the same. In 2D-HD the materials of a cell are only made anew when a quarter of its footprints is new (`Footprints.wears`): a path wears slowly.
-- **Three times in a turn** is enough for the dots of the small map, and with more than 800 people around the camera for the trails in the grass (`Things.beat`). With 60 pictures a second or more that never falls on the one after a turn. While the camera moves, the card shifts the dots.
+- **Three times in a turn** is enough for the dots of the small map, and with more than 800 people around the camera for the trails in the grass (`Things.beat`). In a whole crowd it is once. With 60 pictures a second or more that never falls on the one after a turn. While the camera moves, the card shifts the dots.
 
 **Turns in parts.** With a crowd a turn is not played in one picture: a tick plays the first part, and each picture until the next tick another (`Game.goOn`). A crowd is shown a tick later than all else, so there is always time for that. And `Things.beat` comes early in the shown turn, because the engine works on the next one from its middle on.
 
-**Turns.** With 4,000 more people of one tribe in mission 25 a turn takes about 2 ms on an M5, and the dearest 3.5. Before, all Braves who had come to rest together looked for work in the same turn, which took 10 ms (`find_idle_work`, see `engine/README.md`). Who looks for a place to rest asks first who rests in a cell already, and only then how the ground is there: with 6,800 more people that made a turn 1.9 ms long in place of 2.7. Most of the rest is people looking for enemies around them.
+**Turns.** With 4,000 more people of one tribe in mission 25 a turn takes about 2 ms on an M5, and the dearest 3.5. With 14,000 who fight it takes 5.5. Most of it is people looking for enemies around them. Braves who have come to rest together do not all look for work in the same turn (`find_idle_work`, see `engine/README.md`). Who looks for a place to rest asks first who rests in a cell already, and only then how the ground is there, which is much cheaper.
 
-**Nearly all fight.** In the original 800 orders, 2,000 objects and the search for a place limit a battle. A crowd has 6,552 more orders, and who sees enemies from the same cell shares one. Each fight, shot and body is an object, so there is room for 24,575. Of 14,000 people on the field of mission 16 about 10,300 are in a fight or meet somebody after two seconds (77 %), and most others shoot or go there. Before the shared orders and the larger room it was 2,900. After ten seconds half of them have fallen, and after half a minute the battle is over. Whom somebody attacks is chosen without sorting all whom he sees (`select_combat_target`), and in a crowd he looks from the middle outward and stops after 20. There full cells are remembered for a turn too, and only some of those who go after an enemy by themselves get a new route in each turn. With 14,000 more a turn takes 5.5 ms at the height of the battle, and a picture in 2D-HD 4.9 to 5.2 ms on an M5, at most 11 to 13, with none missed at 120 a second. With most people standing it was 3.7. On a slow computer, as above, 2D-HD with 2,000 more needs 17 ms for a picture, and the original's look with 4,000 more 14 ms. There 75 of 239 pictures take longer than they may.
+**Nearly all fight.** In the original 800 orders, 2,000 objects and the search for a place limit a battle. A crowd has 6,552 more orders, and who sees enemies from the same cell shares one. Each fight, shot and body is an object, so there is room for 24,575. Of 14,000 people on the field of mission 16 about 10,300 are in a fight or meet somebody after two seconds (77 %), and most others shoot or go there. After ten seconds half of them have fallen, and after half a minute the battle is over. Whom somebody attacks is chosen without sorting all whom he sees (`select_combat_target`), and in a crowd he looks from the middle outward and stops after 20. There full cells are remembered for a turn too, and only some of those who go after an enemy by themselves get a new route in each turn.
 
 **What people lose in a crowd** (`Things.crowd`: it begins with 800 people around the camera, is whole from 1,200 on, and comes and goes within a second):
 
@@ -682,7 +670,7 @@ The button "Speed test", or `?speedtest` in the address, loads the page anew and
 | --- | --- |
 | Original | Mission 25 with the largest army and towns, 408 people and 857 objects at the start: the town, the coast, a flight, a battle of 320 more people, nine large spells, the high view, and the same place without more people and with crowds of 1,000, 2,000 and 4,000 |
 | Ultra | the town once more |
-| 2D-HD | a day in mission 10 on High, Medium and Low; the same in flight, close up, as a planet, and with the zoom going all the way; a meadow; low sun over water; desert, storm, snow with unseen land, a sea of lava and night in lands of their own; in mission 25 the town, the battle at sunset, the same crowds, and the spells at night |
+| 2D-HD | a day in mission 10 on High, Medium and Low; the same in flight, close up, as a planet, and with the zoom going all the way; a meadow; low sun over water; desert, storm, snow with unseen land, a sea of lava and night in lands of their own; in mission 25 the town, the battle at sunset, the same crowds and two of 8,000 and 14,000, and the spells at night |
 
 - **Each scene begins with a fresh mission,** and with the state of the engine as it was before the first scene. So it is the same whatever was played before it: the engine takes something over from one mission to the next, and a battle after another battle would go another way. The first six seconds of the mission pass unseen, because mission 25 fills the world with 600 effects then, and there would be no room for the battle. The look, the hour and the weather are set by the scene, all other settings of the picture have their standard. The player's own are not touched.
 - **All pixels:** the world resolution is 100 % and there is no frame limit, so reports of any two versions can be compared. Four scenes, "HD auto day" and so on, are played once more with the resolution "Auto": what players get. The table says the resolution of each.

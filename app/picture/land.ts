@@ -63,16 +63,16 @@ const FOOTPRINT = 0x100
  * at 60 pictures a second. The original paints 150 in each of its pictures (004be330).
  */
 const [PAINTED, FASTER] = [2400, 8]
-/** Of those where only footprints are new, so many in a second: each has its turn 12 times with a hundred walkers. */
+/** Of those where only footprints are new, so many in a second. */
 const TRODDEN = 1200
 /** In a crowd it is only this part of them: one more footprint among so many is nothing. */
 const IN_CROWD = 0.25
 /** But in 2D-HD only for this share of the time of a picture. */
-const TROD = 0.05
+const TRODDEN_SHARE = 0.05
 /**
- * But in 2D-HD never faster than that, but for this many cells, and only for a share of the time of a picture or so many
- * milliseconds. Else a slow picture would have more to paint in the next one, and that would be slower still. With
- * thousands of people there is always something to paint. Some are painted however long it takes.
+ * 2D-HD takes longer for a cell. There a picture paints at most so many, or as many as `PAINTED` allows if that is more.
+ * It spends at most this share of its time on them, or so many milliseconds if that is longer. Else a slow picture would
+ * leave more to paint for the next one, and that would be slower still. The last number is always painted.
  */
 const [MOST_PAINTED, SHARE, LONGEST, LEAST_PAINTED] = [64, 0.2, 3, 8]
 /** How fast the known cost of a cell follows the measured one. */
@@ -489,7 +489,7 @@ export function land(stage: Stage): Layer {
       trodden = Math.min(trodden + dt * usual, usual)
       const walked = Math.min(
         Math.floor(trodden),
-        stage.hd ? Math.ceil((1000 * dt * TROD) / cost) : Infinity
+        stage.hd ? Math.ceil((1000 * dt * TRODDEN_SHARE) / cost) : Infinity
       )
       trodden -= walked
       painter.tread(walked)

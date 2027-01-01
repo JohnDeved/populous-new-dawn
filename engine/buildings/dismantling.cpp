@@ -7,7 +7,8 @@
 static bool is_for(const Order &order, const Object &building) {
   const OrderType &type = order_types[order.command];
   if (!type.has(OrderFlag::changes_to_dismantle)) return false;
-  return building.id == (type.has(OrderFlag::targets_cell) ? cell_at(PackedCell(order.b)).building_id() : ObjectId(order.a));
+  return building.id ==
+         (type.has(OrderFlag::targets_cell) ? cell_at(PackedCell(order.b)).building_id() : ObjectId(order.a));
 }
 
 /** All who carry out this order now begin it anew. */
@@ -48,7 +49,8 @@ HOOKABLE void set_dismantling(Object *building, i8 on) {
   if (!on) {
     building->as_building.clear(BuildingFlag::is_dismantled);
     each_order(game_state.orders, [building](Order &order) {
-      if (order.is(OrderCommand::dismantle) && ObjectId(order.a) == building->id) order.flags |= u8(OrderBit::cancelled);
+      if (order.is(OrderCommand::dismantle) && ObjectId(order.a) == building->id)
+        order.flags |= u8(OrderBit::cancelled);
     });
     return;
   }

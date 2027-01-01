@@ -758,7 +758,7 @@ export class Hd {
     })()
   }
 
-  /** The same for somebody who can be nothing else. */
+  /** As `sorted`, for a person who is only his picture. */
   readonly person = (kind: Node<'float'>, entry: Entry): Node<'vec4'> => {
     const all = this.card(kind, entry).toVar()
     return both(all, vec4(entry.distance, 0, 0, 1).mul(all.a))

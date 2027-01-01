@@ -1,8 +1,8 @@
 // What the game keeps about each tribe.
 #pragma once
-#include "records/orders.h"
 #include "records/matrices.h"
 #include "records/objects.h"
+#include "records/orders.h"
 #include "records/spells.h"
 
 enum class TribeFlag : u32 {

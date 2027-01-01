@@ -99,8 +99,7 @@ test('a crowd has room, and the player can still send people', { skip }, async (
   game.order(ORDER, GO, (((y >> 9) << 9) | ((x >> 9) << 1)) & 0xffff)
   play(game, 2)
   let most = 0
-  for (let i = 1; i < 800; i++)
-    most = Math.max(most, game.view('order', state.orders + i * game.sizeOf('order')).references)
+  for (let i = 1; i < ORDERS; i++) most = Math.max(most, order(game, i).references)
   assert.ok(most > chosen / 2, `one order for ${most} of ${chosen}`)
 })
 

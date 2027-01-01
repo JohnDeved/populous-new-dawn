@@ -29,9 +29,11 @@ static i16 allocate_more() {
 
 /**
  * With a crowd: the last order to attack around a cell, by what it says. All who see enemies from the same cell do the
- * same, so one order is enough for them. Else thousands would need one each, and there are not so many.
+ * same, so one order is enough for them. Else thousands would need one each, and there are not so many. Two can have the
+ * same place in this table. Then the later one counts.
  */
-static u16 attack_orders[1 << 14];
+constexpr int place_bits = 14;
+static u16 attack_orders[1 << place_bits];
 
 #ifdef __wasm__  // the judge has no address for it
 void begin_crowd() {
@@ -59,8 +61,8 @@ HOOKABLE i16 allocate_person_order() {
 }
 
 static u16 &last_attack_order(u32 target, u8 flags) {
-  const u32 mixed = (target ^ flags << 24) * 0x9e3779b1;
-  return attack_orders[mixed >> 18];
+  constexpr u32 spreads = 0x9e3779b1;  // neighbours get places far apart
+  return attack_orders[(target ^ flags << 24) * spreads >> (32 - place_bits)];
 }
 
 static bool says(const Order &order, u32 target, u8 flags) {

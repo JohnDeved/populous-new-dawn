@@ -1,5 +1,5 @@
 import type { Game } from '../../bridge/game.ts'
-import type { Camera, Moment, Part } from '../parts.ts'
+import type { Moment, Part } from '../parts.ts'
 import { type Banks, EFFECTS, offsets, PEOPLE } from './banks.ts'
 import { GHOST, LAYER } from './finished.ts'
 import { LAMP, shineOf } from './hd/effects.ts'
@@ -77,7 +77,6 @@ export class Sprites {
   private bucket = 0
   /** Where it stands on the screen. In an array, because fractions in fields are garbage. */
   private readonly place = new Float64Array(2)
-  private camera!: Camera
   /** Of the game, for all of this picture: asking for each person takes longer than all else about him. */
   private me = 0
   private clock = 0
@@ -123,7 +122,6 @@ export class Sprites {
     const { things, size, plain, sorted, stage } = this
     const { walkers } = stage
     const { camera, screen } = moment
-    this.camera = camera
     this.moment = moment
     this.written = screen.seen
     size.look(moment)
@@ -144,7 +142,7 @@ export class Sprites {
       for (let i = 0; i < things.count; i++) this.one(i)
       return
     }
-    if (this.showsMore(moment) || !this.isListed(walkers, facing)) this.list(walkers, facing)
+    if (this.hasNewView(moment) || !this.keepsList(walkers, facing)) this.list(walkers, facing)
     const { width, height, scale } = screen
     const { texel, near, scaled } = size
     const { turnPart } = moment
@@ -153,8 +151,8 @@ export class Sprites {
     for (let i = 0; i < this.others; i++) this.one(this.other[i]!)
   }
 
-  /** The picture shows more or less of the world than the last one, for example with the zoom. Also in a pause. */
-  private showsMore({ camera, screen }: Moment): boolean {
+  /** Whether it shows more or less of the world than the last picture, for example with the zoom. Notes it for the next. */
+  private hasNewView({ camera, screen }: Moment): boolean {
     const { shown } = this
     const { scale, pitch, back = 0 } = camera
     const { width, height } = screen
@@ -173,10 +171,10 @@ export class Sprites {
   }
 
   /**
-   * The list of walkers is still right: nobody has moved on, and all are still only their pictures. The player may have
-   * selected one of them. If only the animations went on, they get their new pictures.
+   * Keeps the list of walkers if it is still right, and gives them their new pictures. False if it has to be made anew:
+   * somebody has moved on, or is more than his picture now, for example selected.
    */
-  private isListed(walkers: Walkers, facing: number): boolean {
+  private keepsList(walkers: Walkers, facing: number): boolean {
     const { things, plain, sorted } = this
     const { thing, count } = walkers
     if (things.moves !== this.listed || facing !== this.faced) return false
@@ -303,7 +301,7 @@ export class Sprites {
     if (kind === TORNADO) bias = TORNADO_BIAS
     if (!this.stands(bias)) return
     if (kind === PERSON && !this.showsLives && plain.has(things.id[i]!, address, this.facing))
-      return this.again(i, height, share)
+      return this.again(i, height)
     sorted.begin(this.bucket, things.cell[i]!, STEP.sprite, i)
     sorted.share = share
     sorted.light(kind === PERSON ? STANDS : LIES, things.shownX, things.shownY, height)
@@ -313,7 +311,7 @@ export class Sprites {
   }
 
   /** A person who is only his picture, as he was drawn before, at his new place. */
-  private again(i: number, height: number, share: number): void {
+  private again(i: number, height: number): void {
     const { plain, place, size, sorted, things } = this
     const { stood } = sorted
     const { x, y, width, height: high } = sorted.finished!
@@ -335,7 +333,7 @@ export class Sprites {
     stood[10] = across * FOOT.height
     stood[7] = foot - stood[9]! / 2
     stood[8] = ground - stood[10]! * FOOT.above
-    stood[11] = share
+    stood[11] = this.share
     stood[12] = plain.flies(things.address[i]!) ? 0 : this.spotted
     sorted.person(this.bucket, things.cell[i]!, i, number, isMirrored)
     const up = size.of(plain.height[id]!)
@@ -408,7 +406,7 @@ export class Sprites {
   }
 
   private person(address: number, type: number): void {
-    const { at, banks, game, size, me, clock, showsLives } = this
+    const { at, banks, game, size, me, clock, showsLives, facing } = this
     const { data, bytes } = game.engine
     const { animations } = banks
     const flags3 = data.getUint32(address + at.flags3, true)
@@ -420,7 +418,6 @@ export class Sprites {
       animation = 0x60
       step = 0
     }
-    const facing = Math.floor(this.camera.angle)
     const angle = data.getUint16(address + at.angle, true)
     animation += headingOf(facing, angle)
 

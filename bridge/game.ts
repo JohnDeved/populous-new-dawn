@@ -344,7 +344,7 @@ export class Game {
   }
 
   /** The mission that runs has room for a crowd. */
-  private get isCrowd(): boolean {
+  get isCrowd(): boolean {
     return this.objects === MOST_OBJECTS
   }
 

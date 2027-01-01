@@ -1,5 +1,5 @@
 /** Thousands of people, to see how the game takes them. */
-import { type Game, MOST_OBJECTS } from '../../bridge/game.ts'
+import type { Game } from '../../bridge/game.ts'
 import type { Part } from '../parts.ts'
 
 /** Units of a cell, and cells along each side of the map. */
@@ -11,7 +11,7 @@ const [BRAVE, WARRIOR, FIREWARRIOR] = [2, 3, 6]
 const FIGHTERS = [BRAVE, WARRIOR, WARRIOR, FIREWARRIOR]
 /** So many stand on a cell, in a row and in rows. */
 const [ACROSS, DOWN] = [3, 2]
-/** Bytes of a cell and of a category of land, their places, and the bit of a category that is all land. */
+/** Bytes of a cell, the place of its category of land there, bytes of a category, and its bit for "all land". */
 const [CELL_SIZE, CATEGORY, CATEGORY_SIZE, ALL_LAND] = [16, 12, 14, 1]
 /** The mission with the widest fields, for `&crowd` without a mission. */
 export const WIDEST = 16
@@ -136,7 +136,7 @@ export function createCrowd(game: Game, many: number): Part {
   return {
     // Not in a match, a demo or a loaded game, nor again in a mission that goes on
     mission() {
-      waits = game.objects === MOST_OBJECTS && game.state.turn === 0
+      waits = game.isCrowd && game.state.turn === 0
       field = undefined
     },
     turn() {

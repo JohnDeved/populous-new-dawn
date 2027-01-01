@@ -36,7 +36,7 @@ const [ASIDE, ACROSS] = [512, 1024]
 const LEAST = 1 / 64
 
 /** What all of them have in common in a picture. */
-export interface Shown {
+interface Shown {
   /** See `Moment.turnPart`. */
   turnPart: number
   /** So much of them shows, above 0. */
@@ -265,8 +265,7 @@ export function walkers(stage: Stage): Layer {
       shade,
       lit,
       finished,
-      read,
-      true
+      read
     )
     material.depthWrite = true
     mesh.material = material

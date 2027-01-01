@@ -1,4 +1,4 @@
-// Orders that can not be carried out any more.
+// Orders that cannot be carried out any more.
 #include "objects/objects.h"
 #include "orders/orders.h"
 #include "world/world.h"

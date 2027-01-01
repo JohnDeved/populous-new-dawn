@@ -2,8 +2,6 @@
 #include "combat/targets.h"
 #include "orders/orders.h"
 
-static PackedCell place_of(const Object &person) { return person.position.point().half_cell().corner().packed(); }
-
 static bool is_free(const Object &person) {
   return person_state_types[person.state].has(PersonStateFlag::free_for_tasks);
 }
@@ -22,7 +20,7 @@ HOOKABLE void start_combat_response(Object *person) {
   const i32 range = engagement_range(person);
   if (range == 0) return;
   const i32 reach = range / 2 * 2;  // in half cells to each side, whole cells
-  const PackedCell place = place_of(*person);
+  const PackedCell place = corner_of(*person);
   // Who has nothing to do also goes for buildings, and where enough fight already
   const bool takes_all = is_free(*person) && person->as_person.vehicle == ObjectId::none;
   const Seen seen = detect_combat_threat(person, place, reach, reach, takes_all, takes_all);
@@ -45,11 +43,10 @@ HOOKABLE void start_firewarrior_response(Object *person) {
   const i32 range = engagement_range(person);
   if (range == 0) return;
   const i32 reach = range / 2 * 2;  // in half cells to each side, whole cells
-  const PackedCell place = place_of(*person);
+  const PackedCell place = corner_of(*person);
   const bool only_preferred = attacks_from_vehicle(*person);
   const bool with_buildings = is_free(*person) && !only_preferred;
-  const Seen seen =
-      detect_firewarrior_target(person, place, reach, reach, with_buildings, only_preferred);
+  const Seen seen = detect_firewarrior_target(person, place, reach, reach, with_buildings, only_preferred);
   if (seen == Seen::nothing) return;
   u8 flags = u8(OrderBit::by_program);
   if (seen == Seen::building) flags |= u8(OrderBit::may_attack_buildings);

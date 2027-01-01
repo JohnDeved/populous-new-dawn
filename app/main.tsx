@@ -121,8 +121,9 @@ async function start() {
   const scene = address.get('scene')
   const watched = address.get('watch')
   const recording = watched ? await loadRecording(watched) : undefined
-  const isBattle =
-    Number(address.get('crowd')) > 0 && !address.has('levels') && !address.has('missions')
+  /** So many more people, see `createCrowd`. */
+  const crowd = Math.max(Number(address.get('crowd')), 0)
+  const isBattle = crowd > 0 && !address.has('levels') && !address.has('missions')
   /** The mission to begin with. Without a number the program starts with its title page. */
   const asked = Number(address.get('mission') ?? (isBattle ? WIDEST : 0))
   const first = recording?.mission ?? (update.comesBack ? 0 : asked)
@@ -198,8 +199,7 @@ async function start() {
   add('sound', sound)
   if (address.has('state')) add('state', createState(game))
   if (address.has('numbers')) add('numbers', createNumbers())
-  const crowd = !test && !player ? Number(address.get('crowd')) : 0
-  if (crowd) add('crowd', createCrowd(game, crowd))
+  if (crowd && !test && !player) add('crowd', createCrowd(game, crowd))
 
   const watch = createPerformance(game, { picture, interface: interfaces, controls, sound })
   add('performance', watch)
