@@ -144,7 +144,8 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
       row => row.key && !(row.gate & CHEAT) && keys.codeOf(row) === code && hears(row, held)
     )
 
-  if (actions)
+  if (actions) {
+    actions.moves = place => keys.moves.at(place) !== undefined
     actions.isTaken = key => {
       const words = key.split('+')
       const own = words.pop()!
@@ -153,12 +154,15 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
       const code = keys.heard(place, own)
       return keys.isOurs(place) || (code !== undefined && isHeard(code, held))
     }
+  }
 
   /** The camera gets this key, unless something else is on it. */
   function moveWith(action: Parameters<typeof keys.moves.change>[0], event: KeyPress): boolean {
     const uses = (key: string) => actions?.uses(key) ?? false
-    if (!keys.canMove(event, letter => uses(letter.toUpperCase())) || uses(keyName(event)))
-      return false
+    // One of the other ways has it, and they change places
+    const isSwap = keys.moves.at(event.code) !== undefined
+    const isFree = keys.canMove(event, letter => uses(letter.toUpperCase()))
+    if (!isSwap && (!isFree || uses(keyName(event)))) return false
     keys.moves.change(action, event)
     putBack()
     return true

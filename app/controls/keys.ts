@@ -193,17 +193,22 @@ export class Keys {
 
   /**
    * Whether the camera can have this key. Not if something else of the game is on it, with Shift or without, unless
-   * that has another letter then. `isUsed` says it for a letter that the game does not know.
+   * that has another letter then, and the letter is free. `isUsed` says it for a letter that the game does not know.
    */
   canMove({ code: place, key: typed }: KeyPress, isUsed: (letter: string) => boolean): boolean {
-    if (this.moves.at(place)) return true
     const code = this.heard(place, typed)
     if (code === undefined || HELD.has(code) || CHEATS.has(place)) return false
+    const isTaken = this.hasRow(code)
     const other = [...LETTERS].find(([, theirs]) => code === codeOfLetter(theirs))?.[0]
-    if (other && !this.originalKeys && !isUsed(other))
-      return !this.moves.at(`Key${other.toUpperCase()}`)
+    // The other letter itself stands for it already
+    if (!other || this.originalKeys || this.pressed(code) !== code) return !isTaken
+    if (this.hasRow(codeOfLetter(other))) return false
+    return !isTaken || !(isUsed(other) || this.moves.at(`Key${other.toUpperCase()}`))
+  }
+  /** The game does something with it. */
+  private hasRow(code: number): boolean {
     const rows = this.game.list('default_key_bindings', 'key_binding')
-    return !rows.some(row => row.key && !(row.gate & CHEAT) && this.codeOf(row) === code)
+    return rows.some(row => row.key && !(row.gate & CHEAT) && this.codeOf(row) === code)
   }
 
   /** What this letter stands for, while the camera has the key that was it. */

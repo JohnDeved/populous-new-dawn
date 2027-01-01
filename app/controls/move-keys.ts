@@ -40,6 +40,10 @@ export class MoveKeys {
     } catch {
       // Nothing is there, or nobody can read it
     }
+    for (const isOriginal of [true, false]) {
+      this.originals = isOriginal
+      this.repair()
+    }
     this.learn()
   }
 
@@ -90,7 +94,19 @@ export class MoveKeys {
   private keyOf(way: Way): Key {
     const [, place] = WAYS[way]
     const own = this.own[way]
-    return Array.isArray(own) ? own : this.originals ? NONE : [place, nameOf(place)]
+    return own ?? (this.originals ? NONE : [place, nameOf(place)])
+  }
+  /** Somebody may have written anything there. What is no key goes, and what another way has too. */
+  private repair(): void {
+    const { own } = this
+    for (const way of ways) {
+      const [key, isKey] = [own[way], (one: unknown) => typeof one === 'string']
+      if (!Array.isArray(key) || key.length !== 2 || !key.every(isKey)) delete own[way]
+    }
+    for (const way of ways) {
+      const place = own[way]?.[0]
+      if (place && ways.some(one => one !== way && this.keyOf(one)[0] === place)) delete own[way]
+    }
   }
   private learn(): void {
     this.byPlace = new Map(

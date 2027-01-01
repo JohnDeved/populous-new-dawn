@@ -199,6 +199,8 @@ export function createControls(
   })
 
   const playing = () => inMission(game)
+  /** The statistics close with any key and any click. */
+  const isCalm = () => !(globals.level_flags_1 & STATISTICS_OPEN)
   const locked = () => !playing() || isMenuOpen(game) || Boolean(globals.level_flags_1 & LOCKED)
 
   /** The outermost pixels scroll. */
@@ -286,7 +288,8 @@ export function createControls(
     const at = { x, y, pointed: look(), covered: interfaces.at(x, y) !== undefined }
     const from = button === FIRST && !down ? pressed : undefined
     const act = () => {
-      if (button === FIRST && down) tookDown = takesDown && !at.covered && people.click()
+      if (button === FIRST && down)
+        tookDown = takesDown && !at.covered && isCalm() && !locked() && people.click()
       // The engine has not heard of the press then
       if (button !== FIRST || !tookDown) game.mouse(code, down)
     }
@@ -511,11 +514,9 @@ export function createControls(
     // On a Mac no key comes up again while Command is held
     if (metaKey && typed !== 'Meta') return keys.forget().forEach(code => pushKey(code, false))
     if (isOnPage(event)) return
-    // The statistics close with any key
-    const isCalm = !(globals.level_flags_1 & STATISTICS_OPEN)
     const isOurs = !keys.types && !showsDemo(game) && !keys.cheats
     const action = isOurs ? actions.press(event) : undefined
-    if (action && (actions.isAlways(action) || (isCalm && !locked()))) {
+    if (action && (actions.isAlways(action) || (isCalm() && !locked()))) {
       event.preventDefault()
       if (!repeat && !acting.has(place)) {
         acting.set(place, action)
@@ -527,7 +528,7 @@ export function createControls(
       const code = keys.press(place, typed)
       const zooms = camera.isFree && !keys.types && !locked()
       const zoom =
-        code !== undefined && zooms && isCalm ? keys.zoomOf(code, heldWith(event)) : undefined
+        code !== undefined && zooms && isCalm() ? keys.zoomOf(code, heldWith(event)) : undefined
       if (zoom) {
         zooming = place
         if (zoom === 'leap') camera.leap()
@@ -803,7 +804,7 @@ export function createControls(
       // From a button of the control panel, or from others since the last tick
       carryOut(game)
       people.step()
-      while (waiting.length && !holdsCast(game)) {
+      while (waiting.length && !holdsCast(game) && !people.isBusy) {
         const event = waiting[0]!
         const { at, code, down, last } = event
         // Of a flight too the engine only takes a note, and the next `aim` would wipe it out

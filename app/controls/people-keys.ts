@@ -13,6 +13,8 @@ const [CHOOSE, TAKE_DOWN] = [0x2a, 0x40]
 const SEVERAL = 5
 /** In the original gameplay an order has come through after this many turns. */
 const ANSWERS = 3
+/** Ticks without a turn after which nothing waits any more: 300 ms. */
+const WAITS = 12
 const SHAMAN = 7
 /** Classes of objects. */
 const [BUILDING, PLAN] = [2, 9]
@@ -27,48 +29,63 @@ const [HAS_TARGET, NOTHING] = [1, 0]
 /** The sound of a click that does something, and the ticks for which its target is marked. */
 const [CLICKS, MARKED] = [0x6a, 5]
 
+interface Way {
+  id: number
+  /** He rides in it, and its crew goes together. */
+  vehicle: number
+}
+
 export function createPeopleKeys(game: Game) {
   const { engine, globals } = game
   /** Those who still have to be let go. */
-  let waiting: number[] = []
-  /** The turn in which the order for somebody was given. */
-  const given = new Map<number, number>()
+  let waiting: Way[] = []
+  /** Those whose order is on its way, and the turn in which it was given. */
+  let given: (Way & { turn: number })[] = []
+  /** Ticks since the last order, or the last turn. */
+  let ticks = 0
+  let lastTurn = 0
 
   const isOver = () => (globals.session_flags & (WON | LOST)) !== 0
-  const isSelected = (id: number) => {
+  const isSelected = ({ id }: Way) => {
     const person = game.object(id, 'person')
     return person !== undefined && (person.selection_flags & SELECTED) !== 0
   }
 
   /** In the order of the tribe, and the Shaman last: she is never let go by accident. */
   function letGo(count: number) {
-    const people: number[] = []
-    let shaman: number | undefined
+    const people: Way[] = []
+    let shaman: Way | undefined
+    const goes = ({ id, vehicle }: Way) =>
+      [...waiting, ...given, ...people].some(
+        one => one.id === id || (vehicle !== 0 && one.vehicle === vehicle)
+      )
     for (let at = game.player.people; at;) {
-      const person = game.view('person', at)
-      at = person.next_in_list
-      const { id } = person
-      if (!isSelected(id) || given.has(id) || waiting.includes(id)) continue
-      if (person.model === SHAMAN) shaman = id
-      else people.push(id)
+      const { id, vehicle, model, next_in_list } = game.view('person', at)
+      at = next_in_list
+      const one = { id, vehicle }
+      if (!isSelected(one) || goes(one)) continue
+      if (model === SHAMAN) shaman = one
+      else people.push(one)
     }
-    if (shaman !== undefined) people.push(shaman)
+    if (shaman && !goes(shaman)) people.push(shaman)
     waiting.push(...people.slice(0, count))
+    ticks = 0
     step()
   }
 
   /** In each tick: in the original gameplay there is room for one order in a turn. */
   function step() {
-    if (!waiting.length && !given.size) return
+    if (!waiting.length && !given.length) return
     const { turn } = game.state
-    for (const [id, at] of given)
-      if (!isSelected(id) || turn < at || turn > at + ANSWERS) given.delete(id)
+    ticks = turn === lastTurn ? ticks + 1 : 0
+    lastTurn = turn
+    given = given.filter(one => isSelected(one) && turn >= one.turn && turn <= one.turn + ANSWERS)
     while (waiting.length && !game.waitingOrder.command) {
-      const id = waiting.shift()!
-      // The crew of a vehicle goes together. The order would choose him again
-      if (!isSelected(id)) continue
-      game.order(CHOOSE, 0, id)
-      given.set(id, turn)
+      const one = waiting.shift()!
+      // The order would choose him again
+      if (!isSelected(one)) continue
+      game.order(CHOOSE, 0, one.id)
+      given.push({ ...one, turn })
       carryOut(game)
     }
   }
@@ -76,6 +93,8 @@ export function createPeopleKeys(game: Game) {
   /** The own building under the pointer, or the one that is being built there. */
   function building() {
     const { pointer_target_flags, target_cell_x: x, target_cell_y: y } = globals
+    // Behind the control panel and an info panel the engine finds the land too
+    if (globals.pointer_on_panel || globals.info_panel_pointed) return
     if (!(pointer_target_flags & HAS_TARGET) || globals.draw_mode === GLOBE || isOver()) return
     if (globals.load_level_flags & KEEP_BUILDINGS) return
     const cell = game.state.cells + ((y >> 1) * 128 + (x >> 1)) * game.sizeOf('cell')
@@ -119,11 +138,19 @@ export function createPeopleKeys(game: Game) {
   return {
     keys,
     step,
-    /** With nothing in hand, as a click with Alt in 1.5. */
-    click: () => globals.pointer_tool === NOTHING && takeDown(),
+    /**
+     * What the player does next waits until all are let go, or an order would still go to them, or find no room. Not
+     * while no turn comes, because of a pause.
+     */
+    get isBusy() {
+      const isOnItsWay = given.length > 0 && game.waitingOrder.command === CHOOSE
+      return (waiting.length > 0 || isOnItsWay) && ticks < WAITS
+    },
+    /** With nothing in hand and on nobody, as a click with Alt in 1.5. */
+    click: () => globals.pointer_tool === NOTHING && globals.hovered_person === 0 && takeDown(),
     forget() {
       waiting = []
-      given.clear()
+      given = []
     },
   }
 }

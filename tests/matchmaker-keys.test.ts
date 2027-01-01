@@ -2,10 +2,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Controls } from '../app/parts.ts'
+import { OwnActions } from '../app/controls/actions.ts'
+import { MoveKeys } from '../app/controls/move-keys.ts'
 import { pretendFull } from '../app/controls/pretend.ts'
 import { isBuilt, isPacked } from '../bridge/built.ts'
 import type { Pointed } from '../bridge/game.ts'
-import { IMPROVED, NO_HINTS, PAUSED } from '../bridge/situation.ts'
+import { IMPROVED, LOCKED, NO_HINTS, PAUSED, STATISTICS_OPEN } from '../bridge/situation.ts'
 import { connect } from './connect.ts'
 import { begin } from './first.ts'
 
@@ -81,10 +83,12 @@ async function mission(improved = true) {
     }
     throw new Error('no building')
   }
-  const pointAtNothing = () => {
-    under = {}
+  const pointAt = (now: typeof under) => {
+    under = now
+    page.fire('pointermove', { clientX: 300, clientY: 200 })
     tick()
   }
+  const pointAtNothing = () => pointAt({})
   return {
     game,
     globals,
@@ -97,6 +101,7 @@ async function mission(improved = true) {
     selected,
     choose,
     pointAtBuilding,
+    pointAt,
     pointAtNothing,
   }
 }
@@ -298,3 +303,158 @@ test(
     assert.ok(Math.abs((await wayOf(1, 2)) / usual - 2) < 0.05)
   }
 )
+
+test(
+  'in the original gameplay the next click waits for those who are let go',
+  { skip },
+  async () => {
+    for (const wait of [0, 3, 8]) {
+      const { game, tap, tick, press, choose, selected, pointAt } = await mission(false)
+      choose(8)
+      const { x, y } = game.view('person', game.player.shaman)
+      const orders: number[] = []
+      game.hooks.add('process_tribe_cmd', {
+        before: ({ args }) => void orders.push(game.engine.bytes[args[1]! + 12]!),
+      })
+      tap('KeyU', { shiftKey: true })
+      tick(wait)
+      pointAt({ ground: { x: (x + 1024) & 0xffff, y } })
+      press(LEFT)
+      tick(40)
+      const given = orders.filter(Boolean)
+      assert.deepEqual(given.slice(0, 5), Array(5).fill(CHOOSE), `${wait}`)
+      assert.ok(given[5]! >= 0x57 && given[5]! <= 0x5e, `${given} after ${wait}`)
+      assert.ok(selected().length <= 4)
+    }
+  }
+)
+
+test('nothing waits for them while the game is paused', { skip }, async () => {
+  const { globals, tap, tick, choose, game } = await mission(false)
+  choose(8)
+  tap('KeyU', { shiftKey: true })
+  // No turn comes
+  game.key(0x19, true)
+  game.key(0x19, false)
+  globals.session_flags |= PAUSED
+  tick(14)
+  tap('KeyP')
+  tick(20)
+  assert.ok(!(globals.session_flags & PAUSED))
+})
+
+test('a crew goes together and is not chosen again', { skip }, async () => {
+  for (const improved of [true, false]) {
+    const { game, tap, tick, choose, selected } = await mission(improved)
+    choose(3)
+    const crew = selected().filter(({ model }) => model !== SHAMAN)
+    // As far as the key sees: all of them ride in the same one
+    for (const one of crew) one.vehicle = 1999
+    const given: number[] = []
+    const { order } = game
+    game.order = (command, first, second) => {
+      given.push(second!)
+      order.call(game, command, first, second)
+    }
+    tap('KeyU', { shiftKey: true })
+    for (const one of crew) one.vehicle = 0
+    tick(20)
+    assert.deepEqual(given.length, 2, 'one of the crew, and the Shaman')
+  }
+})
+
+test('a click with Alt is an ordinary one where the key does nothing', { skip }, async () => {
+  const { globals, game, page, press, tap, tick, pointAt, pointAtBuilding } = await mission()
+  const building = pointAtBuilding()
+  const stays = (why: string) => {
+    tick(6)
+    assert.ok(!(building.building_flags & GOES), why)
+  }
+  globals.level_flags_1 |= LOCKED
+  press(LEFT, { altKey: true })
+  stays('a script flies')
+  globals.level_flags_1 &= ~LOCKED
+  globals.level_flags_1 |= STATISTICS_OPEN
+  press(LEFT, { altKey: true })
+  stays('the statistics are open')
+  assert.ok(!(globals.level_flags_1 & STATISTICS_OPEN), 'and they close')
+  // Somebody stands before it
+  const [x, y] = [building.x, building.y]
+  const brave = game.view('person', game.player.people)
+  pointAt({ person: brave.id, ground: { x, y } })
+  press(LEFT, { altKey: true })
+  stays('he is meant')
+  // Behind the panel
+  pointAtBuilding()
+  page.fire('pointermove', { clientX: 50, clientY: 300 })
+  tick(2)
+  assert.equal(globals.pointer_on_panel, 1)
+  tap('KeyK')
+  stays('nobody sees it')
+})
+
+test('a key that moves the camera does nothing else, whatever it types', { skip }, async () => {
+  const { page, globals, tick, camera } = await mission()
+  const { asked } = pretendFull()
+  // Colemak: F lies where E is, and U where I is
+  const { angle } = camera.seen
+  page.fire('keydown', { code: 'KeyE', key: 'f' })
+  tick(20)
+  page.fire('keyup', { code: 'KeyE', key: 'f' })
+  tick(10)
+  camera.at(1, 1)
+  assert.deepEqual(asked, [])
+  assert.notEqual(camera.seen.angle, angle)
+  assert.equal(globals.pointer_tool, 0)
+})
+
+test('I and R belong to statistics and scatter while they stand for them', { skip }, async () => {
+  const { controls } = await mission()
+  assert.ok(!give(controls, 'Forward', 'KeyI'))
+  assert.ok(!give(controls, 'Left', 'KeyR'))
+  // The pause has the letter that the statistics would need
+  assert.ok(give(controls, 'Back', 'Comma', ','))
+  assert.ok(give(controls, 'Pause', 'KeyI'))
+  assert.ok(!give(controls, 'Back', 'KeyS'))
+  assert.equal(shown(controls, 'Pause'), 'I')
+  // Without a key for the statistics both are free
+  controls.ownKeys.reset()
+  controls.ownKeys.clear(rowOf(controls, 'Toggle level statistics').action)
+  assert.ok(give(controls, 'Forward', 'KeyI'))
+  assert.equal(shown(controls, 'Forward'), 'I')
+})
+
+test('broken keys of the camera are repaired, and a new action takes no chosen key', () => {
+  const kept: Record<string, string> = {}
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  const localStorage = {
+    getItem: (name: string) => kept[name] ?? null,
+    setItem: (name: string, value: string) => void (kept[name] = value),
+    removeItem: (name: string) => void delete kept[name],
+  }
+  Object.defineProperty(globalThis, 'localStorage', { value: localStorage, configurable: true })
+  const keys = (modern: unknown) => {
+    kept['camera keys'] = JSON.stringify({ modern })
+    return new MoveKeys().list().map(({ key }) => key)
+  }
+  try {
+    const usual = ['W', 'S', 'A', 'D', 'Q', 'E']
+    for (const wrong of [null, [1], 'x', { 'move forward': [] }, { 'move forward': ['KeyT', {}] }])
+      assert.deepEqual(keys(wrong), usual)
+    assert.deepEqual(keys({ 'move forward': ['KeyS', 'S'] }), usual)
+    assert.deepEqual(keys({ 'move forward': ['KeyT', 'T'] }), ['T', ...usual.slice(1)])
+    assert.deepEqual(keys({ 'move forward': ['', ''] }), ['', ...usual.slice(1)])
+    // The mod comes only after the game has told its keys
+    kept['mod keys'] = JSON.stringify({ zoom: 'K' })
+    const actions = new OwnActions()
+    actions.bind('take down', { label: '', key: 'K' })
+    actions.gameHasOtherKeys()
+    actions.bind('zoom', { label: '', key: 'J' })
+    assert.deepEqual(
+      actions.keys().map(({ key }) => key),
+      ['', 'K']
+    )
+  } finally {
+    if (before) Object.defineProperty(globalThis, 'localStorage', before)
+  }
+})
