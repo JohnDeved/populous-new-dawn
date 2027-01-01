@@ -10,6 +10,9 @@ type News = Partial<Told> & {
   differs?: number
   chat?: string
   from?: number
+  /** The chat of a team. */
+  team?: boolean
+  beacon?: [number, number]
   camera?: string
 }
 

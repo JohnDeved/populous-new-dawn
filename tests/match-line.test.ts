@@ -27,6 +27,7 @@ function page(
       told: room => void (heard.room = room),
       chat: (from, text) => void heard.chat.push(`${from} ${text}`),
       bytes: bytes => void (heard.turn = new DataView(bytes.buffer).getUint32(0, true)),
+      beacon() {},
       camera() {},
       differs() {},
       trip: (_, usual) => void (heard.trip = usual),

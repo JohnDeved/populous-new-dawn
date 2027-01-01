@@ -6,7 +6,7 @@ import { Calm } from './calm.tsx'
 import { Land, Maps } from './land.tsx'
 import type { Given } from './match.ts'
 import { NAME, type People, WORDS } from './people.ts'
-import { gameOf, Teams, TRIBES, tribeOf } from './teams.tsx'
+import { gameOf, Speaker, Teams, TRIBES } from './teams.tsx'
 import css from './match.css?inline'
 
 wear(css)
@@ -287,9 +287,9 @@ function Chat({
       }}
     >
       <List>
-        {people.lines.map(({ id, text: words, who }) => (
+        {people.lines.map(({ id, text: words, who, team }) => (
           <Text small key={id}>
-            {who ? <b className={tribeOf(who.seat)}>{who.name}: </b> : null}
+            {who && <Speaker {...{ who, team }} />}
             {who ? words : <i>{words}</i>}
           </Text>
         ))}

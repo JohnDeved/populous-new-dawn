@@ -677,6 +677,23 @@
   text-align: center;
 }
 
+/* Whose smoke it is that shows a place to the team. beacons.tsx says where */
+#windows > .pop-beacon {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  b {
+    position: absolute;
+    top: calc(2 * var(--u));
+    translate: -50%;
+    font-weight: inherit;
+    white-space: nowrap;
+  }
+}
+
 /* Over a running match. The world begins at --world, and beside it are the tabs of messages */
 #windows > .pop-talk {
   position: absolute;
@@ -705,6 +722,21 @@
   }
   td:not(:first-child) {
     padding-left: calc(10 * var(--u));
+  }
+  .pop-line {
+    display: flex;
+    align-items: stretch;
+    gap: calc(4 * var(--u));
+    > .pop-button {
+      flex: none;
+      /* Both words have room, so the field stays where it is */
+      width: calc(62 * var(--u));
+      padding: 0;
+    }
+    > .pop-field {
+      flex: 1;
+      min-width: 0;
+    }
   }
   td:last-child {
     height: calc(18 * var(--u));

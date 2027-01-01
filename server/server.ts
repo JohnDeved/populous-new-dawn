@@ -68,6 +68,8 @@ const [RATE, BURST, PIECE] = [30, 1000, 20]
 const [CAMERAS, CAMERAS_BURST] = [6, 300]
 /** Moves of a guest in the waiting room in a second, and at once. Each of them takes Ready from everybody. */
 const [MOVES, MOVES_BURST] = [1 / 3, 4]
+/** Places that a player shows his team in a second, and at once. As in version 1.5 it is one in 18 turns. */
+const [BEACONS, BEACONS_BURST] = [1000 / (18 * LENGTH), 2]
 /** Milliseconds in which new ways of several players come together, so that they make one message. */
 const TOGETHER = 1000
 /** Letters of a text, or bytes. Lines of one room, also those that are being closed, until nobody new gets in. */
@@ -483,6 +485,12 @@ export class Match extends DurableObject<unknown> {
     const player = seats[seat]
     if (typeof said.chat === 'string')
       this.send(JSON.stringify({ chat: clean(said.chat, 200), from: this.numberOf(id) }))
+    // A word of its own, so that a server of before tells nobody instead of everybody
+    if (typeof said.ally === 'string' && player)
+      this.sendTeam(player, { chat: clean(said.ally, 200), from: seat, team: true })
+    const shows = isPlace(said.beacon) && playing && player && !player.out
+    if (shows && this.may(`beacon of ${id}`, 1, BEACONS, BEACONS_BURST))
+      this.sendTeam(player, { beacon: said.beacon, from: seat })
     if (said.leave) {
       this.forget(id)
       if (seat >= 0) return this.leave(seat)
@@ -896,6 +904,14 @@ export class Match extends DurableObject<unknown> {
   private send(message: string | Uint8Array) {
     for (const line of this.lines()) line.send(message)
   }
+  /** To himself, and to those who still play in his team. Who is out may watch the others, and sees too much. */
+  private sendTeam(from: Player, news: object) {
+    const text = JSON.stringify(news)
+    for (const one of this.room!.seats) {
+      const isAlly = one?.team === from.team && !one.out && !from.out
+      if (one && (one === from || isAlly)) for (const line of this.lines(one.id)) line.send(text)
+    }
+  }
   /** Open lines, or that of one. Those that we refuse have no id. */
   private lines(id?: string) {
     return this.ctx.getWebSockets().filter(line => {
@@ -921,6 +937,11 @@ export class Match extends DurableObject<unknown> {
   }
 }
 
+/** Two numbers of the map. */
+const isPlace = (place: unknown): place is [number, number] =>
+  Array.isArray(place) &&
+  place.length === 2 &&
+  place.every(one => Number.isInteger(one) && one >= 0 && one < 0x10000)
 const whoseIs = (line: Line) => line.deserializeAttachment() as Whose | null
 
 function parsed(text: string): Record<string, unknown> | undefined {

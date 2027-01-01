@@ -2,10 +2,11 @@ import { useEffect, useReducer, useRef, useState } from 'react'
 import { followersOf } from '../../../bridge/situation.ts'
 import { Button, Field, isForWords } from '../parts/parts.tsx'
 import { useGame } from '../place.tsx'
+import { Beacons } from './beacons.tsx'
 import type { Given } from './match.ts'
 import { type Line, WORDS } from './people.ts'
 import { usePeople, wonBy } from './room.tsx'
-import { Ping, tribeOf } from './teams.tsx'
+import { Ping, Speaker, tribeOf } from './teams.tsx'
 
 /** What the key for the chat does, see `process_cmd`. */
 const CHAT = 0x5f
@@ -14,9 +15,9 @@ const [STAYS, NEWS] = [8000, 6000]
 /** So many lines at most, and while somebody types. */
 const [FEW, MORE] = [5, 8]
 
-const Said = ({ line: { text, who } }: { line: Line }) => (
+const Said = ({ line: { text, who, team } }: { line: Line }) => (
   <p className="pop-text pop-small">
-    {who && <b className={tribeOf(who.seat)}>{who.name}: </b>}
+    {who && <Speaker {...{ who, team }} />}
     {text}
   </p>
 )
@@ -62,7 +63,8 @@ function Eyes({ room, people }: Pick<Given, 'room' | 'people'>) {
 }
 
 /** Over a running match: news, the chat, and who has lost his line. Every click goes through to the game. */
-export function TalkLayer({ game, room, people }: Given) {
+export function TalkLayer(given: Given) {
+  const { game, room, people, over } = given
   usePeople(people)
   /** When this was drawn, or an older time: a line that comes later is fresh in any case. */
   const [now, look] = useReducer(
@@ -71,6 +73,12 @@ export function TalkLayer({ game, room, people }: Given) {
     () => performance.now()
   )
   const [types, setTypes] = useState(false)
+  /** Only his team is to hear it. That stays so when he is alone meanwhile, or all would read it. */
+  const [toTeam, setToTeam] = useState(false)
+  const wasForTeam = useRef(false)
+  /** The key that has opened it is still held. */
+  const holds = useRef(false)
+  const hasTeam = toTeam || room.allies.length > 0
   const [text, setText] = useState('')
   const box = useRef<HTMLDivElement>(null)
   const end = ({ at, who }: Line) => at + (who ? STAYS : NEWS)
@@ -89,10 +97,24 @@ export function TalkLayer({ game, room, people }: Given) {
     const mod = game.mod('chat')
     // Before the engine looks: while the game is paused it opens no line. Then there is most to say
     mod.hook('process_cmd', {
-      before: ({ args: [what] }) => void (what === CHAT && setTypes(true)),
+      before: ({ args: [what] }) => void (what === CHAT && open(false)),
     })
-    return () => mod.remove()
-  }, [game, room])
+    function open(wantsTeam: boolean) {
+      const forTeam = wantsTeam && room.allies.length > 0
+      // What he has given up with Esc was for other ears
+      if (wasForTeam.current && !forTeam) setText('')
+      wasForTeam.current = forTeam
+      holds.current = true
+      setToTeam(forTeam)
+      setTypes(true)
+    }
+    const askTeam = () => open(true)
+    over?.asks.add(askTeam)
+    return () => {
+      mod.remove()
+      over?.asks.delete(askTeam)
+    }
+  }, [game, room, over])
   useEffect(() => {
     if (!types) return
     box.current!.querySelector('input')!.focus()
@@ -104,16 +126,21 @@ export function TalkLayer({ game, room, people }: Given) {
     return () => removeEventListener('pointerup', shut)
   }, [types])
 
+  /** For the others, or for all. */
+  function turn() {
+    wasForTeam.current = !toTeam
+    setToTeam(!toTeam)
+  }
   function send() {
     // The line may be back in a moment
-    if (!room.say(text)) return
+    if (!room.say(text, toTeam)) return
     setText('')
     setTypes(false)
   }
   const seats = room.seats.flatMap((one, seat) =>
     one ? [{ one, seat, who: people.at(seat)! }] : []
   )
-  return (
+  const talk = (
     <div className="pop-talk">
       <div className="pop-news">
         {room.watches && <Eyes {...{ room, people }} />}
@@ -141,10 +168,14 @@ export function TalkLayer({ game, room, people }: Given) {
         ref={box}
         onBlur={() => setTypes(false)}
         onKeyDownCapture={event => {
-          // Among the words of a Japanese keyboard it only closes their list
-          if (event.key === 'Escape' && !isForWords(event)) setTypes(false)
-          // The key that has opened it is still held
-          else if (event.repeat && !text) event.preventDefault()
+          if (!event.repeat) holds.current = false
+          // Among the words of a Japanese keyboard these are for their list
+          if (isForWords(event)) return
+          if (event.key === 'Escape') setTypes(false)
+          else if (event.key === 'Tab' && hasTeam && !event.shiftKey) {
+            event.preventDefault()
+            if (!event.repeat) turn()
+          } else if (event.repeat && holds.current) event.preventDefault()
         }}
         // The field keeps the keys while somebody presses a button
         onMouseDown={event => {
@@ -189,14 +220,23 @@ export function TalkLayer({ game, room, people }: Given) {
           </div>
         </div>
         {types && (
-          <Field
-            value={text}
-            placeholder={game.text(486)}
-            onChange={value => setText(value.slice(0, WORDS))}
-            onEnter={send}
-          />
+          <section className="pop-line">
+            {hasTeam && <Button onClick={turn}>{toTeam ? 'Team' : 'All'}</Button>}
+            <Field
+              value={text}
+              placeholder={toTeam ? 'To your team' : game.text(486)}
+              onChange={value => setText(value.slice(0, WORDS))}
+              onEnter={send}
+            />
+          </section>
         )}
       </div>
     </div>
+  )
+  return (
+    <>
+      {talk}
+      {over && !room.watches && <Beacons {...given} over={over} />}
+    </>
   )
 }

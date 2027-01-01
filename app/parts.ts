@@ -386,8 +386,8 @@ export interface Setting<T extends number | string | boolean = any> {
   page: string
   group?: string
   label: string
-  /** One short sentence, if the label is not enough. */
-  hint?: string
+  /** One short sentence, if the label is not enough. It can say more about the value. */
+  hint?: string | ((value: T) => string)
   /** What there is to choose, or from, to and step of a slider. Neither: on and off. */
   choices?: readonly (readonly [value: T, label: string])[]
   range?: { from: number; to: number; step: number; show?(value: number): string }
@@ -503,6 +503,15 @@ export interface Controls extends Part {
   originalKeys: boolean
   /** Whether the edge of the screen scrolls: always, only if the page fills the screen, or never. */
   edge: 'on' | 'full' | 'off'
+  /** The views of the original, also where the player could zoom without steps, as in 2D-HD. */
+  originalCamera: boolean
+  /** How far the view goes while the middle button drags it, 1 as in the original. */
+  dragSpeed: number
+  /** How fast keys and the edge of the screen move the view, 1 as in the original. */
+  moveSpeed: number
+  /** How fast keys turn the view, 1 as in the original. With `turnsFaster` Shift doubles it. */
+  turnSpeed: number
+  turnsFaster: boolean
   readonly ownKeys: OwnKeys
   /** Another window is in front: the game stands still, unless others play too. */
   readonly away: boolean
@@ -521,6 +530,8 @@ export interface Controls extends Part {
   readonly hurries?: boolean
   /** Once per picture in a mission, after its ticks: clicks on the world that still wait, and need no tick. */
   hear?(): void
+  /** The land under the pointer now. Nothing if something of the interface is there. */
+  land?(): Pointed['ground']
   /** What keys do that the original has nothing on: ours, and those of mods. Missing: no hands. */
   readonly actions?: Actions
 }
@@ -536,6 +547,11 @@ export interface Bound {
   key: string
   /** Also in the menus, and while the game takes no input. */
   always?: boolean
+  /**
+   * It acts when the key goes down, and not in the next tick, and does not hear when it comes up. Only for what does
+   * nothing in the engine.
+   */
+  atOnce?: boolean
   /** It also works while Shift is held, unless something else is on the key with Shift. */
   withShift?: boolean
   /** Its heading on the page Controls. Without one it stands with the other keys. */
@@ -638,18 +654,65 @@ export type ArtName =
   | 'handle'
   | 'handle-lit'
 
+/** A key that goes down, or a button at the side of a mouse, see app/mouse-keys.ts. */
+export type KeyPress = Pick<
+  KeyboardEvent,
+  'code' | 'key' | 'shiftKey' | 'ctrlKey' | 'altKey' | 'metaKey'
+>
+
+export interface KeyRow {
+  action: number | string
+  name: string
+  key: string
+  /** Another one for the same. */
+  second: string
+  group?: string
+}
 /** The keys of the player's own, for the page that changes them. */
 export interface OwnKeys {
   /**
    * What can have another key, with the name of its key now, or nothing. What the original has no key for has a name
    * for `action`, and maybe a heading.
    */
-  list(): readonly { action: number | string; name: string; key: string; group?: string }[]
+  list(): readonly KeyRow[]
   /** False: this key cannot be had. Who had it gets the one that is free now. */
-  change(action: number | string, event: KeyboardEvent): boolean
-  /** It has no key any more. */
-  clear(action: number | string): void
+  change(action: number | string, event: KeyPress, isSecond?: boolean): boolean
+  /** The name of what this key is for now. */
+  userOf(event: KeyPress): string | undefined
+  /** It has no key any more, or no second one. */
+  clear(action: number | string, isSecond?: boolean): void
+  /** As at first. `KeySets.keep` before that keeps those of the player. */
   reset(): void
+  readonly sets?: KeySets
+}
+/** What came of a key file. */
+export interface Opened {
+  /** Keys that could not be taken, in words. */
+  left: readonly string[]
+  /** So many stood in the wrong list, where version 1.5 does not find them. */
+  wrong: number
+}
+/** All keys at once. */
+export interface KeySets {
+  /** To choose from, and which one it is now, if any. Each also chooses between W A S D and the original keys. */
+  readonly names: readonly string[]
+  readonly now: string | undefined
+  /**
+   * The set comes before the keys of mods. Gives those that are gone. What the player has made himself is kept,
+   * and with it whether he had the original camera.
+   */
+  choose(name: string, camera?: boolean): readonly string[]
+  /** So many of what he had made himself before are kept, the last ones first. */
+  readonly kept: number
+  /** Keeps what he has now, if he has made it himself. */
+  keep(camera: boolean): void
+  /** Brings one back, and keeps what he has now. `gone`: those that could not be had. */
+  bringOwn(place: number, camera?: boolean): { gone: readonly string[]; camera: boolean }
+  readonly isOriginal: boolean
+  /** All keys as the file `key_def.json` of version 1.5. */
+  save(): string
+  /** Takes the keys of such a file. Nothing if it is none. */
+  open(text: string, camera?: boolean): Opened | undefined
 }
 
 /** What a player says about something that is wrong. */
@@ -973,6 +1036,16 @@ export interface Talk {
   from?: number
   /** `performance.now()` */
   at: number
+  /** Only the own team has heard it. */
+  team?: boolean
+}
+/** A place of the map that somebody of the own team shows. */
+export interface Beacon {
+  from: number
+  x: number
+  y: number
+  /** `performance.now()` */
+  at: number
 }
 
 /** The room of a match: before it, during it and after it. */
@@ -1044,7 +1117,13 @@ export interface Room extends Part {
   kick(who: number): void
   start(): void
   /** False: there is no line now, and nobody has got it. */
-  say(text: string): boolean
+  say(text: string, toTeam?: boolean): boolean
+  /** Others who play in the own team. */
+  readonly allies: readonly number[]
+  /** The last ones, the newest at the end. */
+  readonly beacons: readonly Beacon[]
+  /** Shows the own team this place of the map. Without allies it does nothing. */
+  show(x: number, y: number): void
   /** Time for the clock of the page. Without a match it stays as it is. */
   time(milliseconds: number): number
   /** After each change of what stands above. The result ends that. */

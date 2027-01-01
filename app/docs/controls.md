@@ -71,6 +71,8 @@ Movement is a set of bits per picture: 1 forward, 2 back, 4 left, 8 right, 16 tu
 - Holding still stops at once. After release the last 25 ms glide on.
 - A press does nothing in the world view, with Shift, Ctrl or Alt held, and on the control panel (run). Other buttons that are held do not matter: it starts beside them, and its own release ends it (run). In a browser that needs `mousedown` and `mouseup`, because there is only one `pointerdown` for all buttons together.
 - **Pixels are pixels of the 640 x 480 picture.** Divide the pointer movement by (view height / 480), or a 4K screen flies four times as fast.
+- **More of the world, more way:** the original counts the pixels of its own resolution, so at 800 x 600 a drag over the whole screen goes 1.25 times as far. So do our units, which are as much smaller, and we multiply by the setting Drag speed.
+- While the button holds the original's camera the wheel does nothing. It is easily turned by the finger that holds it.
 - Per picture: `step = movement * 12 * (1 + k)`. For the glide use the sum of the last 25 ms, not of the last picture, because mice report less often than 144 times per second (`Glide.drag`).
 
 ### 2.4 Flights
@@ -115,9 +117,11 @@ What ends a flight: moving by key or edge, and the middle button, both pan and t
 | 3 near | 58,800 | 79,186 | 1988 | 126 | 343 | round, 50 cells |
 | 4 toward the globe | 0 | 17,746 | 1536 | -16 | 222 | round, 50 cells |
 
-**2D-HD has no steps.** There `zoom.ts` goes freely from the near view to the whole world on one number, see [2d-hd.md](2d-hd.md). The engine gets the nearest preset once it rests.
+**2D-HD has no steps.** There `zoom.ts` goes freely from the near view to the whole world on one number, see [2d-hd.md](2d-hd.md). The engine gets the nearest preset once it rests. It also lifts the camera with the land, and tilts it over hills that would come before the eye. Both softly, because players got dizzy when it followed each hill (`CALM`). After a flight and while the player zooms it is quick, or the place that he wants would be off the screen. Who does not want that chooses the setting Camera: Original (`Controls.originalCamera`). Then 2D-HD has the views of the original, number by number, its world view, and the middle button of 2.3.
 
-**More of the world** (`Screen.seen`). The original has such records for each resolution, five for each, and `get_vconfig_index` 004171f0 takes those with the same size:
+2D-HD draws the world as a ball. In the views of the original this ball gets the size that lies nearest to their curve (`CameraMan.bend`), and is flat from above as there. Places of the map are then 2 to 3 of 480 lines beside those of the classic look, and from above at most one or two.
+
+**More of the world** (`Screen.seen`), up to 2.25 for a screen of 1920 x 1080. Beyond 2 the original has no view of its own, so it is the last one with more around it. The original has such records for each resolution, five for each, and `get_vconfig_index` 004171f0 takes those with the same size:
 
 | Size, `seen` | Normal: curvature, scale, centre, horizon | High: scale, centre, horizon | Near: scale, centre, horizon |
 | --- | --- | --- | --- |
@@ -389,9 +393,42 @@ While input is **locked** (flights of scripts, result) only Esc, Shift+Esc and S
 
 **The Rolling Demo** ends with any key, any mouse button and any finger that goes down, also with keys that the original's table does not have. Only F, F11 and the button of a phone switch the full screen and let it go on. F5 loads the page again.
 
-**Own keys** (`app/controls/own-keys.ts`, at the end of the page Controls of `settings.md`). The original can change the keys of 46 actions, those with a text in `key_action_texts` 005d66c8: letters, groups, places, view, Space. Its own page for them (00488210, `interface_state` 11, action 0xb1) is a bare list on brown, and nothing in the program opens it: no key and no row of a menu. Ours has the same actions. A click or Enter waits for the new key, with Shift, Ctrl and Alt if they are held; Esc gives up. Who heard that key before, with Shift, Ctrl and Alt held or not, gets the one that is free now. When W, A, S and D move the camera again, an action on a key that is gone gets back what it had at first, or shows no key if that is taken. The keys of the camera, F and T cannot be taken, nor can those of the other actions, such as G, Y and Home: the page says "Taken" and goes on waiting. While a field waits, None beside it takes the key away, with a click or with Tab and Enter. Then it is free for others. The change goes into `default_key_bindings`, which the C reads, with a scan code that no key has for none (`NO_KEY`), and the browser keeps it as `own keys`.
+**Own keys** (`app/controls/own-keys.ts`, at the end of the page Controls of `settings.md`). The original can change the keys of 46 actions, those with a text in `key_action_texts` 005d66c8: letters, groups, places, view, Space. Its own page for them (00488210, `interface_state` 11, action 0xb1) is a bare list on brown, and nothing in the program opens it: no key and no row of a menu. Ours has the same actions, and those that only 1.5 changes: guarding the Shaman, the pages of the panel, world view at once, following an Angel, and the speed. A click or Enter waits for the new key, with Shift, Ctrl and Alt if they are held; Esc gives up. Who heard that key before, with Shift, Ctrl and Alt held or not, gets the one that is free now. When W, A, S and D move the camera again, an action on a key that is gone gets back what it had at first, or shows no key if that is taken. The keys of the camera and of our own actions cannot be taken, nor can those of the other actions, such as Y and the arrows: the page says "Taken" and goes on waiting. While a field waits, None beside it takes the key away, with a click or with Tab and Enter. Then it is free for others. The change goes into `default_key_bindings`, which the C reads, with a scan code that no key has for none (`NO_KEY`), and the browser keeps it as `own keys`.
+
+**Keys for the camera** (`app/controls/move-keys.ts`), at the top of the same page: forward, back, left, right and turning. W, A, S, D and the original keys have a set each. `groups.ts` says in which group of the page each key stands. The arrows stay. A place that moves the camera does nothing else, whatever letter it types: with Colemak the key for turning types F. A key that the game, a spell or anything else uses is "Taken", but for S and D: statistics and scatter go to I and R by themselves, and come back when the camera no longer needs S or D. T and F can have other keys too. The one for the full screen also counts in films and windows, so it is asked with `asksForFull` of `app/full-screen.ts`.
+
+**The buttons at the side of a mouse** are keys: Mouse4 and Mouse5 (`app/mouse-keys.ts`), for everything on that page. In a mission the browser never goes a page back with them.
 
 **Keys for the panel** (`app/controls/panel-keys.ts`), below them on the same page: each spell, each building and "Select Shaman". The original has none. At first only four spells have one: 7, 8, 9 and 0. A key does what a click on the button does, with its sound, also while another page of the panel is open and the button is not there. For a spell or a building it calls what `click_spell_button` and `click_building_button` call, because these want the button itself. The Shaman's key presses her portrait. So it does nothing without a shot, for a building that the player cannot build, or while the page cannot be opened (the script of the tutorial). Not while the left button is held: letting it go would cast the spell. In the original the pointer cannot be on the panel then. Those of spells and the Shaman also work with Shift, unless something else is on that. They are actions by name, like those of mods, and the browser keeps them as `mod keys`. A key of the original's actions has to be taken away there before one of these can have it, and the other way round.
+
+### 5.0 What players know from version 1.5
+
+The community plays with its own version 1.5 and the Matchmaker. What we know of it is in [version-1.5.md](../../docs/version-1.5.md). Its camera, views and first keys are those of the original. What it has more, for the hands:
+
+| In 1.5 | Here |
+| --- | --- |
+| A key for everything, also for the camera, or none | the page Controls |
+| Extra mouse buttons as keys | Mouse4 and Mouse5 |
+| A key for each spell, each building and the Shaman | the page Controls, see above |
+| Deselect one, deselect five | **U**, **Shift+U** |
+| Alt + click on an own building: take it down, or stop that | the same in improved gameplay, with nothing in hand. And **Shift+K** for the one under the pointer, always |
+| Any resolution | View, 100 % to 225 % (2.6) |
+| Mouse speed | Drag speed, and Moving speed for the keys and the edge |
+| All of it at once | "Play as in" at the top of the page Controls: camera and keys |
+| Two keys for one action | the small + on the page Controls |
+| Keys for all followers, all idle, and all of each kind | the page Controls, without keys at first |
+| Turning speed, and faster with Shift | two settings |
+| Key files that players give each other | the same files, 5.3 |
+| A chat for the team only (K), a beacon for the ally (I) | the same keys. Beside W, A, S and D the beacon is on **O**, because I is for statistics there. See [match.md](match.md) |
+
+**From other games,** and for both gameplays unless it says more:
+
+- **J, the next idle Brave:** the nearest first, then all in the order of the tribe. He is chosen alone (0x7b), and the camera flies to him. Idle is what the page of the followers counts as idle.
+- **A double click on an own person** chooses all of his kind within 12 cells of him, in improved gameplay. Those in buildings and vehicles stay where they are, so no hut loses its people. It is order 0x55 for the idle and for the busy ones, with "only nearby" (0x5f) on meanwhile. Two clicks are what the browser calls a double click. The Shaman has nobody of her kind.
+- **Two taps of a group key** within 350 ms fly to its first member. The original does nothing more at the second tap.
+- **A second key** is an action of its own for `OwnActions`, with " (2)" behind its name (`second.ts`). So it is kept, refused and exchanged as all others. For an action of the original it asks the condition of its row and calls `process_cmd`, as the key does.
+
+`app/controls/people-keys.ts` has all of them. Letting go and taking down are orders of the original: 0x2a lets somebody go who is selected, and 0x40 is what the button in the info panel gives. The Shaman goes last. The crew of a vehicle goes together. In the original gameplay there is room for one order in a turn, so five people take five turns. What the player does next waits that long, or his next order would still go to them. Nothing waits while no turn comes, as in a pause.
 
 ### 5.1 Keys that move the camera
 
@@ -416,9 +453,30 @@ W, A, S, D, Q and E move the camera from the start. What the original has on the
 | Extra | Rule |
 | --- | --- |
 | Wheel up, down | one step of `+` or `-` per 30 CSS pixels, a third of a notch of most mice (browser zoom makes notches smaller). Events less than 100 ms apart are one swipe and make one step. Until the running change is half done notches are thrown away. With Ctrl, and for a pinch on a trackpad, which arrives as the same event, the game does nothing: the browser zooms the page. In a menu with a list that has more entries than it shows, one notch moves the list by one entry, as its arrows do, but not while a name is typed. A notch is the first event after a rest or one of at least 50 pixels, for zoom and slow wheels make it small. Smaller events in a row are collected: 90 pixels are one entry |
-| F | the full screen, in and out (7.1), also in a film and in the Rolling Demo, which go on |
-| T, for "to them" | fly to the first selected person, else home. In the original only a cheat is on it, as on 7 and 0 |
+| F, or another key | the full screen, in and out (7.1), also in a film and in the Rolling Demo, which go on |
+| T, for "to them", or another key | fly to the first selected person, else home. In the original only a cheat is on it, as on 7 and 0 |
 | 7 8 9 0 | Firestorm, Earthquake, Tornado, Magical Shield. The player can change them, see "Keys for the panel" in 5 |
+
+### 5.3 Key sets and the key file of 1.5
+
+Set of keys on the page Controls changes all keys at once (`app/controls/key-sets.ts`): W A S D, the original, which 1.5 also begins with, and the letters beside W, A, S, D for spells, with or without the buttons at the side of a mouse. That last layout is the one of a 1.5 player whose file goes around.
+
+**Own** is what the player has made himself. When a set, a file or Reset takes its place the browser keeps it, with the keys of mods, and "Own before" brings it back. In "Play as in" that is the camera too. It keeps three, and lets go of keys from a file first, because the player has those there. With them it keeps what only that file had.
+
+**Save and Open** use `key_def.json` of 1.5 (`app/controls/key-file.ts`). [version-1.5.md](../../docs/version-1.5.md), 3, has its format and what the code of 1.5 does with it.
+
+- `FIRST` has the keys that 1.5 begins with. Without a file our keys go into these.
+- We read versions 16 and 17 and write 17, the only one that 1.5 takes today. So a file that goes around comes out as one that works again.
+- **What is in a file and not here stays in it,** such as the key for a picture of the screen. So does a key that could not be taken, until the player changes that action, or another one gets or loses the key. A file of today that nobody changes comes out byte by byte as it came in. `tests/key-file.test.ts` checks that.
+- What we have and 1.5 has not stands behind it as `Stonehead`, where 1.5 does not look.
+- The page says which keys it could not take: a third one for the same action, one that two want, Esc, F5 and F11, and the buttons that click. It also names what 1.5 has and we do not, and keys for the camera on arrows and the number pad, if the player has changed them.
+- **Letters for the camera** are those on the keys. The camera goes by places, and a file by letters, so `layout.ts` asks the browser for the player's keyboard. Only Chromium tells it. Elsewhere a French or German keyboard gets Z, Q, W, A and Y of an American one.
+- **Dismantle** is Alt and a click in the first file of 1.5, which works here anyway. A key that somebody has given it is ours for it too.
+- **Mods keep their keys,** unless the set or the file wants the same one. Then the page names them.
+
+**Any** (`ShiftFlags` 0x40): a key that works whatever is held. Only a file brings it. One that wants just what is held comes first.
+
+**Tab** can only come from a file too. In the original it is for cheats, and on the page it leads on.
 
 ## 6. Where C ends and TypeScript begins
 

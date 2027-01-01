@@ -179,6 +179,33 @@
   }
 }
 
+/* A key, and a second one below it or the small + that asks for it */
+.pop-both {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(2 * var(--u));
+  width: calc(150 * var(--u));
+
+  > .pop-keys {
+    flex: 1 0 calc(120 * var(--u));
+    width: auto;
+  }
+  /* A field that waits needs the room for None */
+  &:has(> .pop-keys .pop-waits) > .pop-button {
+    display: none;
+  }
+}
+
+.pop-halves {
+  display: flex;
+  gap: calc(4 * var(--u));
+  width: calc(150 * var(--u));
+
+  > .pop-button {
+    flex: 1;
+  }
+}
+
 /* Leave room for "World resolution" before widening the controls on a wider page. */
 .pop-window .pop-row:has(> .pop-dropdown, > .pop-slider) {
   grid-template-columns: minmax(0, 1fr) clamp(150 * var(--u), 100% - 174 * var(--u), 174 * var(--u));

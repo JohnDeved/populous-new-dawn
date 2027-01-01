@@ -24,11 +24,13 @@ It opens `wss://match.stonehead.app/match/CODE?id=&name=&version=&time=`.
 - `seat=`, `team=` and `watch=1` say where he would like to be in the waiting room. A page says it when its line comes back, after a reload, and on the way from one match to the next. There `team=` is 0 to 3, the place of the team in the order of the last match.
 - `host=1` comes with `new=1` from who makes the room, or was the host of the last match. The first one who says it gets the room.
 
-Then text, as JSON: `{name}`, `{ready}`, `{seat}`, `{team}`, `{watch}`, `{chat}`, `{trip}`, `{updates}`, `{leave}`, and from the host `{options, places}`, `{kick: number}` and `{start}`. What changes nothing gets no answer and costs no write.
+Then text, as JSON: `{name}`, `{ready}`, `{seat}`, `{team}`, `{watch}`, `{chat}`, `{ally}`, `{beacon}`, `{trip}`, `{updates}`, `{leave}`, and from the host `{options, places}`, `{kick: number}` and `{start}`. What changes nothing gets no answer and costs no write.
 
 - `{ready: choice}` names what the player has seen: the number `choice` of the room, which grows when the options change, or who plays, where or with whom. Then nobody is ready any more. Any other value takes the word back. A page says it only when the map is loaded, because the clock runs from `{start}` on.
 - `{options, places}`: the map has so many places. `{start}` works when all who play are ready, there are two teams, and nobody has another version or is updating.
 - `{chat}` comes to everybody, also from a player who is out. A page should show only the last lines, and let a player mute another.
+- `{ally: text}` comes only to himself and to those who still play in his team, as `{chat, from, team: true}`. Who watches gets none, and who is out neither gets nor gives one: he may see the whole world. It has a word of its own, so that an older server tells nobody instead of everybody.
+- `{beacon: [x, y]}` shows a place of the map to the same people, as `{beacon, from}`, while he plays. It is no order and is not kept. Two at once and then one in 1.5 seconds are shown, and more than that are not.
 - `{trip: ms}` is the way to the server and back, as the page has measured it. Everybody sees it at the seat, rounded to 5. A page says it now and then, not with every `pong`: it wakes a room that sleeps. The ways of several players go out together, at most once a second, and are never stored.
 - The host is who has made the room, also while he watches. While he is not there before the match, it is the first player who is. When he comes back he has it again. Somebody who watches never gets it by himself, so a room can be without a host until somebody plays.
 
@@ -47,7 +49,7 @@ Bytes, all numbers little-endian:
 | 4 | u32 number of closed turns |
 | + 20 for each order | u32 turn, u8 seat, and the 15 bytes as they came |
 
-The JSON to a page is the room (`Told` in `server.ts`), `{chat, from}`, `{camera, from}`, `{differs: turn}` when two games are not equal after that turn, or `{refused}` before the line is closed:
+The JSON to a page is the room (`Told` in `server.ts`), `{chat, from}`, `{beacon, from}`, `{camera, from}`, `{differs: turn}` when two games are not equal after that turn, or `{refused}` before the line is closed:
 
 | Refused | Why | What the page does |
 | --- | --- | --- |

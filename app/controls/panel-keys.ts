@@ -6,6 +6,7 @@ import type { Game } from '../../bridge/game.ts'
 import { MOUSE } from '../../bridge/input.ts'
 import { GLOBE, LAND_SHAPING, LOST, WON } from '../../bridge/situation.ts'
 import type { Action, Bound } from '../parts.ts'
+import { BUILDINGS as FOR_BUILDINGS, PEOPLE, SPELLS as FOR_SPELLS } from './groups.ts'
 
 /** In the order of the panel, by cost. The last ones have no button before a mission or a reward brings them. */
 const SPELLS = [2, 17, 5, 6, 19, 12, 3, 7, 4, 11, 15, 14, 10, 8, 13, 16, 9, 20, 21, 18]
@@ -72,7 +73,7 @@ export function panelKeys(game: Game): { name: string; run: Action; bound: Bound
     {
       name: 'shaman',
       run: (_, down) => void (down && game.pressButton(PORTRAIT)),
-      bound: { label: 'Select Shaman', key: '', withShift: true },
+      bound: { label: 'Select Shaman', key: '', withShift: true, group: PEOPLE },
     },
     ...SPELLS.map(spell => ({
       name: `spell ${spell}`,
@@ -82,7 +83,7 @@ export function panelKeys(game: Game): { name: string; run: Action; bound: Bound
           return nameIn(game.list('spell_table', 'spell_type')[spell]!.tooltip_text)
         },
         key: FIRST[spell] ?? '',
-        group: 'Keys for spells',
+        group: FOR_SPELLS,
         withShift: true,
       },
     })),
@@ -94,7 +95,7 @@ export function panelKeys(game: Game): { name: string; run: Action; bound: Bound
           return nameIn(game.list('building_types', 'building_type')[model]!.button_tooltip)
         },
         key: '',
-        group: 'Keys for buildings',
+        group: FOR_BUILDINGS,
       },
     })),
   ]

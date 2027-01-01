@@ -104,6 +104,10 @@ export class Hands {
   angle = 0
   /** Part of the speed that is left after a tick, from the option for scrolling. */
   keep = 0.59375
+  /** So much faster than in the original keys turn. */
+  spin = 1
+  /** So much faster than in the original keys and the edge move. */
+  pace = 1
   /** So much farther away than in the normal view is the eye. */
   far = 1
   /** Over the whole world keys start and stop softly. Else they act at once and glide on, as in the original. */
@@ -123,7 +127,7 @@ export class Hands {
     const { keep, far } = this
     // The same part of the picture in a second, and over the whole world a little less
     const wide = far > WIDE ? WIDE * (far / WIDE) ** 0.6 : far
-    const move = (bits & FAST ? MOVE * FASTER : MOVE) * wide
+    const move = (bits & FAST ? MOVE * FASTER : MOVE) * wide * this.pace
     let forward, left
     if (drag === PANS) {
       forward = this.forward.drag(dt, dy * PAN * far, keep)
@@ -135,7 +139,7 @@ export class Hands {
     const turn =
       drag === TURNS_VIEW
         ? this.turn.drag(dt, dx, keep)
-        : this.held(2, this.turn, dt, side(bits, TURN_RIGHT, TURN_LEFT) * SPIN)
+        : this.held(2, this.turn, dt, side(bits, TURN_RIGHT, TURN_LEFT) * SPIN * this.spin)
     // The original turns first and then moves along the new angle: it leads by half a tick
     const along = ((heading + turn * (0.5 + TICK / (2 * dt))) * Math.PI) / 1024
     const sin = Math.sin(along)

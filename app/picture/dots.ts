@@ -1,3 +1,4 @@
+import { beacons, MARK } from '../../bridge/beacon.ts'
 import type { Game } from '../../bridge/game.ts'
 import { offsets } from './banks.ts'
 import type { Colours } from './colours.ts'
@@ -96,6 +97,13 @@ export class Dots {
       } else {
         flat.rectangle(left, top, left + size, top + size, shown)
       }
+    }
+    // Over all others, as in version 1.5
+    if (!(state.order_turn & BLINKS)) return
+    for (const { address } of beacons(game)) {
+      this.moving.locate(address, turnPart)
+      this.place(cameraX, cameraY, 0)
+      flat.picture(MARK, this.left - 11, this.top - 7)
     }
   }
 

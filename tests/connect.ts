@@ -16,9 +16,12 @@ const short = (way: number) => (way << 16) >> 16
 export function connect(
   game: Game,
   under: () => Omit<Pointed, 'screen'> = () => ({}),
-  at: () => string | undefined = () => undefined
+  at: () => string | undefined = () => undefined,
+  /** What its browser has kept from before. */
+  kept: ReadonlyMap<string, string | null> = new Map()
 ) {
   const page = pretendPage()
+  for (const [name, text] of kept) if (text !== null) localStorage.setItem(name, text)
   const camera = new CameraMan(game)
   const controls = createControls(
     game,

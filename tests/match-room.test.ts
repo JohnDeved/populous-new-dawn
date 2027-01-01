@@ -164,6 +164,7 @@ function guest(code: string, browser = 'bob', { fresh = false, place = {} } = {}
       bytes: ({ length }) => void (heard.orders += (length - 4) / 20),
       camera() {},
       chat() {},
+      beacon() {},
       differs() {},
       trip() {},
       broken() {},

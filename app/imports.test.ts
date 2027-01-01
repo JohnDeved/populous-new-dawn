@@ -9,6 +9,7 @@ const SHARED = [
   'app/screen.ts',
   'app/full-screen.ts',
   'app/front.ts',
+  'app/mouse-keys.ts',
   'app/late.ts',
   'app/zip.ts',
 ]
