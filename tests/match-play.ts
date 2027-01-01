@@ -203,8 +203,11 @@ export interface Result {
   healed: boolean
   /** Sounds of people and things that a player who was there all the time has heard, for each in the plain game. */
   sounds: number[]
-  /** And the kinds that he has heard less than half as often, of those that come again and again. */
-  lost: number[][]
+  /**
+   * The kinds that player 0 has heard less than half as often, of those that come again and again. The plain game has his
+   * ears: others hear his own spells, and theirs, as another kind.
+   */
+  lost: number[]
   /** Voices for attack groups in the plain game, and for each of the same players how his were different. */
   marches: {
     all: number
@@ -488,13 +491,15 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
     sounds: there.map(
       ({ ears, silent }) => ears!.count(kinds, silent) / heard.count(kinds, silent)
     ),
-    lost: there.map(({ ears, silent }) =>
-      [...kinds].filter(kind => {
-        const one = new Set([kind])
-        const all = heard.count(one, silent)
-        return all >= OFTEN && ears!.count(one, silent) < all / 2
-      })
-    ),
+    lost: there
+      .filter(({ seat }) => !seat)
+      .flatMap(({ ears, silent }) =>
+        [...kinds].filter(kind => {
+          const one = new Set([kind])
+          const all = heard.count(one, silent)
+          return all >= OFTEN && ears!.count(one, silent) < all / 2
+        })
+      ),
     marches: {
       all: marches.length,
       players: there.map(({ ears, silent }) => {

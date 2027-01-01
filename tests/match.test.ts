@@ -106,7 +106,7 @@ if (!serve(import.meta.url, playMatch)) {
           assert.ok(result.turns > plan.seconds * 11, `only ${result.turns} turns`)
           assert.ok(result.orders > 50)
           for (const part of result.sounds) assert.ok(Math.abs(part - 1) < 0.03, `sounds ${part}`)
-          assert.deepEqual(result.lost.flat(), [], 'kinds of sounds that he does not hear')
+          assert.deepEqual(result.lost, [], 'kinds of sounds that he does not hear')
           // A voice for each attack group near its goal. A wrong guess can tell of one that never gets there
           const { all, players } = result.marches
           if (plans === SHORT) assert.ok(all > 10, `only ${all} marches`)
