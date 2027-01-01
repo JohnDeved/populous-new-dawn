@@ -630,14 +630,16 @@ With a processor that is slowed down five times (the developer tools of Chromium
 
 **With the places worked out by the card** (next list, first point), 2D-HD at 120 pictures a second and 2560 x 1440 on an M5, in ms of the processor:
 
-| More people | All pictures | Most of them | The one after a turn | Slowest | One turn |
-| ---: | ---: | ---: | ---: | ---: | ---: |
-| 0 | 1.4 | 1.3 | 2.0 | 3.2 | 0.3 |
-| 4,000 | 2.1 | 1.6 | 4.7 | 5.9 | 1.6 |
-| 8,000 | 2.4 | 1.8 | 6.0 | 8.3 | 2.3 |
-| 14,000 | 3.0 | 2.2 | 8.2 | 12.2 | 3.4 |
+| More people | All pictures | Most of them | With a turn | Slowest |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 1.6 | 1.5 | 2.2 | 3.4 |
+| 4,000 | 2.2 | 1.9 | 3.1 | 5.5 |
+| 8,000 | 2.8 | 2.4 | 3.8 | 6.6 |
+| 14,000 | 3.4 | 2.9 | 4.5 | 8.6 |
 
-None was missed. In turn with the version before, 4,000 more people: 2.2 ms in place of 2.8, and slowed down five times 58 and 66 pictures a second in place of 55.
+None was missed. The Mac was busy with other work then.
+
+**On a slow computer,** a processor slowed down five times and a screen with 60 pictures a second at 1920 x 1080, the original's look with 4,000 more people misses hardly any: 8 of 239 pictures take longer than they may. Those with a turn take 13 ms. 2D-HD on its highest level takes 16 to 18 ms for a picture there, 11 of them without the crowd, so it does not keep up.
 
 **What a crowd must not do in each picture:**
 
@@ -645,6 +647,8 @@ None was missed. In turn with the version before, 4,000 more people: 2.2 ms in p
 - **Most people are only their picture,** without lights, marks or a selection. `plain.ts` remembers the place of that in `Finished` for as long as they wear the same, and looks up each step of their walk. So between two ticks only their places are new. `tests/plain.test.ts` compares this with the long way, number by number.
 - **Cells where only footprints are new** wait in a line of their own (`Painter.tread`): 1,200 in a second, in a crowd 300, and in 2D-HD no more than a twentieth of the time. Of a known cell only the rows with new marks are looked at, and more than four marks on a texel look the same. In 2D-HD the materials of a cell are only made anew when a quarter of its footprints is new (`Footprints.wears`): a path wears slowly.
 - **Three times in a turn** is enough for the dots of the small map, and with more than 800 people around the camera for the trails in the grass (`Things.beat`). With 60 pictures a second or more that never falls on the one after a turn. While the camera moves, the card shifts the dots.
+
+**Turns in parts.** With a crowd a turn is not played in one picture: a tick plays the first part, and each picture until the next tick another (`Game.goOn`). A crowd is shown a tick later than all else, so there is always time for that. And `Things.beat` comes early in the shown turn, because the engine works on the next one from its middle on.
 
 **Turns.** With 4,000 more people of one tribe in mission 25 a turn takes about 2 ms on an M5, and the dearest 3.5. Before, all Braves who had come to rest together looked for work in the same turn, which took 10 ms (`find_idle_work`, see `engine/README.md`). Who looks for a place to rest asks first who rests in a cell already, and only then how the ground is there: with 6,800 more people that made a turn 1.9 ms long in place of 2.7. Most of the rest is people looking for enemies around them.
 
