@@ -201,3 +201,75 @@ test(
     }
   }
 )
+
+test('a turn in parts is the same turn', { skip }, async () => {
+  const sums = []
+  for (const parts of [1, 4]) {
+    const game = await newGame()
+    game.crowd = true
+    game.start(MISSION, 'single')
+    play(game, 60)
+    fill(game, 1500)
+    let pictures = 0
+    for (let i = 0; i < 100; i++) {
+      // Only the turn itself: what else a tick does would come between its parts
+      const { engine, globals, state } = game
+      const before = state.turn
+      const many = Math.ceil(globals.object_count / parts)
+      let next = parts === 1 ? engine.call('main_loop_inner') && 0 : engine.call('begin_turn', many)
+      for (; next; pictures++) next = engine.call('go_on_with_turn', next, many)
+      assert.equal(state.turn, before + 1)
+    }
+    if (parts > 1) assert.ok(pictures >= 290, `${pictures} more parts`)
+    sums.push(checksum(game))
+  }
+  assert.equal(sums[0], sums[1])
+})
+
+test(
+  'a crowd plays its turns in parts, and is done when somebody needs the whole turn',
+  { skip },
+  async () => {
+    const game = await newGame()
+    game.crowd = true
+    game.start(MISSION, 'single')
+    play(game, 60)
+    fill(game, 1500)
+    const { state } = game
+    /** Counters of people go up by one with each step. */
+    const steps = () => {
+      let sum = 0
+      game.each(({ counter }) => void (sum += counter))
+      return sum
+    }
+    const went = (act: () => void) => {
+      const before = steps()
+      act()
+      return steps() !== before
+    }
+    game.turnParts = 3
+    const { turn } = state
+    game.tick({ turn: true })
+    assert.equal(state.turn, turn + 1)
+    assert.ok(went(() => game.goOn()))
+    assert.ok(went(() => game.finishTurn()))
+    assert.ok(!went(() => game.goOn()) && !went(() => game.finishTurn()))
+    // The next tick does not wait for the last turn either
+    game.tick({ turn: true })
+    assert.ok(went(() => game.tick()))
+    assert.ok(!went(() => game.goOn()))
+    // A mod that has the turn for itself gets all of it
+    let whole = 0
+    game.hooks.add('main_loop_inner', { before: () => void whole++ })
+    game.tick({ turn: true })
+    assert.ok(!went(() => game.goOn()))
+    assert.equal(whole, 1)
+    // Nor is anything left for another mission
+    game.tick({ turn: true })
+    game.crowd = false
+    game.start(MISSION, 'single')
+    game.goOn()
+    play(game, 20)
+    assert.ok(people(game) < 200)
+  }
+)

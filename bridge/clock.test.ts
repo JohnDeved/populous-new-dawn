@@ -108,3 +108,25 @@ test('ticks that come early are the same ones, and the shown time does not notic
     }
   }
 })
+
+test('turns can be shown later, and there is always a tick between a turn and its places', () => {
+  for (const rate of [60, 120]) {
+    const [clock, late] = [new Clock(83, 25), new Clock()]
+    let played = 0
+    let least = Infinity
+    for (let i = 0; i < 20 * rate; i++) {
+      const now = (i * 1000) / rate
+      for (const due of clock.advance(now, () => 25)) {
+        if (due !== SHOW_TURN) played = due.turn ? now : played
+        else if (i > rate) least = Math.min(least, now - played)
+      }
+      Array.from(late.advance(now, () => 25))
+      if (i < rate) continue
+      // Only the turns are later, by a tick
+      assert.equal(clock.tickPart, late.tickPart)
+      const behind = (late.turnPart - clock.turnPart + 1) % 1
+      assert.ok(Math.abs(behind - 25 / 83) < 1e-6, `${behind}`)
+    }
+    assert.ok(least >= 25 - 1e-6 && least < 60, `${least} ms`)
+  }
+})

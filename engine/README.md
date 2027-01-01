@@ -46,6 +46,7 @@ Here ours does something else on purpose:
 | Function | Ours |
 | --- | --- |
 | `rebuild_object_lists`, `clear_objects_and_cells`, `create_object` | With a crowd they also give out the objects behind those of the original |
+| `main_loop_inner` | The same. With a crowd the page plays it in parts instead, by `begin_turn` and `go_on_with_turn`, which are ours. Only what happens between two parts, such as a click, can change the turn |
 | `allocate_person_order` | With a crowd people get no more orders that they give themselves once 700 are in use. Else none would be left for those of the player |
 | `find_idle_work` | With a crowd each has up to 63 turns more patience, by his number. Thousands who come to rest in the same turn would else look for work in the same turn again and again, each through all objects |
 | `insert_by_distance` | With a crowd it ends at the 100th place of the list. The original writes behind it from the 102nd person on whom it puts in. Up to 200 people that is a small piece of memory, with thousands a large one |

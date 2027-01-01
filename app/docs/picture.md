@@ -168,8 +168,7 @@ The original paints the ground under buildings 0x100 of depth earlier (`drawing.
 | 3 | land and water. After the models, so that no pixel is painted that they hide. The grass of 2D-HD comes between both | yes | yes |
 | 3.5 | sky: backdrop, two cloud layers. After the solid things, so only where nothing hides it. The sky of 2D-HD too | at far depth | no |
 | 4 | free for flat things on the land | yes | no |
-| 4.4 | where one of the plain people of a crowd covers a whole pixel: only the depth (`walkers.ts`) | yes | yes |
-| 4.5 | these people, the farthest first. The card does not light them where somebody before them covers all | yes | yes |
+| 4.5 | the plain people of a crowd, the farthest first (`walkers.ts`) | yes | yes |
 | 5 | **the sorted list**: sprites, shadows, bolts, and faces of modes 4, 7, 22, 32 and cut surfaces | yes | no |
 | 6 | selection box, brackets, halo | no | no |
 

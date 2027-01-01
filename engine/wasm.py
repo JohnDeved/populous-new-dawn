@@ -12,9 +12,10 @@ changed on the way, as text (LLVM IR):
 - A pointer to a function stays the original's address, in the game's own tables
   and in our code. `call_address` finds the function that belongs to it.
 
-A C++ file holds several game functions. A call between two of them goes through the
-slot too. As long as no mod has changed the slot, it runs a copy that the compiler may
-build into the caller. So hooks see every call, and the usual case costs almost nothing.
+Each call first compares the slot with the game's own function. As long as no mod has
+changed it, that function is called directly, which takes less time than a call through the
+slot. Inside one file the compiler may even build it into the caller. So hooks see every
+call, and the usual case costs almost nothing.
 
 Functions outside the engine stay imports: the browser part answers them.
 Next to engine.wasm, engine.json lists every function with its types, and the
@@ -157,7 +158,8 @@ class Compiler:
         given = {}
         for source, (called, *_) in zip(sources, made):
             if source.suffix == '.cpp':
-                given |= {(name, part(source)): types for name, types in called.items()}
+                # Functions of our own are only in C++, and have no address
+                given |= {(name, part(source)): types for name, types in called.items() if name in self.address}
         if not given:
             return
         names = sorted({name for name, _ in given})
@@ -195,7 +197,8 @@ class Compiler:
                     defined.append(name)
                     if source.suffix == '.cpp':
                         lines[number] = line = line.replace('define weak ', 'define ', 1)
-                        direct[name] = self.direct(line)
+                if '...' not in types[0]:
+                    direct[name] = self.direct(line)
         slots, out = set(), []
 
         def value(match):
@@ -244,9 +247,11 @@ class Compiler:
 
     @staticmethod
     def direct(line):
-        """A call that stays in this file, unless a mod has changed the slot."""
-        before, name, rest = re.match(r'define (.*?)@(\w+)\((.*)$', line).groups()
-        given = rest[:re.search(r'\)(?= (?:local_)?unnamed_addr|\s*(?:#|\{))', rest).start()]
+        """A call of the function itself, unless a mod has changed the slot."""
+        before, name, rest = re.match(r'(?:define|declare) (.*?)@(\w+)\((.*)$', line).groups()
+        given = rest[:re.search(r'\)(?= (?:local_)?unnamed_addr|\s*(?:#|\{|$))', rest).start()]
+        if line.startswith('declare'):  # its parameters have no names there
+            given = ', '.join(f'{one} %p{i}' for i, one in enumerate(given.split(', ') if given else []))
         result = re.sub(r'\b(dso_local|hidden) ', '', before)
         end = ('  ret void', '  ret void') if result.strip() == 'void' else (
             f'  ret {result.split()[-1]} %direct', f'  ret {result.split()[-1]} %other')

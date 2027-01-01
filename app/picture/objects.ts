@@ -133,9 +133,10 @@ export class Things {
    * has most to do.
    */
   beat(turnPart: number): number {
-    const middle = Number(turnPart >= 0.5)
-    if (this.crowd === 1) return 3 * (this.shownTurn + middle)
-    return 3 * this.shownTurn + Number(turnPart >= 0.2) + middle + Number(turnPart >= 0.8)
+    const early = Number(turnPart >= 0.2)
+    // A crowd is shown a tick later, and the engine works on the next turn from about the middle of this one on
+    if (this.crowd === 1) return 3 * (this.shownTurn + early)
+    return 3 * this.shownTurn + early + Number(turnPart >= 0.5) + Number(turnPart >= 0.8)
   }
 
   /** A new mission: forget all places. */
@@ -160,7 +161,7 @@ export class Things {
   }
 
   /** The list stays, only who does not exist any more is nothing. */
-  private goOn(): void {
+  private forgetGone(): void {
     const { count, id, address, kind, known } = this
     const { data } = this.game.engine
     const table = this.game.globals.object_by_id
@@ -169,7 +170,6 @@ export class Things {
       const isSame = data.getUint32(table + 4 * id[i]!, true) === at
       if (!isSame || known[id[i]!] !== this.keyOf(at)) kind[i] = 0
     }
-    this.version++
   }
 
   /** The shown time has reached the last turn: take over where everything goes. */
@@ -264,7 +264,9 @@ export class Things {
   /** Make the list for the cell under the camera, if something has changed. */
   gather(cellX: number, cellY: number): void {
     if (!this.stale && cellX === this.cellX && cellY === this.cellY) {
-      if (this.goesOn) this.goOn()
+      if (this.goesOn) this.version++
+      // In a crowd a turn is played in parts, and not only in ticks
+      if (this.goesOn || (this.ahead && this.crowd === 1)) this.forgetGone()
       this.goesOn = false
       return
     }

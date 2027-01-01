@@ -91,8 +91,6 @@ export const PASS = {
   marks: 4,
   /** The people of a crowd. Tests and writes depth, so that what comes later stays behind them. */
   walkers: 4.5,
-  /** What they cover completely, before them, so that the card does not light those who stand behind. */
-  covers: 4.4,
   /** Everything half transparent, sorted by the processor. */
   sorted: 5,
   /** Over all. No depth. Behind it come the map, and from 10 more on what is OVER. */

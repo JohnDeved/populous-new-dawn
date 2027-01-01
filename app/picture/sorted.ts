@@ -726,7 +726,7 @@ const inBuffer = (): Entry => {
 }
 
 /** Which corner of an entry a vertex is: 0 1 2, 2 1 3. */
-export const cornerNode = () => {
+const cornerNode = () => {
   const i = int(vertexIndex)
   return select(i.lessThan(3), i, select(i.equal(4), int(1), select(i.equal(3), int(2), int(3))))
 }
@@ -801,7 +801,8 @@ export function createMaterial(
   shaded: SortedDrawing['shade'],
   world?: Lit,
   finished?: Finished,
-  read = inBuffer
+  read = inBuffer,
+  people = false
 ): NodeMaterial {
   const [uv, look] = [varying(vec2(0)), varying(vec4(0))]
   /** Place on the flat world, distance from the eye and kind of light. */
@@ -1048,6 +1049,7 @@ export function createMaterial(
     return vec4(textureLoad(colours, ivec2(int(look.z), int(0)), int(0)).rgb, 1).mul(seen)
   })
   const seen = Fn(() => {
+    if (people && finished) return shaded(ready(finished))
     const kind = floor(look.w.add(0.5)).toVar()
     // Branches, because `select` would work out all of them. The whole entry is of one kind
     const all = vec4(0).toVar()
@@ -1068,7 +1070,7 @@ export function createMaterial(
   const atEdge = (hd: Hd) => {
     const mirrored = dFdx(uv.x).sign()
     const { x, y } = hd.toSide
-    const kind = floor(look.w.add(0.5))
+    const kind = people ? float(FINISHED) : floor(look.w.add(0.5))
     const empty = (right: Node<'float'>, up: Node<'float'>) =>
       coverOf(banks, finished, kind, uv.add(vec2(right.mul(mirrored), up.negate()))).oneMinus()
     return max(
@@ -1077,11 +1079,12 @@ export function createMaterial(
     )
   }
   if (world && point && falls && card && upright && face) {
-    const kind = floor(falls.y.mul(100).add(0.5)).div(100)
+    const kind = people ? float(STANDS) : floor(falls.y.mul(100).add(0.5)).div(100)
     const which = floor(look.w.add(0.5))
-    material.fragmentNode = world.hd.sorted(kind, {
+    material.fragmentNode = world.hd[people ? 'person' : 'sorted'](kind, {
       side: Fn(() => shaded(tile(true)))(),
       seen: Fn(() => {
+        if (people) return seen()
         const all = vec4(0).toVar()
         const others = If(kind.equal(DARK), () => {
           const near = max(uv.sub(0.5).mul(2).length().oneMinus(), 0)

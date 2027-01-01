@@ -53,13 +53,18 @@ export class Clocks {
 
   put(): void {
     const { game, meter, parts } = this
-    const { tick } = game
+    const { tick, goOn } = game
     const [plain, turn] = [meter.section('engine, ticks'), meter.section('engine, turns')]
     this.replace(game, 'tick', (options: { turn?: boolean } | undefined) => {
       const withTurn = Boolean(options?.turn)
       meter.tick(withTurn)
       meter.enter(withTurn ? turn : plain)
       tick.call(game, options)
+      meter.leave()
+    })
+    this.replace(game, 'goOn', () => {
+      meter.enter(turn)
+      goOn.call(game)
       meter.leave()
     })
     this.inside = parts.picture.inside()

@@ -18,7 +18,7 @@
 import { Clock, SHOW_TURN, type Tick } from '../bridge/clock.ts'
 import { demoEnds, endList, FIRST_DEMO, nextDemo, showsDemo } from '../bridge/demo.ts'
 import { startCampaign } from '../bridge/campaign.ts'
-import type { Game } from '../bridge/game.ts'
+import { type Game, MOST_OBJECTS } from '../bridge/game.ts'
 import { CREDITS, landOf, LEVELS, MENUS, PLAYING, STAR_MAP } from '../bridge/situation.ts'
 import type { Controls, Files, Part } from './parts.ts'
 
@@ -96,6 +96,8 @@ export function createFlow(needs: Needs): Flow {
   const { game, files, parts, controls, camera, leaves, prepare, around, fail, rescue } = needs
   const { globals, engine } = game
   let clock = new Clock()
+  /** Time of the picture before. */
+  let before = 0
   let ready = false
   let loads = false
   let booted = false
@@ -198,7 +200,9 @@ export function createFlow(needs: Needs): Flow {
       await Promise.all(parts.map(part => part.screen?.()))
     }
     another = false
-    clock = new Clock(Math.floor(1000 / globals.turns_per_second))
+    // A crowd is shown a tick later, so that there are always some pictures between a turn and its places
+    const late = game.objects === MOST_OBJECTS ? game.tickLength : 0
+    clock = new Clock(Math.floor(1000 / globals.turns_per_second), late)
   }
 
   /**
@@ -313,6 +317,9 @@ export function createFlow(needs: Needs): Flow {
   /** Plays the ticks that are due, and the next one if the controls cannot wait. */
   function step(time: number) {
     if (!ready) return
+    game.turnParts = Math.ceil(game.tickLength / Math.max(time - before, 1))
+    before = time
+    let hasTick = false
     const hurries = () => controls.hurries === true
     for (const due of clock.advance(time, () => game.tickLength, hurries)) {
       const inMission = globals.interface_state === PLAYING
@@ -322,9 +329,11 @@ export function createFlow(needs: Needs): Flow {
         ahead = true
       }
       if (due === SHOW_TURN) {
+        game.finishTurn()
         if (inMission) for (const part of parts) part.turn?.()
         continue
       }
+      hasTick = true
       tick(inMission ? due : { turn: false })
       if (wanted) wanted()
       else if (globals.exit_requested) {
@@ -339,6 +348,7 @@ export function createFlow(needs: Needs): Flow {
       // Somebody can also have asked for something else on the way
       if (!ready) return
     }
+    if (!hasTick) game.goOn()
     if (globals.interface_state === PLAYING) controls.hear?.()
   }
 

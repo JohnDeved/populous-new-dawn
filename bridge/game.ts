@@ -150,6 +150,10 @@ export class Game {
    * objects, trees and houses too. Such a mission cannot be saved. Matches, demos and loaded games never have it.
    */
   crowd = false
+  /** With a crowd: into so many parts a turn is divided, see `goOn`. */
+  turnParts = 1
+  /** Address of the object that takes the next step in the turn, while only a part of it is played. */
+  private next = 0
   /** What is being loaded now, such as a mission. */
   private starting: string | undefined
   private readonly input: Input
@@ -396,6 +400,7 @@ export class Game {
   tick({ turn = false, controls = () => {}, camera = () => this.run(...CAMERA) } = {}): void {
     this.lastScreen = this.globals.interface_state
     if (this.lastScreen !== PLAYING) return this.step(controls)
+    this.finishTurn()
     this.engine.guarded(() => {
       this.beginPicture()
       this.input.open()
@@ -661,6 +666,7 @@ export class Game {
   /** Before the engine makes the lists of its objects: whether what comes now has room for a crowd. */
   setRoom(crowd: boolean): void {
     const { globals } = this
+    this.next = 0
     globals.session_flags_2 = (globals.session_flags_2 & ~CROWD) | (crowd ? CROWD : 0)
   }
 
@@ -746,8 +752,41 @@ export class Game {
       }
       this.run('step_demo_playback')
       if (!(this.read('session_flags') & NO_SCRIPTS)) this.run('process_tribes')
-      this.run('step_countdown', 'main_loop_inner')
+      this.run('step_countdown')
+      this.finishTurn()
+      if (this.inParts) this.next = this.engine.call('begin_turn', this.partOfTurn)
+      else this.run('main_loop_inner')
     }
+  }
+
+  /** Not if a mod has taken over the turn. */
+  private get inParts(): boolean {
+    const { engine, turnParts } = this
+    if (turnParts < 2 || this.objects !== MOST_OBJECTS) return false
+    return engine.occupant('main_loop_inner') === engine.original('main_loop_inner')
+  }
+  private get partOfTurn(): number {
+    return Math.ceil(this.globals.object_count / this.turnParts)
+  }
+
+  /**
+   * A turn of thousands takes longer than one picture should. So with a crowd a tick plays only the first part of it,
+   * and each picture until the next one another part. See `turnParts`.
+   */
+  goOn(): void {
+    if (this.next) this.playPart(this.partOfTurn)
+  }
+
+  /** The rest of it, before anything needs the whole turn. */
+  finishTurn(): void {
+    if (this.next) this.playPart(MOST_OBJECTS)
+  }
+
+  private playPart(many: number): void {
+    const { engine, next } = this
+    // If it fails, it is over
+    this.next = 0
+    engine.guarded(() => (this.next = engine.call('go_on_with_turn', next, many)))
   }
 
   private run(...names: string[]): void {

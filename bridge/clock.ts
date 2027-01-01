@@ -29,6 +29,8 @@ export const LONGEST = 250
 export class Clock {
   /** Length of a turn. */
   private readonly turn: number
+  /** So much later than everything else the turns are shown, to leave time to work them out. Less than a turn and a tick. */
+  private readonly late: number
   private forgotten: number | undefined
   private shown = 0
   private tickBefore = 0
@@ -41,8 +43,9 @@ export class Clock {
    */
   left = 0
 
-  constructor(turn = TURN) {
+  constructor(turn = TURN, late = 0) {
     this.turn = turn
+    this.late = late
   }
 
   /**
@@ -58,7 +61,7 @@ export class Clock {
 
   /** Way from the turn before the shown one to the shown one, 0 to 1. */
   get turnPart(): number {
-    return part(this.shown - this.shownTurn, this.turn)
+    return part(this.shown - this.late - this.shownTurn, this.turn)
   }
 
   /**
@@ -87,7 +90,8 @@ export class Clock {
     const before = this.shown
     // A longer tick must not let the shown time jump back
     this.shown = Math.max(this.shown, time - length)
-    if (this.shownTurn !== this.lastTurn && this.shown >= this.lastTurn) yield* this.showTurn()
+    const isReached = this.shown - this.late >= this.lastTurn
+    if (this.shownTurn !== this.lastTurn && isReached) yield* this.showTurn()
     if (this.lastTick > time || !hurries()) return
     // The memory still holds a turn that is not shown yet, and gets the next one too soon
     if (this.shownTurn !== this.lastTurn && this.hasTurn(length)) return
