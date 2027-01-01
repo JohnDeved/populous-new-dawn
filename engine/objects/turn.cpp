@@ -184,6 +184,12 @@ HOOKABLE void main_loop_inner() {
 }
 
 #ifdef __wasm__  // the judge has no address for them
+static Object *play_part(Object *next, i32 many) {
+  next = step_objects(next, many);
+  if (!next) ends();
+  return next;
+}
+
 /**
  * Ours, for a crowd: the same turn in parts, so that no picture has to wait for all of it. So many objects take their
  * step. Who comes next is the answer, or nobody at the end of the turn.
@@ -191,9 +197,12 @@ HOOKABLE void main_loop_inner() {
 Object *go_on_with_turn(Object *next, i32 many) {
   // Somebody else has deleted him between two parts. The rest waits for the next turn
   if (next && (next->kind == Kind::none || next->has(Flag2::dead))) next = nullptr;
-  next = step_objects(next, many);
-  if (!next) ends();
+  // Who has had his step goes on with his animation in the same picture (`visit_stamp`). That of this picture is over
+  // already, so these belong to the next one
+  frame_counter++;
+  next = play_part(next, many);
+  frame_counter--;
   return next;
 }
-Object *begin_turn(i32 many) { return begins() ? go_on_with_turn(objects_active, many) : nullptr; }
+Object *begin_turn(i32 many) { return begins() ? play_part(objects_active, many) : nullptr; }
 #endif

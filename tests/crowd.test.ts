@@ -222,6 +222,8 @@ test('a turn in parts is the same turn', { skip }, async () => {
       assert.equal(state.turn, before + 1)
     }
     if (parts > 1) assert.ok(pictures >= 290, `${pictures} more parts`)
+    // The picture of his step is another one in a later part. Only animations go by it
+    for (let id = 1; id < MOST_OBJECTS; id++) game.object(id)!.visit_stamp = 0
     sums.push(checksum(game))
   }
   assert.equal(sums[0], sums[1])
@@ -284,3 +286,37 @@ test(
     assert.equal(whole, 1)
   }
 )
+
+test('everybody goes on with his steps, also in the last part of a turn', { skip }, async () => {
+  const shares = []
+  for (const parts of [1, 2, 4]) {
+    const game = await newGame()
+    game.crowd = true
+    game.start(MISSION, 'single')
+    play(game, 60)
+    fill(game, 1500)
+    play(game, 20)
+    game.turnParts = parts
+    const pictures = () => {
+      const all = new Map<number, number>()
+      game.each(({ id, address, sprite }) => {
+        const at = game.view('object', address)
+        all.set(id, sprite * 256 + at.frame)
+      }, PERSON)
+      return all
+    }
+    let changes = 0
+    let last = pictures()
+    // As on the page: a turn in each third tick or so, and a picture between two ticks
+    for (let tick = 0; tick < 45; tick++) {
+      game.tick({ turn: tick % 3 === 0, controls: answer(game) })
+      game.goOn()
+      const now = pictures()
+      for (const [id, picture] of now) changes += Number(last.get(id) !== picture)
+      last = now
+    }
+    shares.push(changes / last.size)
+  }
+  const [whole, two, four] = shares as [number, number, number]
+  assert.ok(two > 0.95 * whole && four > 0.95 * whole, shares.join(' '))
+})
