@@ -51,15 +51,24 @@ interface Way {
   id: number
   /** He rides in it, and its crew goes together. */
   vehicle: number
+  /** He is to be chosen, with the others or alone. Else he is let go. */
+  joins?: 'too' | 'alone'
 }
+/** What a key asks for: only him, one more idle one, or so many less. */
+type Wish = { only: number; isLetGo?: boolean } | 'one more' | { less: number }
 
 /** `fly`: to this person. */
 export function createPeopleKeys(game: Game, fly: (person: Person) => void) {
   const { engine, globals } = game
-  /** Those who still have to be let go. */
+  /** Those who still have to be let go, or to join. */
   let waiting: Way[] = []
   /** Those whose order is on its way, and the turn in which it was given. */
   let given: (Way & { turn: number })[] = []
+  /** What waits until all these orders have done their work, for it depends on who is chosen then. */
+  let wishes: Wish[] = []
+  /** The last turn in which somebody was let go, and in which nobody was left but the engine did not know it yet. */
+  let lessTurn: number | undefined
+  let emptyTurn: number | undefined
   /** Ticks since the last order, or the last turn. */
   let ticks = 0
   let lastTurn = 0
@@ -69,6 +78,8 @@ export function createPeopleKeys(game: Game, fly: (person: Person) => void) {
     const person = game.object(id, 'person')
     return person !== undefined && (person.selection_flags & SELECTED) !== 0
   }
+  /** His order has done what it should. */
+  const isDone = (one: Way) => isSelected(one) === (one.joins !== undefined)
 
   /** All of the tribe, in its order. */
   function* everybody(): Generator<Person> {
@@ -81,27 +92,70 @@ export function createPeopleKeys(game: Game, fly: (person: Person) => void) {
 
   /** The one who was chosen last with the key, so the next press goes on behind him. */
   let lastIdle = 0
-  /** The next Brave without work: at first the nearest to what the player sees, then all in the order of the tribe. */
-  function nextIdle() {
-    if (isOver() || globals.draw_mode === GLOBE || globals.pointer_tool === DRAGS_BOX) return
-    const { camera_x, camera_y } = game.player
-    const idle = [...everybody()].filter(
+  /** Nobody can be chosen now. */
+  const rests = () => isOver() || globals.draw_mode === GLOBE || globals.pointer_tool === DRAGS_BOX
+  /** The Braves without work, in the order of the tribe. */
+  const idleBraves = () =>
+    [...everybody()].filter(
       one =>
         one.model === BRAVE &&
         !(one.flags4 & IS_AWAY) &&
         engine.call('classify_follower_task', one.address) === IDLE &&
         engine.call('person_selectable', one.address, 0)
     )
-    const far = ({ x, y }: Person) => Math.hypot(short(x - camera_x), short(y - camera_y))
+  function nearest(people: Person[], { x, y }: { x: number; y: number }) {
+    const far = (one: Person) => Math.hypot(short(one.x - x), short(one.y - y))
+    return people.reduce<Person | undefined>((a, b) => (a && far(a) <= far(b) ? a : b), undefined)
+  }
+  const inView = () => ({ x: game.player.camera_x, y: game.player.camera_y })
+
+  /** The next Brave without work: at first the nearest to what the player sees, then all in the order of the tribe. */
+  function nextIdle() {
+    if (rests()) return
+    const idle = idleBraves()
     const last = idle.findIndex(({ id }) => id === lastIdle)
-    const next =
-      last < 0
-        ? idle.reduce<Person | undefined>((a, b) => (a && far(a) <= far(b) ? a : b), undefined)
-        : idle[(last + 1) % idle.length]
+    const next = last < 0 ? nearest(idle, inView()) : idle[(last + 1) % idle.length]
     if (!next) return
     lastIdle = next.id
-    game.order(CHOOSE_ONLY, 0, next.id)
     fly(next)
+    // Whatever was asked for before this no longer counts
+    waiting = []
+    wishes = []
+    wish({ only: next.id })
+  }
+
+  function wish(one: Wish) {
+    wishes.push(one)
+    ticks = 0
+    step()
+  }
+  /** All orders before it have done their work. */
+  function fulfil(one: Wish) {
+    if (one === 'one more') return addIdle()
+    if ('less' in one) return letGo(one.less)
+    const him = { id: one.only, vehicle: 0 }
+    // The order for him alone does nothing when he is chosen already, so with others he goes first
+    const isWithOthers =
+      isSelected(him) &&
+      [...everybody()].some(({ id }) => id !== him.id && isSelected({ ...him, id }))
+    if (isWithOthers && !one.isLetGo) {
+      waiting = [him]
+      wishes.unshift({ ...one, isLetGo: true })
+    } else waiting = [{ ...him, joins: 'alone' }]
+  }
+
+  /** One more of them, the nearest to the last one. The camera stays. */
+  function addIdle() {
+    if (rests()) return
+    const isChosen = ({ id }: Person) => isSelected({ id, vehicle: 0 })
+    const last = lastIdle ? game.object(lastIdle, 'person') : undefined
+    const next = nearest(
+      idleBraves().filter(one => !isChosen(one)),
+      last?.class === PERSON && isChosen(last) ? last : inView()
+    )
+    if (!next) return
+    lastIdle = next.id
+    waiting = [{ id: next.id, vehicle: 0, joins: 'too' }]
   }
 
   /**
@@ -154,23 +208,53 @@ export function createPeopleKeys(game: Game, fly: (person: Person) => void) {
     }
     if (shaman && !goes(shaman)) people.push(shaman)
     waiting.push(...people.slice(0, count))
+  }
+  /** Those who go do not wait for each other. */
+  function less(count: number) {
+    if (wishes.length || [...waiting, ...given].some(one => one.joins)) return wish({ less: count })
+    letGo(count)
     ticks = 0
     step()
   }
 
   /** In each tick: in the original gameplay there is room for one order in a turn. */
   function step() {
-    if (!waiting.length && !given.length) return
+    const hasWork = waiting.length + given.length + wishes.length > 0
+    if (!hasWork && lessTurn === undefined) return
     const { turn } = game.state
+    if (!hasWork) return void empties(turn)
     ticks = turn === lastTurn ? ticks + 1 : 0
     lastTurn = turn
-    given = given.filter(one => isSelected(one) && turn >= one.turn && turn <= one.turn + ANSWERS)
+    for (;;) {
+      send(turn)
+      given = given.filter(one => !isDone(one) && turn >= one.turn && turn <= one.turn + ANSWERS)
+      // In a pause no turn comes, and then the engine does not do it either
+      const isEmptying = empties(turn) && ticks < WAITS
+      if (waiting.length || given.length || isEmptying || !wishes.length) return
+      fulfil(wishes.shift()!)
+    }
+  }
+  /**
+   * When the last one is let go the engine lets all go once more, one turn later. That would be for those too who are
+   * chosen meanwhile.
+   */
+  function empties(turn: number): boolean {
+    const isRecent = lessTurn !== undefined && turn >= lessTurn && turn <= lessTurn + ANSWERS
+    if (!isRecent) lessTurn = undefined
+    if (!isRecent) return false
+    const isLeft = globals.pointer_tool === PEOPLE
+    if (isLeft && ![...everybody()].some(({ id }) => isSelected({ id, vehicle: 0 })))
+      emptyTurn = turn
+    return turn === emptyTurn
+  }
+  function send(turn: number) {
     while (waiting.length && !game.waitingOrder.command) {
       const one = waiting.shift()!
-      // The order would choose him again
-      if (!isSelected(one)) continue
-      game.order(CHOOSE, 0, one.id)
+      // The order would turn it round
+      if (one.joins !== 'alone' && isDone(one)) continue
+      game.order(one.joins === 'alone' ? CHOOSE_ONLY : CHOOSE, 0, one.id)
       given.push({ ...one, turn })
+      if (!one.joins) lessTurn = turn
       carryOut(game)
     }
   }
@@ -206,12 +290,12 @@ export function createPeopleKeys(game: Game, fly: (person: Person) => void) {
   const keys: { name: string; run: Action; bound: Bound }[] = [
     {
       name: 'deselect one',
-      run: (_, down) => void (down && letGo(1)),
+      run: (_, down) => void (down && less(1)),
       bound: { label: 'Deselect one', key: 'U', group: FOR_PEOPLE },
     },
     {
       name: 'deselect several',
-      run: (_, down) => void (down && letGo(SEVERAL)),
+      run: (_, down) => void (down && less(SEVERAL)),
       bound: { label: 'Deselect five', key: 'Shift+U', group: FOR_PEOPLE },
     },
     {
@@ -223,6 +307,11 @@ export function createPeopleKeys(game: Game, fly: (person: Person) => void) {
       name: 'idle',
       run: (_, down) => void (down && nextIdle()),
       bound: { label: 'Next idle Brave', key: 'J', group: FOR_PEOPLE },
+    },
+    {
+      name: 'add idle',
+      run: (_, down) => void (down && wish('one more')),
+      bound: { label: 'Add idle Brave', key: 'Shift+J', group: FOR_PEOPLE },
     },
     ...[
       { name: 'all', label: 'All followers', run: choose(ALL, 0, 0) },
@@ -246,8 +335,9 @@ export function createPeopleKeys(game: Game, fly: (person: Person) => void) {
      * while no turn comes, because of a pause.
      */
     get isBusy() {
-      const isOnItsWay = given.length > 0 && game.waitingOrder.command === CHOOSE
-      return (waiting.length > 0 || isOnItsWay) && ticks < WAITS
+      const isOnItsWay =
+        given.length > 0 && [CHOOSE, CHOOSE_ONLY].includes(game.waitingOrder.command)
+      return (waiting.length + wishes.length > 0 || isOnItsWay) && ticks < WAITS
     },
     /** With nothing in hand and on nobody, as a click with Alt in 1.5. */
     click: () => globals.pointer_tool === NOTHING && globals.hovered_person === 0 && takeDown(),
@@ -260,6 +350,8 @@ export function createPeopleKeys(game: Game, fly: (person: Person) => void) {
     forget() {
       lastIdle = 0
       waiting = []
+      wishes = []
+      lessTurn = emptyTurn = undefined
       given = []
     },
   }

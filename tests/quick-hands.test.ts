@@ -13,6 +13,9 @@ const skip = !isBuilt() || !isPacked()
 const [SELECTED, SHAMAN, BRAVE, WARRIOR, NEAR, IDLE] = [0x80, 7, 2, 3, 0x80, 2]
 const NONE = { shiftKey: false, ctrlKey: false, altKey: false, metaKey: false }
 const LEFT = 0
+/** So many times six keys. */
+const ROUNDS = Number(process.env.ROUNDS ?? 40)
+const random = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647
 /** Number of the action for the pause. */
 const PAUSES = 15
 const MODIFIERS = { shiftKey: 'ShiftLeft', ctrlKey: 'ControlLeft', altKey: 'AltLeft' }
@@ -128,6 +131,117 @@ for (const improved of [true, false])
       assert.equal(seen.at(-1), seen[0])
     }
   )
+
+for (const improved of [true, false])
+  test(
+    `with Shift one more idle Brave joins, ${improved ? 'improved' : 'original'} gameplay`,
+    { skip },
+    async () => {
+      const { tap, tick, people, selected, isIdle, camera } = await mission(improved)
+      const idle = people().filter(one => one.model === BRAVE && isIdle(one)).length
+      const more = () => tap('KeyJ', { shiftKey: true })
+      // The first one needs nobody before him
+      more()
+      tick(9)
+      assert.equal(selected().length, 1)
+      // At once one after the other, also right behind the one who is chosen alone
+      tap('KeyJ')
+      more()
+      more()
+      tick(45)
+      assert.equal(selected().length, 3)
+      const { x, y } = camera.seen
+      more()
+      tick(45)
+      assert.equal(selected().length, 4)
+      assert.deepEqual([camera.seen.x, camera.seen.y], [x, y])
+      // Nobody is let go when all are chosen
+      for (let i = 0; i < idle + 2; i++) more()
+      tick(45)
+      assert.equal(selected().length, idle)
+      assert.ok(selected().every(one => one.model === BRAVE))
+      // One who is let go can join again
+      tap('KeyU')
+      tick(9)
+      assert.equal(selected().length, idle - 1)
+      more()
+      tick(9)
+      assert.equal(selected().length, idle)
+      more()
+      tap('KeyJ')
+      tick(45)
+      assert.equal(selected().length, 1)
+    }
+  )
+
+for (const improved of [true, false])
+  test(
+    `however fast these keys follow each other, each counts, ${improved ? 'improved' : 'original'} gameplay`,
+    { skip },
+    async () => {
+      const chance = random(7)
+      const keys = ['J', 'Shift+J', 'Shift+J', 'U', 'Shift+U'] as const
+      let checked = 0
+      while (checked < ROUNDS) {
+        const { game, tap, tick, people, selected, isIdle } = await mission(improved)
+        const idle = () => people().filter(one => one.model === BRAVE && isIdle(one)).length
+        const all = idle()
+        let [braves, shaman] = [0, 0]
+        for (;;) {
+          if (!shaman && chance() < 0.5) {
+            game.order(0x2a, 0, game.view('person', game.player.shaman).id)
+            tick(9)
+            shaman = 1
+          }
+          const done = [`${braves} and ${shaman}`]
+          for (let i = 0; i < 6; i++) {
+            const key = keys[~~(chance() * keys.length)]!
+            const gap = ~~(chance() * 10)
+            done.push(`${key} ${gap}`)
+            tap(key.endsWith('J') ? 'KeyJ' : 'KeyU', { shiftKey: key.startsWith('Shift') })
+            tick(gap)
+            if (key === 'J') [braves, shaman] = [1, 0]
+            if (key === 'Shift+J') braves = Math.min(all, braves + 1)
+            const less = key === 'U' ? 1 : key === 'Shift+U' ? 5 : 0
+            if (less > braves) shaman = 0
+            braves = Math.max(0, braves - less)
+          }
+          tick(45)
+          // Somebody has found work or lost it meanwhile
+          if (idle() !== all) break
+          const now = selected()
+          const count = now.filter(one => one.model === BRAVE).length
+          assert.deepEqual([count, now.length - count], [braves, shaman], done.join(', '))
+          checked++
+        }
+      }
+    }
+  )
+
+test('in a pause they do not wait for a turn, and undo no later choice', { skip }, async () => {
+  for (const shiftKey of [false, true]) {
+    const { controls, tap, tick, selected } = await mission()
+    assert.ok(give(controls, 'Select Shaman', 'F6'))
+    tap('KeyJ')
+    tick(12)
+    tap('KeyP')
+    tick(9)
+    tap('KeyU')
+    tap('KeyJ', { shiftKey })
+    tick(20)
+    assert.equal(selected().length, 1)
+    tap('F6')
+    tick(20)
+    const chosen = selected().map(({ id }) => id)
+    assert.ok(selected().some(({ model }) => model === SHAMAN))
+    tap('KeyP')
+    tick(45)
+    assert.deepEqual(
+      selected().map(({ id }) => id),
+      chosen
+    )
+  }
+})
 
 test('a double click takes all of his kind around him', { skip }, async () => {
   for (const near of [false, true]) {

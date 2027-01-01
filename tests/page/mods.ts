@@ -115,7 +115,7 @@ for (let free = 0; free < 3; free++) {
   }
   await page.waitForTimeout(400)
 }
-await page.keyboard.press('j')
+await page.keyboard.press('Shift+N')
 const hides = () =>
   !interfaces.layouts.get('example banner')!(game, { width: 853, height: 480 } as never).length
 const hidden = await page.waitForFunction(hides, undefined, { timeout: 10_000 }).catch(() => false)
