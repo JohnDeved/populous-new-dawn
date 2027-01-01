@@ -52,6 +52,8 @@ const SHORT: Plan[] = [
     seconds: 60,
     delay: far,
     jitter: 25,
+    // The one who is there all the time has a slow computer
+    work: [4],
     troubles: [
       { at: 5, who: 2, what: 'cut' },
       { at: 10, who: 1, what: 'stall', seconds: 4 },
@@ -76,8 +78,8 @@ const SHORT: Plan[] = [
     players: 2,
     seconds: 60,
     delay: [40, 120],
-    // With some other numbers a player has lost before the game breaks, and says nothing any more
-    jitter: 16,
+    // With a few other numbers a player has lost before the game breaks, and says nothing any more
+    jitter: 15,
     armageddon: 400,
     troubles: [{ at: 45, who: 1, what: 'break' }],
   },
@@ -103,14 +105,16 @@ if (!serve(import.meta.url, playMatch)) {
           assert.ok(result.healed)
           assert.ok(result.turns > plan.seconds * 11, `only ${result.turns} turns`)
           assert.ok(result.orders > 50)
-          for (const part of result.sounds) assert.ok(Math.abs(part - 1) < 0.05, `sounds ${part}`)
+          for (const part of result.sounds) assert.ok(Math.abs(part - 1) < 0.03, `sounds ${part}`)
           // A voice for each attack group near its goal. A wrong guess can tell of one that never gets there
           const { all, players } = result.marches
           if (plans === SHORT) assert.ok(all > 10, `only ${all} marches`)
-          for (const { unheard, fewer, extra, otherSize } of players) {
+          for (const { counted, unheard, fewer, extra, otherSize } of players) {
+            // Those in a hole of the line do not count, but there must not be many
+            assert.ok(counted >= all / 2, `only ${counted} of ${all} marches count`)
             const what = `of ${all} marches ${unheard} unheard, ${fewer} fewer, ${extra} extra, ${otherSize} of another size`
             assert.ok(
-              !unheard && fewer < 3 + all / 20 && extra < 10 + all / 8 && otherSize < 8,
+              !unheard && fewer < 3 + all / 50 && extra < 10 + all / 10 && otherSize < 8,
               what
             )
           }
