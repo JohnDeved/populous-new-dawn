@@ -35,6 +35,7 @@ import {
   forget,
   healthOf,
   type How,
+  keep,
   keyOf,
   type Lines,
   measure,
@@ -238,6 +239,8 @@ export class Match extends DurableObject<Env> {
   /** The turn of each player's last order, and how many he has in it. */
   private readonly last = [0, 1, 2, 3].map(() => ({ turn: 0, many: 0 }))
   private readonly sums = new Map<number, number>()
+  /** The same for the replay, and none of them goes. */
+  private readonly allSums = new Map<number, number>()
   /** All together after a difference between players, and each spectator after one of his own. */
   private readonly heals: Heals = { until: 0, pause: PAUSE }
   private readonly healing = new Map<string, Heals>()
@@ -481,6 +484,7 @@ export class Match extends DurableObject<Env> {
     const first = this.sums.get(turn) ?? sum
     const heals = watcher ? (this.healing.get(id) ?? { until: 0, pause: PAUSE }) : this.heals
     if (!watcher) this.sums.set(turn, first)
+    if (!watcher && this.room!.record) this.allSums.set(turn, first)
     if (first !== sum && turn > heals.until) {
       heals.until = this.turn + heals.pause
       heals.pause *= 2
@@ -828,6 +832,7 @@ export class Match extends DurableObject<Env> {
     for (const line of this.lines()) this.refuse(line, 'gone')
     this.ended ||= at || Date.now()
     this.note(true, true)
+    this.keepReplay()
     this.room = undefined
     await this.ctx.storage.deleteAll()
   }
@@ -964,10 +969,39 @@ export class Match extends DurableObject<Env> {
   private finish() {
     this.isWon = true
     this.ended ||= Date.now()
+    this.keepReplay()
   }
   /** His line has ended while he plays. */
   private broke({ id, out }: Player) {
     if (this.room!.playing && !out && !this.isWon) this.aboutOf(id).breaks++
+  }
+  /**
+   * So that the match can be played again. At its end, and once more when the room goes: a page can say too early that
+   * it has won. Nothing of it can reach the match, as in `note`.
+   */
+  private keepReplay() {
+    const { room, env } = this
+    if (!env.RECORDS || !room?.record?.began || !this.log.length) return
+    try {
+      const { map, seed } = room.options as { map?: unknown; seed?: unknown }
+      const { seats, places } = room
+      // As app/match/plan.ts makes it on each page
+      const teams = [...new Set(seats.flatMap(one => one?.team ?? []))].toSorted((a, b) => a - b)
+      const plan = {
+        map,
+        seed,
+        seat: -1,
+        teams: seats.map(one => (one ? 2 + teams.indexOf(one.team) : 1)),
+        empty: seats.flatMap((one, seat) => (one || seat >= places ? [] : [seat])),
+        names: seats.map(one => one?.name),
+        version: room.version,
+        out: seats.map(one => one?.out ?? false),
+      }
+      const time = seats.find(Boolean)?.time
+      const turns = this.began ? this.turn : Math.max(...this.log.map(turnOf))
+      const all = { room: room.record.id, turns, time, plan, orders: this.log, sums: this.allSums }
+      this.ctx.waitUntil(keep(env.RECORDS, all).catch(() => {}))
+    } catch {}
   }
   /** All who are here or have a seat, as the records have them. */
   private everybody(isOver = false): Person[] {

@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
-import type { Database } from 'cloudflare:workers'
+import { gunzipSync } from 'node:zlib'
+import type { Database, Statement } from 'cloudflare:workers'
 import { pass, Place, type Page } from './place.ts'
 import { forget } from './records.ts'
 
@@ -11,9 +12,12 @@ function records() {
   let [batches, broken] = [0, false]
   const db: Database = {
     prepare: query => {
-      const made = (values: (string | number | null)[]) => ({
-        bind: (...all: (string | number | null)[]) => made(all),
-        run: () => sqlite.prepare(query).run(...values),
+      const made = (values: Parameters<Statement['bind']>) => ({
+        bind: (...all: Parameters<Statement['bind']>) => made(all),
+        run: () =>
+          sqlite
+            .prepare(query)
+            .run(...values.map(one => (one instanceof ArrayBuffer ? new Uint8Array(one) : one))),
       })
       return made([])
     },
@@ -32,11 +36,16 @@ function records() {
     db,
     rooms: () => all('SELECT * FROM rooms ORDER BY made'),
     people: () => all('SELECT * FROM people ORDER BY name'),
+    replays: () => all('SELECT * FROM replays'),
     get batches() {
       return batches
     },
     breaks: () => (broken = true),
   }
+}
+/** What is packed comes later, in real time. */
+async function packs() {
+  for (let i = 0; i < 50; i++) await new Promise(done => setImmediate(done))
 }
 function answer(seconds: number, ...pages: Page[]) {
   for (let i = 0; i < seconds; i++) {
@@ -391,4 +400,57 @@ test('breaks are added up over a restart, and a sleep alone writes nothing', () 
     pass(60_000)
   }
   assert.equal(other.batches, batches)
+})
+
+test('a match is kept with all its orders, so that it can be played again', async () => {
+  const kept = records()
+  const place = new Place(kept.db)
+  const { a, b } = begin(place)
+  a.order(0x55)
+  pass(1000)
+  b.order(0x2a)
+  for (const page of [a, b]) page.sum(5, 77)
+  answer(5, a, b)
+  assert.equal(kept.replays().length, 0)
+  b.say({ leave: true })
+  answer(3, a)
+  await packs()
+  const [row] = kept.replays() as [{ plan: string; orders: Uint8Array; sums: Uint8Array }]
+  const plan = JSON.parse(row.plan)
+  assert.deepEqual(
+    [plan.map, plan.teams, plan.empty, plan.names.slice(0, 2)],
+    [109, [2, 3, 1, 1], [2], ['ann', 'bob']]
+  )
+  const orders = gunzipSync(row.orders)
+  const commands = Array.from({ length: orders.length / 20 }, (_, i) => [
+    orders[20 * i + 4],
+    orders[20 * i + 17],
+  ])
+  assert.deepEqual(commands, [
+    [0, 0x55],
+    [1, 0x2a],
+    [1, 0x1c],
+  ])
+  assert.deepEqual([...new Uint32Array(new Uint8Array(gunzipSync(row.sums)).buffer)], [5, 77])
+  assert.ok(!JSON.stringify(row.plan).includes('---'))
+  // Built again it has heard no sums, and those of before stay
+  for (const page of [a, b]) page.gone()
+  place.restart()
+  pass(3_700_000)
+  await place.match.alarm()
+  await packs()
+  const [later] = kept.replays() as [typeof row]
+  assert.deepEqual([later.sums, later.plan], [row.sums, row.plan])
+  assert.ok(gunzipSync(later.orders).length >= orders.length)
+})
+
+test('a match is kept, also when all leave in the turn of its end', async () => {
+  const kept = records()
+  const { a, b } = begin(new Place(kept.db))
+  a.order(0x55)
+  answer(5, a, b)
+  a.say({ health: { on: 'x', result: 'won' } })
+  for (const page of [a, b]) page.say({ leave: true })
+  await packs()
+  assert.equal(kept.replays().length, 1)
 })

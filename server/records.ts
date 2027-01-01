@@ -16,6 +16,8 @@ const TABLES = [
    team INTEGER, here INTEGER NOT NULL, ping INTEGER, worst INTEGER, breaks INTEGER NOT NULL, out INTEGER,
    how TEXT, machine TEXT, fps INTEGER, low INTEGER, behind INTEGER, errors INTEGER, error TEXT,
    PRIMARY KEY (room, person)) WITHOUT ROWID`,
+  `CREATE TABLE IF NOT EXISTS replays (room TEXT PRIMARY KEY, turns INTEGER NOT NULL, time INTEGER,
+   plan TEXT NOT NULL, orders BLOB NOT NULL, sums BLOB NOT NULL)`,
 ]
 
 /** `waits`: nobody has started. `plays`. `over`: one team is left. `left`: all have gone before that, or before a start. */
@@ -149,6 +151,52 @@ export async function write(db: Database, one: Entry): Promise<void> {
   await db.batch([...TABLES.map(table => db.prepare(table)), gone, room, ...people])
 }
 
+/** All that it takes to play a match again, see bridge/match-file.ts. */
+export interface Replay {
+  room: string
+  /** Closed turns. */
+  turns: number
+  /** When the version of the players was released. So one finds it again. */
+  time?: number | undefined
+  plan: object
+  /** 20 bytes for each order, as they went to the players. */
+  orders: readonly Uint8Array[]
+  /** Of the game after some turns. They say whether it is the same one when it is played again. */
+  sums: ReadonlyMap<number, number>
+}
+/** A row can have 2 MB. That is 95,000 orders even if nothing could be packed. */
+const FITS = 1_900_000
+
+async function packed(bytes: Uint8Array<ArrayBuffer>): Promise<ArrayBuffer> {
+  const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'))
+  return new Response(stream).arrayBuffer()
+}
+/** Writes it down, or what came after the last time. An object that is built again has the orders, and no sums. */
+export async function keep(db: Database, one: Replay): Promise<void> {
+  const all = new Uint8Array(one.orders.length * 20)
+  for (const [i, order] of one.orders.entries()) all.set(order, 20 * i)
+  const sums = Uint32Array.from([...one.sums].flat())
+  const [orders, known] = await Promise.all([packed(all), packed(new Uint8Array(sums.buffer))])
+  if (orders.byteLength + known.byteLength > FITS) return
+  await db.batch([
+    ...TABLES.map(table => db.prepare(table)),
+    db
+      .prepare(
+        `INSERT INTO replays VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT (room) DO UPDATE SET
+         turns = ?2, orders = ?5, sums = CASE WHEN ?7 THEN ?6 ELSE sums END WHERE ?2 >= turns`
+      )
+      .bind(
+        one.room,
+        one.turns,
+        one.time ?? null,
+        JSON.stringify(one.plan),
+        orders,
+        known,
+        one.sums.size
+      ),
+  ])
+}
+
 /** Once a day. */
 export async function forget(db: Database): Promise<void> {
   const before = Date.now() - KEPT
@@ -156,6 +204,9 @@ export async function forget(db: Database): Promise<void> {
     ...TABLES.map(table => db.prepare(table)),
     db
       .prepare('DELETE FROM people WHERE room IN (SELECT id FROM rooms WHERE made < ?1)')
+      .bind(before),
+    db
+      .prepare('DELETE FROM replays WHERE room IN (SELECT id FROM rooms WHERE made < ?1)')
       .bind(before),
     db.prepare('DELETE FROM rooms WHERE made < ?1').bind(before),
   ])

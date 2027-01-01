@@ -3,6 +3,7 @@
  *
  *     node tests/original/replay.ts [FILE ...]      without files: all of tests/player/recordings/
  *     node tests/original/replay.ts stonehead-report-...zip   the report of a player, as it is, also of a match
+ *     node tests/original/replay.ts work/match-...json.gz     a match from the server, see server/matches.ts
  *     node tests/original/replay.ts --wins [--activity] [FILE ...]   check the clock and time the first victory
  *     --at-once 4    so many at the same time, as a rule one for each core
  *     --whole        every game in one go. As a rule long ones are played in pieces, see pieces.ts
@@ -307,6 +308,18 @@ async function playWhole(
   return { recording, result }
 }
 
+async function playMatch(
+  file: string,
+  content: Uint8Array,
+  told: Parameters<typeof tellMatch>[1],
+  before: number
+): Promise<Answer> {
+  const orders = JSON.parse(new TextDecoder().decode(content)) as MatchFile
+  const { lines, different } = await tellMatch(orders, told)
+  const seconds = (performance.now() - before) / 1000
+  return { different, lines: [file.replace(/.*\//, ''), ...lines], turns: orders.turns, seconds }
+}
+
 async function work({ file, wins, count, piece }: Task): Promise<Answer> {
   const before = performance.now()
   const short = file.replace(/.*\//, '')
@@ -322,6 +335,7 @@ async function work({ file, wins, count, piece }: Task): Promise<Answer> {
     }
   } else {
     const content = read(file)
+    if (file.endsWith('.json.gz')) return playMatch(file, await gunzip(content), {}, before)
     const contents = await readReport(content)
     const report = contents.get('report.json')
     const told = report && JSON.parse(Buffer.from(report).toString())
@@ -331,10 +345,8 @@ async function work({ file, wins, count, piece }: Task): Promise<Answer> {
     }
     const match = contents.get('match.json.gz')
     if (match) {
-      const orders = JSON.parse(new TextDecoder().decode(await gunzip(match))) as MatchFile
-      const { lines: about, different } = await tellMatch(orders, told ?? {})
-      const seconds = (performance.now() - before) / 1000
-      return { different, lines: [...lines, ...about], turns: orders.turns, seconds }
+      const ofMatch = await playMatch(file, await gunzip(match), told ?? {}, before)
+      return { ...ofMatch, lines: [...lines, ...ofMatch.lines] }
     }
     if (!contents.has(IN_REPORT)) {
       lines.push(`    ${short}: no recorded game`)
