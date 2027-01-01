@@ -144,7 +144,10 @@ export class Screen {
       const made = engine.borrow(8, place => {
         engine.bytes.set(old.subarray(at + 0x3d, at + 0x43), place)
         const seat = globals.player_tribe
-        return engine.call('create_secondary_object', kind & 255, kind >> 8, seat, place)
+        const one = engine.call('create_secondary_object', kind & 255, kind >> 8, seat, place)
+        // Smoke goes to the roof of a building that has come there, and so into the list of another cell
+        if (one) engine.call('move_object', one, place)
+        return one
       })
       if (made)
         for (const [from, to] of LOOKS)

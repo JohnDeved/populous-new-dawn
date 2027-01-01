@@ -21,6 +21,8 @@ import { createPeople, type People } from './people.ts'
 import { RoomPage } from './room.tsx'
 import { TalkLayer } from './talk.tsx'
 
+/** So long a place is shown, in milliseconds. */
+const LASTS = 10_000
 /** The sound of a new message. A tab has it too. */
 const COMES = 0xe3
 
@@ -123,7 +125,9 @@ export function createMatchWindow(needs: Needs): Part {
     for (const { from, x, y, at } of room.beacons) {
       if (at <= heard) continue
       heard = at
-      if (people.at(from)?.muted) continue
+      // No tick comes while the page is hidden. Afterwards these are no news
+      const isOld = performance.now() - at > LASTS
+      if (isOld || people.at(from)?.muted) continue
       addSmoke(game, from, x, y)
       if (from !== room.you && !addTab(game, from, x, y)) sound.play(COMES)
     }
