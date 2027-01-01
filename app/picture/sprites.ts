@@ -83,6 +83,8 @@ export class Sprites {
   private me = 0
   private clock = 0
   private showsLives = false
+  /** So dark is the spot under everybody's feet. In a crowd there is none. */
+  private spotted = 1
   /** The number of the thing in `Things`. */
   private number = 0
   /** The numbers are writing, so they do not get smaller with the world. */
@@ -119,6 +121,7 @@ export class Sprites {
     this.me = player_tribe
     this.clock = frame_counter
     this.showsLives = (render_state_flags & LIVES) !== 0
+    this.spotted = FOOT.opacity * (1 - things.crowd)
     for (let i = 0; i < things.count; i++) {
       const kind = things.kind[i]!
       if (kind !== EFFECT && kind !== PERSON && kind !== TORNADO) continue
@@ -180,6 +183,7 @@ export class Sprites {
     stood[7] = foot - stood[9]! / 2
     stood[8] = ground - stood[10]! * FOOT.above
     stood[11] = share
+    stood[12] = this.spotted
     sorted.person(this.bucket, things.cell[i]!, i, number, isMirrored)
     const up = size.of(plain.height[id]!)
     things.painted(i, foot - size.cut(across / 2), ground - up, across, up, this.bucket, size.share)
@@ -330,11 +334,11 @@ export class Sprites {
     const { place, sorted } = this
     // A soul that rises casts nothing, and who flies has no ground under him
     if (flags & SEE_THROUGH) sorted.kind = this.isSoul ? SOUL : LIES
-    if (flags & (SEE_THROUGH | IN_FLIGHT)) return
+    if (flags & (SEE_THROUGH | IN_FLIGHT) || !this.spotted) return
     const [width, height] = [wide * FOOT.width, wide * FOOT.height]
     sorted.kind = DARK
     const left = place[0]! - width / 2
-    sorted.dark(left, place[1]! - height * FOOT.above, width, height, FOOT.opacity)
+    sorted.dark(left, place[1]! - height * FOOT.above, width, height, this.spotted)
     sorted.kind = STANDS
   }
 

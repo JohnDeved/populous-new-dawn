@@ -23,9 +23,13 @@ const SELECTED = 0x80
 /** Without a graphics card. */
 const device = { createTexture: () => ({ destroy() {} }), queue: { writeTexture() {} } }
 
-for (const isLit of [false, true])
+for (const [isLit, many] of [
+  [false, 400],
+  [true, 400],
+  [true, 2000],
+] as const)
   test(
-    `the short way lists the same people ${isLit ? 'in 2D-HD' : 'in the original look'}`,
+    `the short way lists the same ${many} people ${isLit ? 'in 2D-HD' : 'in the original look'}`,
     { skip: !isBuilt() || !isPacked() },
     async () => {
       const files = packedFiles()
@@ -36,7 +40,7 @@ for (const isLit of [false, true])
       game.start(5, 'single')
       for (let i = 0; i < 20; i++) game.turn()
       const { player } = game
-      crowd(new Hand(game), 400, player.camera_x / 512, player.camera_y / 512)
+      crowd(new Hand(game), many, player.camera_x / 512, player.camera_y / 512)
       for (let i = 0; i < 5; i++) game.turn()
 
       const colours = new Colours(game, files)

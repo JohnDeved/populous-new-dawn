@@ -65,6 +65,8 @@ const FOOTPRINT = 0x100
 const [PAINTED, FASTER] = [2400, 8]
 /** Of those where only footprints are new, so many in a second: each has its turn 12 times with a hundred walkers. */
 const TRODDEN = 1200
+/** In a crowd it is only this part of them: one more footprint among so many is nothing. */
+const IN_CROWD = 0.25
 /** But in 2D-HD only for this share of the time of a picture. */
 const TROD = 0.05
 /**
@@ -483,7 +485,8 @@ export function land(stage: Stage): Layer {
         const more = stage.hd ? 2 + MORE * Math.max(Math.log2(view.back.value / EYE), 0) : 0
         geometry.instanceCount = within[Math.min(Math.round(REACH + more), FARTHEST)]!
       }
-      trodden = Math.min(trodden + dt * TRODDEN, TRODDEN)
+      const usual = TRODDEN * (1 - (1 - IN_CROWD) * stage.things.crowd)
+      trodden = Math.min(trodden + dt * usual, usual)
       const walked = Math.min(
         Math.floor(trodden),
         stage.hd ? Math.ceil((1000 * dt * TROD) / cost) : Infinity

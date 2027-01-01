@@ -480,7 +480,10 @@ test('paths change the colour of the ground, and its relief can do without them'
       pixels[i] = colours.reduce((all, part, k) => all | ((part * bright) << (8 * k)), 0) >>> 0
     }
     const onPixels: (Uint16Array | undefined)[] = []
-    const painter = new Painter({ onPixels } as unknown as Footprints)
+    const painter = new Painter({
+      onPixels,
+      rows: new Uint32Array(128 * 128),
+    } as unknown as Footprints)
     painter.isFlat = true
     painter.load({ file: (file: string) => files[file]!, pixels, bank: 'l' } as unknown as Colours)
     painter.rows.fill(400)

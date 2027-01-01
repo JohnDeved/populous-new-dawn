@@ -22,6 +22,8 @@ const AT_PLACE = (1 << DEBRIS) | (1 << INSECTS) | (1 << FROM_BELOW) | (1 << TORN
 const [HIDDEN, UPRIGHT, OWN_SCALE] = [0x10, 0x20, 0x200]
 /** Fields of a model without a name in the record `object`. */
 const [SCALE, TILT, ROLL] = [0x68, 0x6c, 0x6e]
+/** See `Things.crowd`. */
+const CROWD = [800, 1200] as const
 /** `object.class` of sparks and the like. Their records are used again in the same turn. */
 const SPARK = 7
 /** `object.flags3`: moves smoothly between two turns. */
@@ -97,12 +99,22 @@ export class Things {
   }
 
   /**
-   * Counts up three times in a turn. What a crowd makes dear, and what nobody sees move from picture to picture, is
-   * only done then. With 60 pictures a second or more that is never in the one after a turn, which has most to do.
+   * How much of a crowd is around the camera: 0 up to 800 things, 1 from 1200 on. There people lose little things that
+   * nobody misses among so many, and they fade, so that nobody sees them go.
+   */
+  get crowd(): number {
+    return Math.min(Math.max((this.count - CROWD[0]) / (CROWD[1] - CROWD[0]), 0), 1)
+  }
+
+  /**
+   * Counts up three times in a turn, and in a crowd once. What many people make dear, and what nobody sees move from
+   * picture to picture, is only done then. With 60 pictures a second or more that is never in the one after a turn, which
+   * has most to do.
    */
   beat(turnPart: number): number {
-    const thirds = Number(turnPart >= 0.2) + Number(turnPart >= 0.5) + Number(turnPart >= 0.8)
-    return 3 * this.shownTurn + thirds
+    const middle = Number(turnPart >= 0.5)
+    if (this.crowd === 1) return 3 * (this.shownTurn + middle)
+    return 3 * this.shownTurn + Number(turnPart >= 0.2) + middle + Number(turnPart >= 0.8)
   }
 
   /** A new mission: forget all places. */

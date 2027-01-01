@@ -5,6 +5,11 @@ import { MAP } from './ground.ts'
 
 /** Marks on the whole map, and in a cell. More push out the oldest. */
 const [MARKS, MOST] = [0x10000, 1500]
+/**
+ * All marks together last for so many turns at the least. Thousands of people would push each one out again after a few,
+ * so then only some of their steps leave any, at the least one of so many.
+ */
+const [LASTS, FEWEST] = [60, 32]
 /** A path looks different with this part of its marks more or less, but not for so few. */
 const [WORN_BY, FEW] = [0.25, 16]
 /** `next` of a mark that is not used, and of the last one of its cell. */
@@ -39,12 +44,17 @@ export class Footprints {
   /** The rows of pixels in each cell where marks have come or gone, as bits. The painter clears them. */
   readonly rows = new Uint32Array(CELLS)
   private cursor = 0
+  /** Only each of so many steps leaves marks, the steps so far, and the turn in which the ring began anew. */
+  private thinned = 1
+  private steps = 0
+  private begun = 0
   private readonly game: Game
 
   constructor(game: Game) {
     this.game = game
     const at = offsets(game, 'object')
     game.events.on('add_footprints', person => {
+      if (this.steps++ % this.thinned) return
       const x = game.engine.data.getUint16(person + at.x, true)
       const y = game.engine.data.getUint16(person + at.y, true)
       this.add(x, y)
@@ -71,6 +81,8 @@ export class Footprints {
       this.count[i] = engine.data.getUint16(lists + i * LIST_SIZE + 8, true)
     }
     this.cursor = footprint_cursor
+    // The ring goes on in the middle, so its first round says nothing
+    this.begun = Infinity
     for (const first of this.first)
       for (let mark = first; mark >= 0; mark = this.next[mark]!) this.lay(this.place[mark]!, 1)
   }
@@ -89,7 +101,9 @@ export class Footprints {
     this.count.fill(0)
     this.other.fill(0)
     this.onPixels.fill(undefined)
-    this.cursor = 0
+    this.cursor = this.steps = 0
+    this.thinned = 1
+    this.begun = this.game.state.turn
   }
 
   /** One mark. It takes the place of the oldest one, on the map or in a full cell (004bf740). */
@@ -98,6 +112,7 @@ export class Footprints {
     const cell = cellOf(x, y)
     let mark = this.cursor
     this.cursor = (mark + 1) % MARKS
+    if (!this.cursor) this.thin()
     if (count[cell]! >= MOST) mark = first[cell]!
     if (next[mark] !== UNUSED) {
       const old = cellOf(place[mark]!, place[mark]! >> 16)
@@ -116,6 +131,15 @@ export class Footprints {
     last[cell] = mark
     count[cell]!++
     this.lay(place[mark]!, 1)
+  }
+
+  /** All marks have been used once more. */
+  private thin(): void {
+    const { turn } = this.game.state
+    const took = turn - this.begun
+    const steps = took > 0 ? (this.thinned * LASTS) / took : 1
+    this.thinned = Math.min(Math.max(Math.round(steps), 1), FEWEST)
+    this.begun = turn
   }
 
   /** One mark more or less on its pixel. */

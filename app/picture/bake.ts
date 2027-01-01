@@ -231,8 +231,8 @@ export class Painter {
     for (let i = 0, cell = cells; i < CELLS; i++, cell += CELL) {
       if (footprints && newest[i] !== footprints.last[i]) {
         newest[i] = footprints.last[i]!
-        // Where all of them are gone nobody walks now, so that is a change as any other
-        if (newest[i]! < 0) this.add(i)
+        // The player does not want them any more, so they go at once
+        if (options & NO_FOOTSTEPS) this.add(i)
         else if (!this.waiting[i]) this.trodden.add(i)
       }
       const height = data.getInt16(cell + HEIGHT, true)

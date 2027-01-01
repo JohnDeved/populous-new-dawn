@@ -56,8 +56,6 @@ const [ROOM, STRIDE] = [MOST_OBJECTS, 5]
 const WIDE = 0.3
 /** The same for boulders and vehicles. */
 const LARGE = 0.55
-/** From so many things on they are drawn three times in a turn, and not in each picture. */
-const CROWD = 1000
 /** Who is so much above the ground does not touch it. */
 const ABOVE = 40
 
@@ -144,7 +142,8 @@ export class Trails {
     const part = ground.part.value
     const now = things.shownTurn - 1 + part
     if (now === time) return
-    const isCrowd = things.count > CROWD
+    // In a crowd not in each picture
+    const isCrowd = things.crowd > 0
     if (isCrowd) {
       const beat = things.beat(part)
       if (beat === this.beat && now > time) return

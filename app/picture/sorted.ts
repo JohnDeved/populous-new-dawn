@@ -266,8 +266,9 @@ export class Sorted {
     this.corner(at, 2, x, y + box[3]!, mirrored ? right : left, bottom)
   }
 
-  /** For `person`: where he stands, the boxes of his picture and of the spot under him, and how much of him shows. */
-  readonly stood = new Float64Array(12)
+  /** For `person`: where he stands, the boxes of his picture and of the spot under him, how much of him
+   * shows, and how dark the spot is. */
+  readonly stood = new Float64Array(13)
   /**
    * All of a person who is only his picture, as `begin`, `light`, `dark` and `whole` would add him one by one. There
    * are thousands of them in a crowd, and that takes a third of the time.
@@ -276,12 +277,13 @@ export class Sorted {
     const { stood } = this
     this.begin(bucket, cell, STEP.sprite, order)
     const isLit = this.isLit
-    const at = this.room(isLit ? 2 : 1)
+    const dark = stood[12]!
+    const at = this.room(isLit && dark ? 2 : 1)
     const { entries, spots } = this
     const paint = this.paint[0]!
     const share = stood[11]!
     let to = at
-    if (isLit) {
+    if (isLit && dark) {
       const x = stood[7]!
       const y = stood[8]!
       const right = x + stood[9]!
@@ -299,16 +301,22 @@ export class Sorted {
       entries[to + 10] = 0
       entries[to + 11] = 1
       entries[to + 12] = paint
-      entries[to + 13] = FOOT.opacity * share
+      entries[to + 13] = dark * share
       entries[to + 14] = WHITE
       entries[to + 15] = SPOT
       const on = to / 4
-      spots[on] = spots[on + 4] = stood[0]!
-      spots[on + 1] = spots[on + 5] = stood[1]!
-      spots[on + 2] = spots[on + 6] = stood[2]!
+      spots[on] = stood[0]!
+      spots[on + 1] = stood[1]!
+      spots[on + 2] = stood[2]!
       spots[on + 3] = DARK
-      spots[on + 7] = STANDS
       to += STRIDE
+    }
+    if (isLit) {
+      const on = to / 4
+      spots[on] = stood[0]!
+      spots[on + 1] = stood[1]!
+      spots[on + 2] = stood[2]!
+      spots[on + 3] = STANDS
     }
     const finished = this.finished!
     const first = finished.left[place]!

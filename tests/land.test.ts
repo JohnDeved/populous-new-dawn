@@ -188,3 +188,26 @@ test(
     assert.equal(footprints.wears(cell), true)
   }
 )
+
+test(
+  'the footprints of a crowd last longer, because not every step leaves some',
+  { skip },
+  async () => {
+    const { game, footprints } = await start()
+    const person = game.player.shaman
+    /** So many marks there are after so many steps in each of some turns. */
+    const walk = (turns: number, steps: number) => {
+      for (let turn = 0; turn < turns; turn++) {
+        game.state.turn++
+        for (let i = 0; i < steps; i++) game.events.tell('add_footprints', person)
+      }
+    }
+    // 16,384 steps fill the ring. A few hundred people need more than 60 turns for that
+    walk(100, 200)
+    assert.equal(footprints['thinned'], 1)
+    walk(30, 4000)
+    assert.ok(footprints['thinned'] > 8, `each of ${footprints['thinned']}`)
+    walk(1000, 200)
+    assert.equal(footprints['thinned'], 1)
+  }
+)
