@@ -13,6 +13,9 @@ const skip = !isBuilt() || !isPacked()
 const [SELECTED, SHAMAN, BRAVE, WARRIOR, NEAR, IDLE] = [0x80, 7, 2, 3, 0x80, 2]
 const NONE = { shiftKey: false, ctrlKey: false, altKey: false, metaKey: false }
 const LEFT = 0
+/** So many times six keys. */
+const ROUNDS = Number(process.env.ROUNDS ?? 40)
+const random = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647
 /** Number of the action for the pause. */
 const PAUSES = 15
 const MODIFIERS = { shiftKey: 'ShiftLeft', ctrlKey: 'ControlLeft', altKey: 'AltLeft' }
@@ -168,6 +171,50 @@ for (const improved of [true, false])
       tap('KeyJ')
       tick(45)
       assert.equal(selected().length, 1)
+    }
+  )
+
+for (const improved of [true, false])
+  test(
+    `however fast these keys follow each other, each counts, ${improved ? 'improved' : 'original'} gameplay`,
+    { skip },
+    async () => {
+      const chance = random(7)
+      const keys = ['J', 'Shift+J', 'Shift+J', 'U', 'Shift+U'] as const
+      let checked = 0
+      while (checked < ROUNDS) {
+        const { game, tap, tick, people, selected, isIdle } = await mission(improved)
+        const idle = () => people().filter(one => one.model === BRAVE && isIdle(one)).length
+        const all = idle()
+        let [braves, shaman] = [0, 0]
+        for (;;) {
+          if (!shaman && chance() < 0.5) {
+            game.order(0x2a, 0, game.view('person', game.player.shaman).id)
+            tick(9)
+            shaman = 1
+          }
+          const done = [`${braves} and ${shaman}`]
+          for (let i = 0; i < 6; i++) {
+            const key = keys[~~(chance() * keys.length)]!
+            const gap = ~~(chance() * 10)
+            done.push(`${key} ${gap}`)
+            tap(key.endsWith('J') ? 'KeyJ' : 'KeyU', { shiftKey: key.startsWith('Shift') })
+            tick(gap)
+            if (key === 'J') [braves, shaman] = [1, 0]
+            if (key === 'Shift+J') braves = Math.min(all, braves + 1)
+            const less = key === 'U' ? 1 : key === 'Shift+U' ? 5 : 0
+            if (less > braves) shaman = 0
+            braves = Math.max(0, braves - less)
+          }
+          tick(45)
+          // Somebody has found work or lost it meanwhile
+          if (idle() !== all) break
+          const now = selected()
+          const count = now.filter(one => one.model === BRAVE).length
+          assert.deepEqual([count, now.length - count], [braves, shaman], done.join(', '))
+          checked++
+        }
+      }
     }
   )
 

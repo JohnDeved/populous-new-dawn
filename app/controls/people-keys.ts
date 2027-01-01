@@ -54,6 +54,8 @@ interface Way {
   /** He is to be chosen, with the others or alone. Else he is let go. */
   joins?: 'too' | 'alone'
 }
+/** What a key asks for: only him, one more idle one, or so many less. */
+type Wish = { only: number; isLetGo?: boolean } | 'one more' | { less: number }
 
 /** `fly`: to this person. */
 export function createPeopleKeys(game: Game, fly: (person: Person) => void) {
@@ -62,6 +64,11 @@ export function createPeopleKeys(game: Game, fly: (person: Person) => void) {
   let waiting: Way[] = []
   /** Those whose order is on its way, and the turn in which it was given. */
   let given: (Way & { turn: number })[] = []
+  /** What waits until all these orders have done their work, for it depends on who is chosen then. */
+  let wishes: Wish[] = []
+  /** The last turn in which somebody was let go, and in which nobody was left but the engine did not know it yet. */
+  let lessTurn: number | undefined
+  let emptyTurn: number | undefined
   /** Ticks since the last order, or the last turn. */
   let ticks = 0
   let lastTurn = 0
@@ -102,17 +109,6 @@ export function createPeopleKeys(game: Game, fly: (person: Person) => void) {
   }
   const inView = () => ({ x: game.player.camera_x, y: game.player.camera_y })
 
-  /** He is chosen, or will be in a moment. */
-  const isChosen = ({ id }: { id: number }) =>
-    isSelected({ id, vehicle: 0 }) ||
-    [...waiting, ...given].some(one => one.joins !== undefined && one.id === id)
-  function choosePerson(id: number, joins: 'too' | 'alone') {
-    lastIdle = id
-    waiting.push({ id, vehicle: 0, joins })
-    ticks = 0
-    step()
-  }
-
   /** The next Brave without work: at first the nearest to what the player sees, then all in the order of the tribe. */
   function nextIdle() {
     if (rests()) return
@@ -120,23 +116,46 @@ export function createPeopleKeys(game: Game, fly: (person: Person) => void) {
     const last = idle.findIndex(({ id }) => id === lastIdle)
     const next = last < 0 ? nearest(idle, inView()) : idle[(last + 1) % idle.length]
     if (!next) return
+    lastIdle = next.id
     fly(next)
+    // Whatever was asked for before this no longer counts
+    waiting = []
+    wishes = []
+    wish({ only: next.id })
+  }
+
+  function wish(one: Wish) {
+    wishes.push(one)
+    ticks = 0
+    step()
+  }
+  /** All orders before it have done their work. */
+  function fulfil(one: Wish) {
+    if (one === 'one more') return addIdle()
+    if ('less' in one) return letGo(one.less)
+    const him = { id: one.only, vehicle: 0 }
     // The order for him alone does nothing when he is chosen already, so with others he goes first
     const isWithOthers =
-      isChosen(next) && [...everybody()].some(one => one.id !== next.id && isChosen(one))
-    waiting = isWithOthers ? [{ id: next.id, vehicle: 0 }] : []
-    choosePerson(next.id, 'alone')
+      isSelected(him) &&
+      [...everybody()].some(({ id }) => id !== him.id && isSelected({ ...him, id }))
+    if (isWithOthers && !one.isLetGo) {
+      waiting = [him]
+      wishes.unshift({ ...one, isLetGo: true })
+    } else waiting = [{ ...him, joins: 'alone' }]
   }
 
   /** One more of them, the nearest to the last one. The camera stays. */
   function addIdle() {
     if (rests()) return
+    const isChosen = ({ id }: Person) => isSelected({ id, vehicle: 0 })
     const last = lastIdle ? game.object(lastIdle, 'person') : undefined
     const next = nearest(
       idleBraves().filter(one => !isChosen(one)),
       last?.class === PERSON && isChosen(last) ? last : inView()
     )
-    if (next) choosePerson(next.id, 'too')
+    if (!next) return
+    lastIdle = next.id
+    waiting = [{ id: next.id, vehicle: 0, joins: 'too' }]
   }
 
   /**
@@ -179,7 +198,7 @@ export function createPeopleKeys(game: Game, fly: (person: Person) => void) {
     let shaman: Way | undefined
     const goes = ({ id, vehicle }: Way) =>
       [...waiting, ...given, ...people].some(
-        one => !one.joins && (one.id === id || (vehicle !== 0 && one.vehicle === vehicle))
+        one => one.id === id || (vehicle !== 0 && one.vehicle === vehicle)
       )
     for (const { id, vehicle, model } of everybody()) {
       const one = { id, vehicle }
@@ -189,23 +208,52 @@ export function createPeopleKeys(game: Game, fly: (person: Person) => void) {
     }
     if (shaman && !goes(shaman)) people.push(shaman)
     waiting.push(...people.slice(0, count))
+  }
+  /** Those who go do not wait for each other. */
+  function less(count: number) {
+    if (wishes.length || [...waiting, ...given].some(one => one.joins)) return wish({ less: count })
+    letGo(count)
     ticks = 0
     step()
   }
 
   /** In each tick: in the original gameplay there is room for one order in a turn. */
   function step() {
-    if (!waiting.length && !given.length) return
+    const hasWork = waiting.length + given.length + wishes.length > 0
+    if (!hasWork && lessTurn === undefined) return
     const { turn } = game.state
+    if (!hasWork) return void empties(turn)
     ticks = turn === lastTurn ? ticks + 1 : 0
     lastTurn = turn
-    given = given.filter(one => !isDone(one) && turn >= one.turn && turn <= one.turn + ANSWERS)
+    for (;;) {
+      send(turn)
+      given = given.filter(one => !isDone(one) && turn >= one.turn && turn <= one.turn + ANSWERS)
+      const isEmptying = empties(turn)
+      if (waiting.length || given.length || isEmptying || !wishes.length) return
+      fulfil(wishes.shift()!)
+    }
+  }
+  /**
+   * When the last one is let go the engine lets all go once more, one turn later. That would be for those too who are
+   * chosen meanwhile.
+   */
+  function empties(turn: number): boolean {
+    const isRecent = lessTurn !== undefined && turn >= lessTurn && turn <= lessTurn + ANSWERS
+    if (!isRecent) lessTurn = undefined
+    if (!isRecent) return false
+    const isLeft = globals.pointer_tool === PEOPLE
+    if (isLeft && ![...everybody()].some(({ id }) => isSelected({ id, vehicle: 0 })))
+      emptyTurn = turn
+    return turn === emptyTurn
+  }
+  function send(turn: number) {
     while (waiting.length && !game.waitingOrder.command) {
       const one = waiting.shift()!
       // The order would turn it round
       if (one.joins !== 'alone' && isDone(one)) continue
       game.order(one.joins === 'alone' ? CHOOSE_ONLY : CHOOSE, 0, one.id)
       given.push({ ...one, turn })
+      if (!one.joins) lessTurn = turn
       carryOut(game)
     }
   }
@@ -241,12 +289,12 @@ export function createPeopleKeys(game: Game, fly: (person: Person) => void) {
   const keys: { name: string; run: Action; bound: Bound }[] = [
     {
       name: 'deselect one',
-      run: (_, down) => void (down && letGo(1)),
+      run: (_, down) => void (down && less(1)),
       bound: { label: 'Deselect one', key: 'U', group: FOR_PEOPLE },
     },
     {
       name: 'deselect several',
-      run: (_, down) => void (down && letGo(SEVERAL)),
+      run: (_, down) => void (down && less(SEVERAL)),
       bound: { label: 'Deselect five', key: 'Shift+U', group: FOR_PEOPLE },
     },
     {
@@ -261,7 +309,7 @@ export function createPeopleKeys(game: Game, fly: (person: Person) => void) {
     },
     {
       name: 'add idle',
-      run: (_, down) => void (down && addIdle()),
+      run: (_, down) => void (down && wish('one more')),
       bound: { label: 'Add idle Brave', key: 'Shift+J', group: FOR_PEOPLE },
     },
     ...[
@@ -288,7 +336,7 @@ export function createPeopleKeys(game: Game, fly: (person: Person) => void) {
     get isBusy() {
       const isOnItsWay =
         given.length > 0 && [CHOOSE, CHOOSE_ONLY].includes(game.waitingOrder.command)
-      return (waiting.length > 0 || isOnItsWay) && ticks < WAITS
+      return (waiting.length + wishes.length > 0 || isOnItsWay) && ticks < WAITS
     },
     /** With nothing in hand and on nobody, as a click with Alt in 1.5. */
     click: () => globals.pointer_tool === NOTHING && globals.hovered_person === 0 && takeDown(),
@@ -301,6 +349,7 @@ export function createPeopleKeys(game: Game, fly: (person: Person) => void) {
     forget() {
       lastIdle = 0
       waiting = []
+      wishes = []
       given = []
     },
   }

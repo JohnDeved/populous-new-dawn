@@ -525,8 +525,8 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
     rows.kept = kept.rows
     const keys = new Map(Object.entries(kept.actions))
     const before = actions.all
-    // A mod that has come since keeps its key, if that is free
-    const gone = actions.set(keys, name => (isOfMod(name) ? 'stays' : 'none'))
+    // A mod that has come since keeps its key, if that is free. And so does an action of ours that is new
+    const gone = actions.set(keys, name => (isOfMod(name) ? 'stays' : 'first'))
     write(FILE, kept.file ?? undefined)
     write(SET, kept.isFile ? JSON.stringify([OPENED, state()]) : undefined)
     return {
