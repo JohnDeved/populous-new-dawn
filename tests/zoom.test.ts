@@ -508,7 +508,12 @@ test('the free camera is calm over hills, and there at once after a flight', { s
   // Home is on land. From the sea far away
   game.player.camera_x = (game.player.camera_x + 0x5000) & 0xffff
   run(3)
+  const steepest = camera.seen.pitch
   key('KeyH', 'h')
-  run(1)
+  for (let i = 0; i < 50; i++) {
+    run(0.02)
+    // Less is steeper. It does not nod to hills that it flies past
+    if (game.globals.camera_glides) assert.ok(camera.seen.pitch > steepest - 12, `picture ${i}`)
+  }
   assert.ok(off() < 60, `${off()} after the flight`)
 })

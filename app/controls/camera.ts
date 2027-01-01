@@ -712,7 +712,8 @@ export class CameraMan {
     const leaps = isNew || Math.hypot(wayX, wayY) > LEAPS
     if (leaps) height.be(raise)
     if (isNew) more.be(0)
-    if (globals.camera_glides || this.goal || zoom.moves) stood.hurries = true
+    const flies = globals.camera_glides !== 0 || this.goal !== undefined
+    if (flies || zoom.moves) stood.hurries = true
     else if (Math.abs(raise - height.value) < ARRIVED) stood.hurries = false
     height.go(raise, stood.hurries ? QUICK : CALM, dt)
     shown.raise = height.value
@@ -722,7 +723,8 @@ export class CameraMan {
       leaps || !dt ? [0, 0] : [(wayX * sin + wayY * cos) / dt, (wayX * cos - wayY * sin) / dt]
     const way = 2 * EYE * 2 ** zoom.z
     let steeper = 0
-    if (zoom.z < 1)
+    // It flies past hills that are gone before it has tilted
+    if (zoom.z < 1 && !flies)
       for (const part of BEFORE)
         for (const soon of SOON) {
           const far = (way * part) / 2
