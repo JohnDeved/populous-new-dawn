@@ -401,7 +401,7 @@ While input is **locked** (flights of scripts, result) only Esc, Shift+Esc and S
 
 ### 5.0 What players know from version 1.5
 
-The community plays with its own version 1.5 and the Matchmaker. Its camera, views and first keys are those of the original. What it has more, for the hands (from its [release notes](https://thebeginning.uk/populous-enhanced-edition-v1-5-3930/), its [features](https://www.populous3.info/features.html) and a [key file](https://ts.popre.net/archive/Downloads/Miscellaneous/1.5-key-mappings.zip) of a player, which has the action numbers of the original):
+The community plays with its own version 1.5 and the Matchmaker. What we know of it is in [version-1.5.md](../../docs/version-1.5.md). Its camera, views and first keys are those of the original. What it has more, for the hands:
 
 | In 1.5 | Here |
 | --- | --- |
@@ -458,16 +458,14 @@ W, A, S, D, Q and E move the camera from the start. What the original has on the
 
 Set of keys on the page Controls changes all keys at once (`app/controls/key-sets.ts`): W A S D, the original, which 1.5 also begins with, and the letters beside W, A, S, D for spells, with or without the buttons at the side of a mouse. That last layout is the one of a 1.5 player whose file goes around.
 
-**Save and Open** use `key_def.json` of 1.5, which lies there in the folder SAVE (`app/controls/key-file.ts`). It is JSON with four spaces:
+**Save and Open** use `key_def.json` of 1.5 (`app/controls/key-file.ts`). [version-1.5.md](../../docs/version-1.5.md), 3, has its format and what the code of 1.5 does with it.
 
-- `ControlTable`: `VERSION`, `Actions` with one list for each key from `value0` to `value260`, `HoldActions` for what moves while it is held, and `keyCount`, the number of all entries.
-- An entry has the action as `Value`, the key as `KeyValue` in the numbers of Windows, with 256 to 260 for mouse buttons, and `ShiftFlags` as in byte 6 of the original's table. `KeyModifier` says the same as a choice: none, Ctrl, Alt, Shift, Ctrl+Alt, Ctrl+Shift, Alt+Shift, all three, any. An action without a key stands on key 0. An action can stand there more than once.
-- Actions have the numbers of the original up to 64, and then the same order with 6 to 8 less, because 1.5 has left some out. Its own follow from 215: 227 to 246 are the spells by our number + 225, 247 the Shaman, 248 to 255 the buildings, 256 and 257 letting go of one and five, 258 to 264 all followers, all idle, and each kind.
-- **Its version is 17** in build 4752, and 16 in older files that go around. With another version 1.5 goes back to its first keys. So we read both and write 17. Only flags of eight actions and a few new actions differ.
-
-`FIRST` has the keys that 1.5 begins with, read from build 4752. They are those of the original. What is in a file and not here, such as the chat of a team, stays in it: a file that nobody changes comes out byte by byte as it came in, and `tests/key-file.test.ts` checks that. What could not be taken stays in it too, until the player changes that action. What we have and 1.5 has not stands behind it as `Stonehead`, where 1.5 does not look.
-
-The code of build 4752 that loads and saves the file ran in the CPU emulator of the judge: its first file is ours byte by byte, it takes files of ours with second keys and with `Stonehead`, and gives them back with all keys. The same file with version 16 loses them. The program itself never ran as a whole. The page says which keys it could not take: a third one for the same action, Esc, F5 and F11, and the buttons that click.
+- `FIRST` has the keys that 1.5 begins with. Without a file our keys go into these.
+- We read versions 16 and 17 and write 17, the only one that 1.5 takes today. So a file that goes around comes out as one that works again.
+- **What is in a file and not here stays in it,** such as the chat of a team. So does a key that could not be taken, until another action gets it or loses it. A file of today that nobody changes comes out byte by byte as it came in. `tests/key-file.test.ts` checks that.
+- What we have and 1.5 has not stands behind it as `Stonehead`, where 1.5 does not look.
+- The page says which keys it could not take: a third one for the same action, one that two want, Esc, F5 and F11, and the buttons that click.
+- **Mods keep their keys,** unless the set or the file wants the same one. Then the page names them.
 
 **Any** (`ShiftFlags` 0x40): a key that works whatever is held. Only a file brings it. One that wants just what is held comes first.
 
