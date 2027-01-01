@@ -35,6 +35,10 @@ test('a usual second and a slow one, without the time in which nobody looks', ()
   pictures(2, 20, true)
   const { fps, low, behind } = watched.health
   assert.deepEqual([fps, low, behind], [60, 20, 2])
+  // After a reload the first pictures wait for the turns of before
+  const again = new Watched('here')
+  for (const isBehind of [true, true, false, false, true]) again.picture((now += 16), isBehind)
+  assert.equal(again.health.behind, 1)
 })
 
 test('of errors it says how many there were, and the first one without an address', () => {

@@ -151,7 +151,7 @@ Who plays, and who has played? `records.ts` writes it into a D1 database, `stone
 | `rooms` | When it was made, began, ended and was last seen, `state`, the map, closed turns, how often games were not the same, and the version |
 | `people` | The name, the country that Cloudflare tells, the team (none for who watches), whether he is here, the usual ping and the one that 95 of 100 are not above, how often his line broke, the turn in which he was out, and `how`: `won` or `lost` as his page says it, `gave up` or `gone`. Then how well the game ran there: browser and system, pictures in a usual and in a slow second, how often it fell behind, and errors with the words of the first one |
 
-- **States:** `waits`, `plays`, `over` once one team is left, and `left` when all have gone before that, or nobody has started. The server does not know who has won, so it takes the word of the pages. A match that plays is seen once in a minute. If that is longer ago, or its clock stands, nobody plays there.
+- **States:** `waits`, `plays`, `over` once one team is left or a page says that it has won, and `left` when all have gone before that, or nobody has started. The server does not know who has won, so it takes the word of the pages. A match that plays is seen once in a minute. If that is longer ago, or its clock stands, nobody plays there.
 - **`turns`** is the turn of the clock. After a restart that is a little further than what was played.
 - **`person`** is made of the number of the room and his `id` (`keyOf`). So he is the same one after a break, and another one in the next room. Nobody can find the `id` from it.
 - **What is never in there:** addresses, the chat, the secret `id` of a player, and the code of a room, because who knows it can come in.

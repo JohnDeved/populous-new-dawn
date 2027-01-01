@@ -193,6 +193,52 @@ test('it says how each one has ended, and how well it ran there', () => {
   assert.deepEqual([person('bob').behind, person('bob').error], [3, 'room: x'])
 })
 
+test('a match that was won is over at that moment, however all leave after it', async () => {
+  const on = 'Firefox 146, Windows'
+  for (const way of ['together', 'tabs', 'late']) {
+    const kept = records()
+    const place = new Place(kept.db)
+    const { a, b } = begin(place)
+    answer(30, a, b)
+    const at = Date.now()
+    a.say({ health: { on, behind: 0, errors: 0, result: 'won' } })
+    b.say({ health: { on, behind: 0, errors: 0, result: 'lost' } })
+    if (way === 'late') answer(170, a, b)
+    for (const one of [a, b]) {
+      if (way !== 'tabs') one.say({ leave: true })
+      one.gone()
+    }
+    pass(5000)
+    const [room] = kept.rooms()
+    assert.deepEqual([room!.state, room!.ended], ['over', at], way)
+    assert.deepEqual(
+      kept.people().map(({ how, breaks }) => [how, breaks]),
+      [
+        ['won', 0],
+        ['lost', 0],
+      ]
+    )
+    pass(3_700_000)
+    await place.match.alarm()
+    assert.deepEqual([kept.rooms()[0]!.state, kept.rooms()[0]!.ended], ['over', at], way)
+  }
+})
+
+test('a page that changes its mind writes no more, and ends no match', () => {
+  const kept = records()
+  const { a, b } = begin(new Place(kept.db))
+  answer(5, a, b)
+  const { batches } = kept
+  for (let i = 0; i < 300; i++) {
+    b.say({ health: { on: 'x', result: i % 2 ? 'lost' : 'won' } })
+    answer(1, a, b)
+  }
+  assert.ok(kept.batches - batches <= 7, `${kept.batches - batches}`)
+  assert.equal(kept.people()[1]!.how, 'won')
+  assert.ok(a.turn() > 3600)
+  assert.equal(b.room().seats[0]!.out, false)
+})
+
 test('who leaves before the end has given up, and who is silent is gone', () => {
   for (const [leaves, how] of [
     [true, 'gave up'],

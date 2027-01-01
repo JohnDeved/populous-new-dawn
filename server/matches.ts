@@ -83,7 +83,7 @@ function ask(query: string): Record<string, unknown>[] {
   } catch (error) {
     const { stdout = '', stderr = '' } = error as { stdout?: string; stderr?: string }
     // The first room makes the tables
-    if (/no such table/.test(stdout + stderr)) return []
+    if (/no such table: (rooms|people)\b/.test(stdout + stderr)) return []
     console.error(stderr || stdout)
     process.exit(1)
   }

@@ -74,7 +74,8 @@ export class Watched {
   private last: number | undefined
   private second = { from: 0, pictures: 0 }
   private behind = 0
-  private isBehind = false
+  /** A page that loads in the middle of a match first has to catch up. That does not count. */
+  private isBehind = true
   private errors = 0
   private error: string | undefined
   result: 'won' | 'lost' | undefined

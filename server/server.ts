@@ -258,10 +258,12 @@ export class Match extends DurableObject<Env> {
   /** How many messages each player may still send, and moves of a guest, and when that was so. */
   private readonly left = new Map<string, { many: number; at: number }>()
 
-  /** For the records: what we know of the line of each one, by his number, and when he was out. */
+  /** For the records: what we know of the line of each one, by his secret id, and when he was out. */
   private readonly about = new Map<string, About>()
   private differs = 0
-  /** When it was decided, or the last one had gone. */
+  /** One team is left, or a page says that it has won. The match itself only knows `decided`. */
+  private isWon = false
+  /** When that was, or when the last one had gone. */
   private ended = 0
   /** What is written down there, and when that was. Later: something new comes too soon after that. */
   private noted = { what: '', urgent: '', at: 0 }
@@ -558,8 +560,12 @@ export class Match extends DurableObject<Env> {
       return this.tell()
     }
     if (playing && player && said.health !== undefined && room.record) {
-      const health = healthOf(said.health)
-      if (health) this.aboutOf(id).health = health
+      const [health, about] = [healthOf(said.health), this.aboutOf(id)]
+      // What he says first counts, also after a reload
+      const result = about.health?.result ?? health?.result
+      if (health) about.health = { ...health, ...(result && { result }) }
+      // Only for the records. All can leave in the turn of the end, and then nothing else tells of it
+      if (health?.result === 'won' && !player.out) this.finish()
       return this.note()
     }
     if (playing) return
@@ -752,7 +758,7 @@ export class Match extends DurableObject<Env> {
       const about = this.aboutOf(room!.seats[seat]!.id)
       about.out ??= this.turn
       // The last ones only close the page of a match that is over
-      if (!this.decided) about.how ??= how
+      if (!this.isWon) about.how ??= how
     } else {
       room!.seats[seat] = null
       this.changed()
@@ -860,7 +866,7 @@ export class Match extends DurableObject<Env> {
     const turn = ++this.turn
     if (isDecided && !this.decided) {
       this.decided = turn
-      this.ended = Date.now()
+      this.finish()
       this.note()
     }
     if (turn % MINUTE === 0) this.note(true)
@@ -955,9 +961,13 @@ export class Match extends DurableObject<Env> {
     this.about.set(id, found)
     return found
   }
+  private finish() {
+    this.isWon = true
+    this.ended ||= Date.now()
+  }
   /** His line has ended while he plays. */
   private broke({ id, out }: Player) {
-    if (this.room!.playing && !out && !this.decided) this.aboutOf(id).breaks++
+    if (this.room!.playing && !out && !this.isWon) this.aboutOf(id).breaks++
   }
   /** All who are here or have a seat, as the records have them. */
   private everybody(isOver = false): Person[] {
@@ -989,7 +999,7 @@ export class Match extends DurableObject<Env> {
     return { what: JSON.stringify([state, map, who]), urgent: state }
   }
   private stateOf(isOver = false): Stage {
-    if (this.room!.playing && this.decided) return 'over'
+    if (this.isWon) return 'over'
     return isOver ? 'left' : this.room!.playing ? 'plays' : 'waits'
   }
   /**
