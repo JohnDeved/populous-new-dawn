@@ -12,6 +12,8 @@ const COMES = 0xe3
 const [WIDTH, HEIGHT, ENLARGED] = [100, 96, 6 / 5]
 /** What is farther away stands at the rim of the map, at this part of the way out. */
 const RIM = 0.9
+/** So near to the place the land on the screen has to be, in units of the map: 4 cells. */
+const NEAR = 0x800
 /** The short way around the world, as a part of it. */
 const part = (way: number) => ((way << 16) >> 16) / 0x10000
 
@@ -35,7 +37,8 @@ export function Beacons({ game, room, people, over }: Given & { over: Over }) {
   useEffect(() => {
     if (newest <= heard.current) return
     heard.current = newest
-    over.sound.play(COMES)
+    // Who is no longer muted has shown it long ago
+    if (performance.now() - newest < SHOWN) over.sound.play(COMES)
   }, [newest, over])
   useEffect(() => {
     if (oldest === Infinity) return
@@ -49,14 +52,21 @@ export function Beacons({ game, room, people, over }: Given & { over: Over }) {
 
 function Mark({
   game,
-  one: { from, x, y },
+  one: { from, x, y, at: since },
   over: { picture, drawn },
   name,
 }: Pick<Given, 'game'> & { one: Beacon; over: Over; name: string | undefined }) {
   const land = useRef<HTMLDivElement>(null)
   const dot = useRef<HTMLElement>(null)
   useEffect(() => {
+    /** The land that is seen there, and not a hill before it or the sea at the horizon. */
+    function isSeen(at: { x: number; y: number }) {
+      const { ground } = picture.pick(at.x, at.y)
+      const away = (here: number, there: number) => part(here - there) * 0x10000
+      return ground !== undefined && Math.hypot(away(ground.x, x), away(ground.y, y)) < NEAR
+    }
     function place({ camera, screen }: Moment) {
+      if (performance.now() - since > SHOWN) return
       const unit = screen.scale / screen.ratio
       const put = (one: HTMLElement | null, at: { x: number; y: number } | undefined) => {
         if (!one) return
@@ -66,7 +76,7 @@ function Mark({
       const height = game.engine.call('calc_point_height', x, y)
       const at = picture.project(x, y, height)
       // Under the control panel nothing of the world is seen
-      put(land.current, at && at.x > screen.panel ? at : undefined)
+      put(land.current, at && at.x > screen.panel && isSeen(at) ? at : undefined)
       const { mapAt } = picture
       if (!mapAt || !screen.panel) return put(dot.current, undefined)
       const across = part(x - camera.x) * WIDTH * ENLARGED
@@ -82,7 +92,7 @@ function Mark({
     }
     drawn.add(place)
     return () => void drawn.delete(place)
-  }, [drawn, game, picture, x, y])
+  }, [drawn, game, picture, since, x, y])
   return (
     <>
       <div ref={land} hidden className={`pop-beacon ${tribeOf(from)}`}>

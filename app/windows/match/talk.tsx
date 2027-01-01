@@ -78,10 +78,10 @@ export function TalkLayer(given: Given) {
     () => performance.now()
   )
   const [types, setTypes] = useState(false)
-  /** Only his team is to hear it. Without one all do. */
-  const [wantsTeam, setWantsTeam] = useState(false)
-  const hasTeam = room.allies.length > 0
-  const toTeam = wantsTeam && hasTeam
+  /** Only his team is to hear it. That stays so when he is alone meanwhile, or all would read it. */
+  const [toTeam, setToTeam] = useState(false)
+  const wasForTeam = useRef(false)
+  const hasTeam = toTeam || room.allies.length > 0
   const [text, setText] = useState('')
   const box = useRef<HTMLDivElement>(null)
   const end = ({ at, who }: Line) => at + (who ? STAYS : NEWS)
@@ -102,8 +102,12 @@ export function TalkLayer(given: Given) {
     mod.hook('process_cmd', {
       before: ({ args: [what] }) => void (what === CHAT && open(false)),
     })
-    function open(forTeam: boolean) {
-      setWantsTeam(forTeam)
+    function open(wantsTeam: boolean) {
+      const forTeam = wantsTeam && room.allies.length > 0
+      // What he has given up with Esc was for other ears
+      if (wasForTeam.current && !forTeam) setText('')
+      wasForTeam.current = forTeam
+      setToTeam(forTeam)
       setTypes(true)
     }
     const askTeam = () => open(true)
@@ -211,7 +215,14 @@ export function TalkLayer(given: Given) {
         {types && (
           <div className="pop-line">
             {hasTeam && (
-              <Button onClick={() => setWantsTeam(!toTeam)}>{toTeam ? 'Team' : 'All'}</Button>
+              <Button
+                onClick={() => {
+                  wasForTeam.current = !toTeam
+                  setToTeam(!toTeam)
+                }}
+              >
+                {toTeam ? 'Team' : 'All'}
+              </Button>
             )}
             <Field
               value={text}

@@ -648,6 +648,40 @@ if (team >= 0) {
   )
   await wait(6500)
   report((await two.locator('.pop-spot').count()) === 0, 'and it goes by itself')
+  // The last ally leaves while he types: then nobody reads it
+  await one.keyboard.press('k')
+  await one.locator('.pop-chat input').waitFor({ timeout: 2000 })
+  await one.keyboard.type('from the left')
+  await one.evaluate(() => {
+    Object.defineProperty(room, 'allies', { configurable: true, get: () => [] })
+    room.types('')
+  })
+  await one.keyboard.press('Enter')
+  await one.getByText('from the left').waitFor({ timeout: 5000 })
+  await wait(300)
+  const leaks = await Promise.all(others.map(({ page }) => page.getByText('from the left').count()))
+  report(!leaks.some(Boolean), 'a line for the team stays one when nobody is left', leaks)
+  // A far place has no ring on other land
+  const far = await one.evaluate(() => {
+    const wrong: unknown[] = []
+    const { camera_x, camera_y } = game.player
+    for (let i = 1; i < 16; i++)
+      for (let k = 0; k < 16; k++) {
+        const [x, y] = [(camera_x + i * 4096) & 0xffff, (camera_y + k * 4096) & 0xffff]
+        const seen = picture.project(x, y, game.engine.call('calc_point_height', x, y))
+        const ground = seen && picture.pick(seen.x, seen.y).ground
+        if (ground && Math.hypot(((ground.x - x) << 16) >> 16, ((ground.y - y) << 16) >> 16) > 5120)
+          wrong.push([x, y])
+      }
+    return wrong as [number, number][]
+  })
+  const rings = []
+  for (const [x, y] of far.slice(0, 3)) {
+    await two.evaluate(([x1, y1]) => room.show(x1, y1), [x, y] as const)
+    await wait(1200)
+    rings.push(await one.locator(ring).isVisible())
+  }
+  report(!rings.includes(true), `no ring on wrong land, of ${far.length} such places`, rings)
 }
 
 for (const [who, { page }] of seats.entries())

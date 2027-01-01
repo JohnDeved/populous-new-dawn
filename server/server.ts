@@ -487,10 +487,10 @@ export class Match extends DurableObject<unknown> {
       this.send(JSON.stringify({ chat: clean(said.chat, 200), from: this.numberOf(id) }))
     // A word of its own, so that a server of before tells nobody instead of everybody
     if (typeof said.ally === 'string' && player)
-      this.sendTeam(player.team, { chat: clean(said.ally, 200), from: seat, team: true })
+      this.sendTeam(player, { chat: clean(said.ally, 200), from: seat, team: true })
     if (isPlace(said.beacon) && playing && player && !player.out)
       if (this.may(`beacon of ${id}`, 1, BEACONS, BEACONS_BURST))
-        this.sendTeam(player.team, { beacon: said.beacon, from: seat })
+        this.sendTeam(player, { beacon: said.beacon, from: seat })
     if (said.leave) {
       this.forget(id)
       if (seat >= 0) return this.leave(seat)
@@ -904,11 +904,13 @@ export class Match extends DurableObject<unknown> {
   private send(message: string | Uint8Array) {
     for (const line of this.lines()) line.send(message)
   }
-  /** Only to those who play in this team. Who watches could be a friend of the others. */
-  private sendTeam(team: number, news: object) {
+  /** To himself, and to those who still play in his team. Who is out may watch the others, and sees too much. */
+  private sendTeam(from: Player, news: object) {
     const text = JSON.stringify(news)
-    for (const player of this.room!.seats)
-      if (player?.team === team) for (const line of this.lines(player.id)) line.send(text)
+    for (const one of this.room!.seats) {
+      const isAlly = one?.team === from.team && !one.out && !from.out
+      if (one && (one === from || isAlly)) for (const line of this.lines(one.id)) line.send(text)
+    }
   }
   /** Open lines, or that of one. Those that we refuse have no id. */
   private lines(id?: string) {

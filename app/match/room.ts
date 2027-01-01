@@ -607,7 +607,9 @@ export function createRoom(needs: Needs): MatchRoom {
   const allies = () => {
     const mine = told?.seats[told.you]
     return (told?.seats ?? NOBODY).flatMap((one, seat) =>
-      one && mine && seat !== told!.you && one.team === mine.team && !one.out ? [seat] : []
+      one && mine && !mine.out && seat !== told!.you && one.team === mine.team && !one.out
+        ? [seat]
+        : []
     )
   }
   const timeAt = (turnPart: number) => previous + (shown - previous) * turnPart

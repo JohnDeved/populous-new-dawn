@@ -53,9 +53,12 @@ function players(is16 = false) {
   return file
 }
 
-async function mission() {
+/** `bind`: a mod of a page that begins with the original keys wants this one. */
+async function mission(bind?: string) {
   const game = await begin()
   const { page, controls } = connect(game)
+  if (bind) controls.originalKeys = true
+  if (bind) controls.actions!.bind('mine', { label: 'Mine', key: bind })
   game.engine.call('set_up_menus')
   const { ownKeys } = controls
   let ticks = 0
@@ -390,6 +393,23 @@ test('the chat of a team and the beacon have the keys of 1.5', { skip }, async (
   one.controls.originalKeys = true
   assert.equal(keys()[1], 'Ctrl+X')
 })
+
+test(
+  'a mod that wants the key of the beacon does not get it, whenever it comes',
+  { skip },
+  async () => {
+    const { controls, ownKeys, shown } = await mission()
+    controls.originalKeys = true
+    controls.actions!.bind('mine', { label: 'Mine', key: 'I' })
+    assert.deepEqual([shown('Show your team a place'), shown('Mine')], ['I', ''])
+    ownKeys.reset()
+    assert.deepEqual([shown('Show your team a place'), shown('Mine')], ['I', ''])
+    // The page was loaded with the original keys, and the game has told nobody yet
+    const { controls: later } = await mission('I')
+    const keyOf = (name: string) => later.ownKeys.list().find(one => one.name === name)!.key
+    assert.deepEqual([keyOf('Show your team a place'), keyOf('Mine')], ['I', ''])
+  }
+)
 
 test('a set comes before the key of a mod, and says so', { skip }, async () => {
   for (const [name, free, letter] of [

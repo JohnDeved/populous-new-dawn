@@ -492,6 +492,9 @@ test('only his own team reads and sees what a player shows it', () => {
   assert.ok(!cat.said.some(news => news.chat))
 })
 
+/** How much of its team a page has heard and seen. */
+const ofTeam = (one: Pick<ReturnType<Place['join']>, 'said'>) =>
+  one.said.filter(news => news.team || news.beacon).length
 test('two against two: the ally reads it, also after a break, and the others do not', () => {
   const place = new Place()
   const all = ['ann', 'bob', 'cat', 'dan'].map((name, i) => place.join(name, i ? {} : { new: '1' }))
@@ -513,12 +516,17 @@ test('two against two: the ally reads it, also after a break, and the others do 
   const back = place.join('bob')
   a!.say({ ally: 'are you there?' })
   assert.equal(back.said.at(-1)!.chat, 'are you there?')
-  // Who is out can still speak, but shows nothing
-  b!.say({ leave: true })
+  // Who is out may look at all others, so he says nothing to his team, and hears nothing of it
   back.say({ leave: true })
-  const { length } = a!.said
-  back.say({ beacon: [1, 1] })
-  assert.ok(!a!.said.slice(length).some(news => news.beacon))
+  back.gone()
+  const watches = place.join('bob', { watch: '1' })
+  const before = ofTeam(a!)
+  watches.say({ ally: 'they come from the left' })
+  watches.say({ beacon: [1, 1] })
+  assert.equal(ofTeam(a!), before)
+  a!.say({ ally: 'alone now' })
+  a!.say({ beacon: [2, 2] })
+  assert.deepEqual([ofTeam(a!), ofTeam(watches)], [before + 2, 0])
 })
 
 test('dead lines take no place from people, and a player with a seat always comes back', () => {

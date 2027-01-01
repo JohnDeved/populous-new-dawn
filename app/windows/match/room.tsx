@@ -287,9 +287,14 @@ function Chat({
       }}
     >
       <List>
-        {people.lines.map(({ id, text: words, who }) => (
+        {people.lines.map(({ id, text: words, who, team }) => (
           <Text small key={id}>
-            {who ? <b className={tribeOf(who.seat)}>{who.name}: </b> : null}
+            {who && (
+              <b className={tribeOf(who.seat)}>
+                {who.name}
+                {team && ' to the team'}:{' '}
+              </b>
+            )}
             {who ? words : <i>{words}</i>}
           </Text>
         ))}

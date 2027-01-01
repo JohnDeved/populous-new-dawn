@@ -70,6 +70,8 @@ export class OwnActions extends Places<Action> implements Actions {
     loose: Loose = bound.withShift ? ['Shift'] : []
   ): () => void {
     this.bound.delete(name)
+    // Who is here already comes before this one
+    this.renewFirst()
     const wanted = inOrder(bound.key)
     const isFirst = ![...this.bound.values()].some(({ first }) => first === wanted)
     const first = isFirst && !this.isTaken(wanted) ? wanted : ''
@@ -212,19 +214,24 @@ export class OwnActions extends Places<Action> implements Actions {
    */
   gameHasOtherKeys(): void {
     const all = [...this.bound]
-    for (const [, one] of all) {
-      const first = inOrder(one.bound.key)
-      // Some have another first key beside W, A, S and D
-      if (one.first && one.first !== first) {
-        if (one.key === one.first) one.key = ''
-        one.first = first
-      }
-      if (one.key && this.isTaken(one.key)) one.key = ''
-    }
+    this.renewFirst()
+    for (const [, one] of all) if (one.key && this.isTaken(one.key)) one.key = ''
     for (const [name, one] of all) {
       const key = this.chosen(name)
       if (key) one.key = key
       else if (!one.key && key === undefined && this.isFree(one.first, name)) one.key = one.first
+    }
+  }
+  /** Some have another first key beside W, A, S and D. */
+  private renewFirst(): void {
+    for (const [name, one] of this.bound) {
+      const first = inOrder(one.bound.key)
+      if (!one.first || one.first === first) continue
+      const hadFirst = one.key === one.first
+      one.first = first
+      if (!hadFirst) continue
+      one.key = ''
+      if (this.isFree(first, name)) one.key = first
     }
   }
   /** Takes the keys of these, until `giveBack`. */

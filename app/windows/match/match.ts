@@ -30,7 +30,7 @@ export interface Needs {
   settings: Pick<Settings, 'get'>
   mods: Pick<Mods, 'all'> & { rest(on: boolean): boolean }
   controls: Pick<Controls, 'actions' | 'land'>
-  picture: Pick<Picture, 'project' | 'mapAt'>
+  picture: Pick<Picture, 'project' | 'pick' | 'mapAt'>
   sound: Pick<Sound, 'play'>
 }
 /** What lies over a match has to know. */
