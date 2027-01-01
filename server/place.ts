@@ -121,6 +121,8 @@ export class Place {
   slow = 0
   /** The free day is used up: no write works any more. */
   full = false
+  /** What goes on beside the match, such as a write to the records. */
+  readonly works: Promise<unknown>[] = []
   /** Where the records go, if anywhere. */
   readonly env: { RECORDS?: Database }
   match: InstanceType<typeof Match>
@@ -174,7 +176,7 @@ export class Place {
     }
     return {
       setWebSocketAutoResponse() {},
-      waitUntil() {},
+      waitUntil: work => void this.works.push(work),
       getWebSocketAutoResponseTimestamp: line => {
         const { pinged = new Date() } = line as Socket
         return pinged
