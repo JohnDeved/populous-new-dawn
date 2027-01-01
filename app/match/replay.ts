@@ -44,7 +44,9 @@ export class Replay {
     // As the server takes them. Somebody else can have made the file
     const orders = file.orders.filter(
       ({ length, 1: seat, [2 + COMMAND]: command }) =>
-        length === 2 + ORDER && seat! < SEATS && (ALLOWED.has(command!) || command === GONE)
+        length === 2 + ORDER &&
+        [0, 1, 2, 3].includes(seat!) &&
+        (ALLOWED.has(command!) || command === GONE)
     )
     this.file = { ...file, orders }
     this.sums = new Map(file.sums ?? file.seen?.sums)

@@ -147,7 +147,10 @@ test('a page that was hidden goes on where it was, and the menus always run', ()
 
 test('orders that the server would not take are left out', () => {
   const orders = Array.from({ length: 256 }, (_, command) => [5, 0, ...packet(command)])
-  const { file } = new Replay({ ...FILE, orders: [...orders, [5, 7, ...packet(0x55)], [5, 0, 1]] })
+  const { file } = new Replay({
+    ...FILE,
+    orders: [...orders, [5, 7, ...packet(0x55)], [5, -1, ...packet(0x55)], [5, 0, 1]],
+  })
   const taken = file.orders.map(order => order[14]!)
   assert.ok(taken.includes(0x1c) && taken.includes(0x55) && !taken.includes(0x04))
   assert.equal(taken.length, ALLOWED.size + 1)
