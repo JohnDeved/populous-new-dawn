@@ -435,6 +435,25 @@ test('own keys come back after a set was tried', { skip }, async () => {
   assert.deepEqual(sets.bringOwn(), { gone: [], camera: true })
   assert.deepEqual(keysNow(one), before)
   assert.equal(sets.now, undefined)
+  // Broken ones are none, and change nothing
+  const good = JSON.parse(localStorage.getItem('kept keys')!) as Record<string, unknown>
+  const broken: unknown[] = [
+    {},
+    5,
+    null,
+    [],
+    firstFile(),
+    { ...good, moves: 'x' },
+    { ...good, moves: 'null' },
+  ]
+  for (const name of ['original', 'camera', 'moves', 'rows', 'actions'])
+    for (const value of [null, 5, { Blast: 5 }]) broken.push({ ...good, [name]: value })
+  for (const value of broken) {
+    localStorage.setItem('kept keys', JSON.stringify(value))
+    assert.ok(!sets.hasOwn, JSON.stringify(value).slice(0, 80))
+    assert.deepEqual(sets.bringOwn().gone, [])
+    assert.deepEqual(keysNow(one), before)
+  }
 })
 
 test('a key that needs Shift and does not look at it has one meaning', { skip }, async () => {

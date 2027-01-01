@@ -218,6 +218,20 @@ interface Kept {
   actions: Record<string, string>
 }
 
+const isMap = (one: unknown, isGood: (value: unknown) => boolean) =>
+  typeof one === 'object' && one !== null && Object.values(one).every(isGood)
+const isObject = (one: unknown) => isMap(one, () => true)
+/** Somebody may have written anything there, and nothing may change before that is known. */
+function isWhole({ original, camera, moves, rows, actions }: Kept): boolean {
+  return (
+    typeof original === 'boolean' &&
+    typeof camera === 'boolean' &&
+    isObject(JSON.parse(moves)) &&
+    isMap(rows, isObject) &&
+    isMap(actions, key => typeof key === 'string')
+  )
+}
+
 /** What own-keys.ts does with the keys of the original. */
 interface Rows {
   /** Its key in the words of the file. */
@@ -411,7 +425,8 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
   }
   function keptOwn(): Kept | undefined {
     try {
-      return (JSON.parse(read(KEPT) ?? 'null') as Kept | null) ?? undefined
+      const kept = JSON.parse(read(KEPT) ?? 'null') as Kept | null
+      return kept && isWhole(kept) ? kept : undefined
     } catch {
       return undefined
     }
@@ -423,11 +438,14 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
     moves.kept = kept.moves
     rows.kept = kept.rows
     const keys = new Map(Object.entries(kept.actions))
+    const before = actions.all
     // A mod that has come since keeps its key, if that is free
     const gone = actions.set(keys, name => (isOfMod(name) ? 'stays' : 'none'))
     write(SET, undefined)
     return {
-      gone: gone.map(name => `${rows.labelOf(firstOf(name))}: ${keys.get(name) ?? ''}`),
+      gone: gone.map(
+        name => `${rows.labelOf(firstOf(name))}: ${keys.get(name) ?? before[name] ?? ''}`
+      ),
       camera: kept.camera,
     }
   }
