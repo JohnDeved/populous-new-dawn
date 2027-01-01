@@ -21,6 +21,8 @@ export class Over implements Card {
   private readonly piles: Pile[] = []
   private readonly flights: Flight[] = []
   private usedPiles = 0
+  /** Pixels of a unit. */
+  private scale = 1
   private usedFlights = 0
   /** Where the next thing goes, if it is of the same kind. */
   private pile: Pile | undefined
@@ -45,6 +47,7 @@ export class Over implements Card {
   /** Takes down what `draw` wants to show in this picture. */
   look(moment: Moment, draw: Picture['over']): void {
     const { width, height, scale } = moment.screen
+    this.scale = scale
     this.sheets.length = this.usedPiles = this.usedFlights = 0
     this.pile = this.flight = undefined
     draw?.(this, moment)
@@ -62,10 +65,11 @@ export class Over implements Card {
     }
   }
 
-  sheet: Card['sheet'] = (sheet, x, y, width, height, left = 1, right = 1) => {
+  sheet: Card['sheet'] = (sheet, x, y, width, height, left = 1, right = 1, across = 1) => {
     this.sheets.push(sheet)
     this.pile ??= this.nextPile()
-    this.pile.add(sheet, x, y, width, height, left, right)
+    const wide = Math.ceil(this.scale * across - 1e-6)
+    this.pile.add(sheet, x, y, width, height, left, right, wide)
   }
 
   private nextPile(): Pile {

@@ -50,7 +50,8 @@ export class SystemPointer {
     let whole = true
     if (this.items.length) {
       const size = Math.max(box.width, box.height) * unit
-      // The page goes on behind a black bar
+      // The page goes on behind a black bar. At its very end the browser shows its arrow, where a drawn pointer
+      // would jump back to the picture
       const { left, top } = frameNow()
       const right = width + left / unit - box.x - box.width
       const bottom = height + top / unit - box.y - box.height

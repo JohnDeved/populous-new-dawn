@@ -337,7 +337,8 @@ export interface Sheet {
 export interface Card {
   /**
    * A sheet in a box of whole, real pixels of the window. `left` and `right` say how much of its
-   * height is seen at its sides, from above. The line between them is straight.
+   * height is seen at its sides, from above. The line between them is straight. `across`: its units
+   * are so much wider than high.
    */
   sheet(
     sheet: Sheet,
@@ -346,7 +347,8 @@ export interface Card {
     width: number,
     height: number,
     left?: number,
-    right?: number
+    right?: number,
+    across?: number
   ): void
   /**
    * A picture of HFX in a box. With `tint`, a number of the palette, its bytes are colour and

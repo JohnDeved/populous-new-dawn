@@ -23,8 +23,10 @@ const placeOf = ({ clientX, clientY }: MouseEvent): [x: number, y: number] => [
   Math.round(clientY),
 ]
 
-/** Not on the picture, but on a button or a window of the page. */
-const isOnPage = ({ target }: Event) => target instanceof Element && target.nodeName !== 'CANVAS'
+/** The picture, and the black bars beside it. */
+const GAME = ['CANVAS', 'BODY', 'HTML']
+/** Not on them, but on a button or a window of the page. */
+const isOnPage = ({ target }: Event) => target instanceof Element && !GAME.includes(target.nodeName)
 
 /** From now on. The result ends it. */
 export function notePresses(game: Game, log: MatchLog): () => void {

@@ -165,7 +165,8 @@ export function panelOf(screen: Screen): Screen {
 }
 
 /** The first whole unit beside the control panel. A wide panel can end within it, and lies over it. */
-export const besidePanel = ({ panel }: Screen): number => Math.floor(units(panel))
+export const besidePanel = ({ panel, stretch }: Screen): number =>
+  stretch === 1 ? Math.ceil(units(panel)) : Math.floor(units(panel))
 
 /** The interface's own size, and for fingers larger, if the window is not too narrow for all 640 units. */
 export function widened(screen: Screen): Screen {

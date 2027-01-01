@@ -248,7 +248,7 @@ class Painting implements Part, Sheet {
     const still = !glide && !at
     const width = Math.round((still ? x + box.width : box.width) * wide) - (still ? atX : 0)
     const height = Math.round((still ? y + box.height : box.height) * scale) - (still ? atY : 0)
-    card.sheet(this, atX, atY, width, height, left, right)
+    card.sheet(this, atX, atY, width, height, left, right, screen.across)
   }
 
   /** How much of its height is before land, at the left and at the right. */

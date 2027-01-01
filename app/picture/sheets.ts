@@ -1,11 +1,9 @@
 /** The painted pictures of the interface. They share one texture, and one draw shows many. */
 import {
   attribute,
-  ceil,
   floor,
   Fn,
   ivec2,
-  max,
   mix,
   textureLoad,
   uniform,
@@ -42,7 +40,7 @@ type Complain = (error: unknown, name: string) => void
 const [HEIGHT, MOST] = [1024, 4096]
 /** What has grown once gets so much room, because it will grow on. */
 const MORE = 1.5
-/** Numbers per entry: box on the screen, box on the texture, how much is seen left and right. */
+/** Numbers per entry: box on the screen, box on the texture, how much is seen left and right, width of a unit. */
 const STRIDE = 12
 
 /** The texture. Sheets lie on it in rows, and when it is full it begins again. */
@@ -201,7 +199,7 @@ export class Pile {
     this.sheets.length = 0
   }
 
-  /** In real pixels of the window. */
+  /** In real pixels of the window. `wide`: as `enlarged`, but from left to right. */
   add(
     sheet: Sheet,
     x: number,
@@ -209,7 +207,8 @@ export class Pile {
     width: number,
     height: number,
     left: number,
-    right: number
+    right: number,
+    wide: number
   ): void {
     const at = (this.sheets.push(sheet) - 1) * STRIDE
     if (at === this.data.length) {
@@ -222,6 +221,7 @@ export class Pile {
     this.set(at + 3, height)
     this.set(at + 8, left)
     this.set(at + 9, right)
+    this.set(at + 10, wide)
   }
 
   private set(at: number, value: number): void {
@@ -285,8 +285,7 @@ function prepare(
   // Each unit becomes a hard square of `enlarged` pixels, or wider on a wide control panel. These are blended
   // to the real size
   material.fragmentNode = Fn(() => {
-    const wide = max(enlarged, ceil(size.x.div(stored.z).sub(0.01)))
-    const hard = vec2(wide, enlarged).toVar()
+    const hard = vec2(floor(seen.z.add(0.5)), enlarged).toVar()
     const whole = stored.zw.mul(hard)
     const spot = at.div(size).mul(whole).sub(0.5).toVar()
     const first = floor(spot).toVar()

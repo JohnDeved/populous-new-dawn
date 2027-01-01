@@ -2,6 +2,7 @@
 import type { Game } from '../../../bridge/game.ts'
 import { inMission, LOST, PAUSED, STATISTICS_OPEN, WON } from '../../../bridge/situation.ts'
 import type { Layout } from '../../parts.ts'
+import { besidePanel } from '../../screen.ts'
 import { PLAIN, widthOf } from '../fonts.ts'
 import {
   area,
@@ -125,7 +126,7 @@ export const statistics: Layout = (game, screen) => {
   const [columns, lines] = [Math.ceil(inside / TILE), Math.ceil(height / TILE)]
   const box: Box = { x: 0, y: 0, width: columns * TILE, height: lines * TILE }
   // On a page the panel has the width of the original's
-  const panel = Math.floor(screen.panel * screen.stretch)
+  const panel = Math.floor(besidePanel(screen) * screen.stretch)
   const view = Math.floor(screen.width) - panel
   box.x = panel + Math.trunc((view - box.width) / 2)
   box.y = Math.trunc((Math.floor(screen.height) - box.height) / 2) - screen.above
