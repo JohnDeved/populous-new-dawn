@@ -428,7 +428,7 @@ export function addSettings(wishes: Wishes): Part {
     label: 'Picture',
     hint: '4:3 is the screen of 1998, with black bars beside it.',
     choices: [
-      [false, 'Whole window'],
+      [false, 'Fit screen'],
       [true, '4:3'],
     ],
     standard: false,

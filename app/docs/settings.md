@@ -53,7 +53,7 @@ Before a game it stands below the title. During a mission it stands on the left 
 | Screen Resolution | how much of the world one sees |
 | Quick Defaults | the looks |
 | Direct3D Options | gone |
-| The shape of the screen | Picture: the whole window, or 4:3 with black bars |
+| The shape of the screen | Picture: Fit screen, which is all of the window, or 4:3 with black bars |
 | The panel gets wider with the screen | Control panel: Usual has square pixels, Wide is the original's. It rests where the picture is not wider than 4:3 |
 | No row: quiet mode (`session_flags_2` 8), game speed, scrolling at the edge, own keys | Hints and alarms, Speed, Edge scrolling, Keys |
 
