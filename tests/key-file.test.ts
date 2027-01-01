@@ -942,6 +942,75 @@ test('the page and the file agree after a change', { skip }, async () => {
     assert.notEqual(ownKeys.press(event(code, code)), 'shaman', code)
 })
 
+test(
+  '+ and - lie elsewhere on other keyboards, and are on the number pad too',
+  { skip },
+  async () => {
+    const { ownKeys, left } = await playing(() => {})
+    assert.deepEqual(left, [])
+    // The engine has the same there, so it is for the engine
+    for (const [code, types] of [
+      ['Equal', '='],
+      ['BracketRight', '+'],
+      ['Slash', '-'],
+      ['NumpadAdd', '+'],
+      ['NumpadSubtract', '-'],
+    ] as const)
+      assert.equal(ownKeys.press(event(code, types)), undefined, `${code} ${types}`)
+    // And what the player puts there works
+    const pause = ownKeys.list().find(({ name }) => name === 'Pause')!.action
+    const zoom = ownKeys.list().find(({ name }) => name === 'Zoom view in')!.action
+    ownKeys.clear(zoom)
+    assert.ok(ownKeys.change(pause, event('BracketRight', '+')))
+    assert.equal(ownKeys.press(event('BracketRight', '+')) ?? 'row 15', 'row 15')
+    // Something of its own on the number pad comes first there
+    const other = await playing(file => setKeys(file, [247], [{ key: 107, flags: 0 }]))
+    assert.equal(other.ownKeys.press(event('NumpadAdd', '+')), 'shaman')
+    assert.equal(other.ownKeys.press(event('BracketRight', '+')), undefined)
+  }
+)
+
+test('a button that went down for the engine comes up there', { skip }, async () => {
+  const { game, fire } = await playing(file => {
+    const { Actions } = file.ControlTable
+    for (const value of [120, 121]) {
+      const order = Actions.value256!.find(({ Value }) => Value === value)!
+      Actions.value256 = Actions.value256!.filter(one => one !== order)
+      Actions.value257!.push({ ...order, KeyValue: 257 })
+    }
+  })
+  const held = game.engine.address('keys_held') + 0xf0
+  const at = { clientX: 400, clientY: 200, shiftKey: false, ctrlKey: false, altKey: false }
+  fire('pointermove', 'none', at)
+  fire('mousedown', 'left', { ...at, button: 0 })
+  assert.equal(game.engine.bytes[held], 1)
+  fire('mouseup', 'left', { ...at, button: 0 })
+  assert.equal(game.engine.bytes[held], 0)
+})
+
+test('a second key without a first one can be taken away', { skip }, async () => {
+  const { ownKeys } = await mission()
+  const row = () => ownKeys.list().find(({ name }) => name === 'Pause')!
+  const { action } = row()
+  assert.ok(ownKeys.change(action, event('F6', 'F6'), true))
+  ownKeys.clear(action)
+  assert.deepEqual([row().key, row().second], ['', 'F6'])
+  ownKeys.clear(action, true)
+  assert.deepEqual([row().key, row().second], ['', ''])
+})
+
+test('a key that only the file has stays beside a new one', { skip }, async () => {
+  const { ownKeys, shown } = await playing(file => {
+    setKeys(file, [1], [{ key: 87, flags: ANY }])
+    setKeys(file, [15], [{ key: 104, flags: 0 }])
+  })
+  const { action } = ownKeys.list().find(({ name }) => name === 'Pause')!
+  assert.ok(ownKeys.change(action, event('F6', 'F6'), true))
+  assert.equal(shown('Pause'), 'Numpad8 or F6')
+  ownKeys.clear(action)
+  assert.deepEqual(ownKeys.press(event('Numpad8', '8')) === 'row 15', false)
+})
+
 test('a key that never came up does nothing more later', { skip }, async () => {
   const { page, tick, game, fire, chosen, controls } = await playing(file => {
     for (const value of [117, 256]) setKeys(file, [value], [{ key: 74, flags: 0 }])

@@ -68,6 +68,8 @@ const SELECTED = 0x80
 /** The browser's numbers of the mouse buttons. */
 const [FIRST, MIDDLE, SECOND] = [0, 1, 2]
 const BUTTONS = [MOUSE.left, MOUSE.middle, MOUSE.right]
+/** Where the engine keeps what is down, one byte for each key and button. */
+const HELD_BY_ENGINE = ['keys_held', 'keys_down'] as const
 /** The name of the key for the full screen. */
 const FULL = 'full screen'
 /** Milliseconds between two taps of a key that belong together. */
@@ -304,7 +306,10 @@ export function createControls(
       const mayBe = isOnLand && isCalm() && !locked() && !showsBox(game)
       const other = mayBe ? ownKeys.click(button, held, down) : undefined
       if (other) doNow(other)
-      else if (other === undefined) game.mouse(code, down)
+      if (other === undefined) game.mouse(code, down)
+      // It went down for the engine, and would stay down there
+      else if (!down)
+        for (const held of HELD_BY_ENGINE) engine.bytes[engine.address(held) + code] = 0
     }
     if (button === FIRST && !down) clicked = (from ? from.pointed : at.pointed).person
     waiting.push({ at, from, code, down, act })

@@ -338,8 +338,10 @@ export function createKeySets(
   /** A key of the original is another one. */
   changed(): void
   hidden(name: string): string[]
-  keepChange(name: string, before: readonly string[]): void
-  wouldWork(name: string, key: FileKey, from?: string): boolean
+  /** `stays`: a key that only the file has, and the page shows. */
+  keepChange(name: string, stays?: FileKey): void
+  hiddenKey(name: string, shown?: string): FileKey | undefined
+  wouldWork(name: string, key: FileKey, from?: string, isSecond?: boolean): boolean
   restFile(): void
 } {
   /** What the keys are, to see whether the player has changed one since. */
@@ -478,21 +480,38 @@ export function createKeySets(
     return (known?.hidden.get(name) ?? []).map(key => inWords(key)!.replace(ANY, ''))
   }
   /** The player has changed this one on the page: it has only what the page shows, and the file knows it from now on. */
-  function keepChange(name: string, before: readonly string[]): void {
+  function keepChange(name: string, stays?: FileKey): void {
     if (!lists()) return
     const file = current()
     const now = entries()
     const [, values, keys] = now.find(([one]) => one === name) ?? []
-    if (values && keys && before.length)
-      setKeys(file, values, keys, key => placeOf(key.key) !== undefined && !isTwin(values, key))
+    if (values && keys)
+      setKeys(
+        file,
+        values,
+        [...keys, ...(stays ? [stays] : [])],
+        key => placeOf(key.key) !== undefined && !isTwin(values, key)
+      )
     putFile({ text: writeFile(file), had: hadOf(now), counts: true })
+  }
+  /** The one of these that the page shows so. */
+  function hiddenKey(name: string, shown?: string): FileKey | undefined {
+    lists()
+    return known?.hidden.get(name)?.find(key => wordOf(key)?.replace(ANY, '') === shown)
   }
   /**
    * Whether this action would get this key from the player, when what he takes it from has gone. Nothing may stand
    * before it that always has the key.
    */
-  function wouldWork(name: string, key: FileKey, from?: string): boolean {
+  function wouldWork(name: string, key: FileKey, from?: string, isSecond = false): boolean {
     if (!lists()) return true
+    const row = rowOf(name)
+    const slot = isSecond ? secondOf(row ?? name) : name
+    const old = row !== undefined && !isSecond ? rows.keyOf(row) : inFile(actions.keyOf(slot))
+    // And who had it has to have something from the one that is free then
+    return works(name, key, from) && (!from || !old || works(from, old, name))
+  }
+  function works(name: string, key: FileKey, from?: string): boolean {
     const file = structuredClone(current())
     const valuesOf = (one: string) => entries().find(([other]) => other === one)?.[1] ?? []
     const isIt = (one: FileKey) => one.key === key.key && sensible(one.flags) === key.flags
@@ -755,6 +774,7 @@ export function createKeySets(
     changed,
     hidden,
     keepChange,
+    hiddenKey,
     wouldWork,
     restFile,
   }
