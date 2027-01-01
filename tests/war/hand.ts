@@ -387,7 +387,7 @@ export class Hand implements Me {
   /** The camera jumps to them, and he has them chosen. */
   private *visit(group: number): Deed {
     yield* this.with('Alt', () => this.key(`Digit${group}`, `${group}`))
-    yield* this.arrive(group)
+    yield* this.arrive()
     return this.chosen
   }
 
@@ -395,7 +395,6 @@ export class Hand implements Me {
     yield* this.choose(who, this.world.home)
     if (!this.chosen) return this.fail('nobody chosen')
     yield* this.with('Shift', () => this.key(`Digit${group}`, `${group}`))
-    this.eyes.readGroup(group, true)
     return this.has(CHOSEN | (1 << group)) || this.fail('no group')
   }
 
@@ -545,10 +544,8 @@ export class Hand implements Me {
     if (who === 'army') {
       for (const kind of ARMY) if (panel.kinds[kind]) yield* this.pick(kind, 'all')
     } else if (who === 'shaman') yield* this.pick('shaman', 1)
-    else if ('group' in who) {
-      yield* this.key(`Digit${who.group}`, `${who.group}`)
-      this.eyes.readGroup(who.group)
-    } else if ('kind' in who) {
+    else if ('group' in who) yield* this.key(`Digit${who.group}`, `${who.group}`)
+    else if ('kind' in who) {
       // It takes those who are nearest to the camera
       if (apart(this.eyes.camera, near) > 2 * NEAR) yield* this.go(near)
       yield* this.pick(who.kind, who.count, who.from)
@@ -692,8 +689,8 @@ export class Hand implements Me {
     }
     return apart(eyes.camera, to) < near * 1.6
   }
-  /** Until the camera rests, and he has looked. With a group its people are chosen then, so he sees who is in it. */
-  private *arrive(group?: number): Deed<void> {
+  /** Until the camera rests, and he has looked. */
+  private *arrive(): Deed<void> {
     let { camera } = this.eyes
     for (let i = 0; i < 60; i++) {
       yield MOVE
@@ -701,7 +698,6 @@ export class Hand implements Me {
       if (i > 3 && apart(next, camera) < 4) break
       camera = next
     }
-    if (group) this.eyes.readGroup(group)
     yield* this.study()
   }
 

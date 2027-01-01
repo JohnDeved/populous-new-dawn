@@ -1,8 +1,8 @@
 /**
  * Converts the Wildmen, builds huts, and trains Warriors and Preachers from early on. The first three soldiers set off
  * at once, and all others follow them: an enemy who has to fight at home does not grow. When the Wildmen are converted
- * the Shaman goes after the army. When few of the enemy are left, fives hunt them. Whoever comes to his home stops
- * everything else.
+ * the Shaman goes after the army. When he knows of few enemies, ten soldiers or more go in fives. An army that he has
+ * not met does not count, so he mostly begins like that. Whoever comes to his home stops everything else.
  */
 import { apart, CELL, nearest, short } from '../mind.ts'
 import type {
@@ -32,7 +32,10 @@ export const numbers = {
   temple: [2, 0, 6],
   /** Seconds from one class of five to the next in the same school. */
   trains: [45, 5, 60],
-  /** So many soldiers there may be, and such a part of all people: they fill the houses too, and have no children. */
+  /**
+   * So many soldiers there may be, and such a part of all people. They take room in the houses too, and no child is born
+   * when the houses are full.
+   */
   army: [50, 15, 80],
   share: [0.6, 0.3, 1],
   /** Braves who are never trained. */
@@ -44,7 +47,7 @@ export const numbers = {
   /** Milliseconds from one order of the army to the next, at home and away. */
   defends: [15_000, 3000, 30_000],
   attacks: [20_000, 3000, 30_000],
-  /** They go in fives when there are so many soldiers for each soldier of the enemy whom he has seen. */
+  /** They go in fives when there are ten, and more than so many for each soldier of the enemy whom he knows. */
   hunts: [4, 1, 10],
   /** Milliseconds from one call for all soldiers to come to the enemy's village to the next, when fives hunt there. */
   gathers: [45_000, 15_000, 200_000],
@@ -66,8 +69,6 @@ const SOLDIERS: readonly string[] = ['warrior', 'preacher', 'spy', 'firewarrior'
 
 /** In a hunt a five has so long for a person and for a house, and then others or the same ones may go there. */
 const [FOR_PERSON, FOR_HOUSE] = [10_000, 25_000]
-/** Whom he has seen in this time he counts. With a shorter one he goes in fives against an army that he has lost. */
-const KNOWS = 120_000
 /** So near to an enemy Preacher no Warriors go. */
 const SERMON = 9 * CELL
 
@@ -124,8 +125,8 @@ export const mind = (me: Me, set: Values<typeof numbers>): Mind => {
       (sum, [kind, n]) => sum + (SOLDIERS.includes(kind) ? n : 0),
       0
     )
-  /** Whom he has seen in the last so many ms. */
-  const foes = (since: number) =>
+  /** Whom he has seen in the last so many ms, or all whom he remembers. */
+  const foes = (since = Infinity) =>
     [...seen.people.values()].filter(one => isFoe(one.tribe) && seen.now - one.at < since)
   /** Whether there are enough for an attack. They go at once. */
   const isAway = () => soldiers() >= set.wave
@@ -154,7 +155,7 @@ export const mind = (me: Me, set: Values<typeof numbers>): Mind => {
   /** Whom he sees there, once the camera is there. */
   function* meet(dot: Dot): Deed<Known | Dot> {
     yield* me.look(dot)
-    const here = foes(Infinity).filter(one => apart(one, dot) < 2 * TOGETHER)
+    const here = foes().filter(one => apart(one, dot) < 2 * TOGETHER)
     return here.length ? crowd(here) : dot
   }
   /** Where a Blast reaches most of them. A Preacher first: it ends his sermon. */
@@ -344,7 +345,7 @@ export const mind = (me: Me, set: Values<typeof numbers>): Mind => {
     attackAt = now
     const from = foremost() ?? home
     const known = goal(from)
-    // Fives are there
+    // Once a five has gone there it is a goal for fives. To let the army go again later won no more
     if (known && isHunt() && hunted.has(known.id)) return false
     if (known) {
       me.says = `attacks a ${'what' in known ? 'house' : known.model}`
@@ -367,10 +368,11 @@ export const mind = (me: Me, set: Values<typeof numbers>): Mind => {
   }
   /**
    * Whether fives go to many goals at once, and not one crowd to one after the other. No house takes more than a few
-   * attackers, and a crowd is what a Blast wants. Against a whole army fives lose.
+   * attackers, and a crowd is what a Blast wants. Against a whole army fives lose, so he counts all whom he remembers,
+   * and those without weapons once. To wait until he has met somebody won no more.
    */
   function isHunt(): boolean {
-    const all = foes(KNOWS)
+    const all = foes()
     const armed = all.filter(one => SOLDIERS.includes(one.model)).length
     return soldiers() >= 10 && soldiers() > set.hunts * armed + all.length
   }
@@ -390,7 +392,7 @@ export const mind = (me: Me, set: Values<typeof numbers>): Mind => {
       ),
       ...foes(20_000),
     ].filter(one => (hunted.get(one.id) ?? 0) < now)
-    const armed = foes(KNOWS).filter(one => SOLDIERS.includes(one.model))
+    const armed = foes().filter(one => SOLDIERS.includes(one.model))
     const preachers = armed.filter(one => one.model === 'preacher')
     let best: { from: Someone; to: Known; cost: number } | undefined
     for (const to of goals)
@@ -448,7 +450,7 @@ export const mind = (me: Me, set: Values<typeof numbers>): Mind => {
         const her = seen.dots.find(one => one.what === 'shaman' && one.tribe === world.me)
         if (seen.now > seen.panel.idle.at + 4000) yield* me.look('idle')
         const [foe] = foesAtHome()
-        // As long as she converts, all mana is for Convert
+        // All mana is for Convert, until she has converted all or the first enemy comes to his home
         if (blasts === (converts && !foe && !foeAt)) {
           blasts = !blasts
           yield* me.pause('blast', !blasts)

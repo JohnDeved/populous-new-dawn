@@ -8,7 +8,6 @@ import type { Game } from '../../bridge/game.ts'
 import type { Records } from '../../bridge/names.ts'
 import { GLOBE } from '../../bridge/situation.ts'
 import type { Box, Eye } from '../player/eye.ts'
-import { apart } from './mind.ts'
 import type { Dot, House, Known, Model, Panel, Place, Seen, Someone, Spell } from './mind.ts'
 import type { Thing, World } from './mind.ts'
 import { wayHome } from './way.ts'
@@ -77,10 +76,6 @@ const DOES: Record<number, Someone['does']> = {
 }
 /** Rows of the tab Followers, as `classify_follower_task` counts them. */
 const [IDLE, HOUSED] = [2, 3]
-/** States of a Shaman who has just died: she cries, or sinks. */
-const [DIES, DROWNS] = [3, 2]
-/** One hears so far, from so far behind the middle of the picture. Both as in app/sound/voices.ts. */
-const [HEARS, BEHIND] = [12_288, 4096]
 /** Bits of `person.flags4`: invisible, not in the world, thrown into the air. */
 const [INVISIBLE, AWAY, FLIES] = [0x1000, 0x40000000, 0x400]
 /** Bit of `building_flags`: it was whole once. States of a building. */
@@ -137,9 +132,6 @@ export class Eyes {
   private readonly things = new Map<number, Thing>()
   private readonly dots: Dot[] = []
   private readonly panel: Panel
-  private readonly deaths = new Map<number, number>()
-  /** Of each tribe the Shaman as she was a moment ago, who has hurt her last, and whether he knows of her death. */
-  private readonly shamans = new Map<number, { id: number; by: number; isKnown: boolean }>()
   /** Enemies who were found under the pointer, and when. */
   private readonly sure = new Map<number, number>()
   private readonly at
@@ -156,7 +148,7 @@ export class Eyes {
     const allies = game.engine.bytes[state.alliances + seat]!
     const cell = game.sizeOf('cell')
     const { buildings, spells } = this.profile(seat)
-    // The eyes use it too, so nobody else may change it
+    // The eyes use it too, so nobody else may change it. `heights` nothing can protect, and only the mind reads them
     this.world = Object.freeze({
       me: seat,
       home: homeOf(game.tribe(seat)),
@@ -189,7 +181,7 @@ export class Eyes {
       idle: { at: -1e9, braves: 0, housed: 0 },
     }
     this.panel = panel
-    const { people, things, dots, deaths } = this
+    const { people, things, dots } = this
     const camera = () => this.camera
     const now = () => ({
       now: 0,
@@ -197,7 +189,7 @@ export class Eyes {
         return camera()
       },
     })
-    this.seen = Object.assign(now(), { people, things, dots, panel, deaths })
+    this.seen = Object.assign(now(), { people, things, dots, panel })
     this.told = Object.assign(now(), this.picture().what)
   }
 
@@ -210,8 +202,6 @@ export class Eyes {
   see(now: number): boolean {
     const { coming, reacts } = this
     this.seen.now = this.told.now = now
-    // A cry is short, so not only with a picture
-    this.mourn()
     if (now >= this.next) {
       this.next = now + EACH
       this.readMap()
@@ -229,13 +219,12 @@ export class Eyes {
     Object.assign(this.told, what)
   }
   picture(): Picture {
-    const { people, things, dots, panel, deaths, seen } = this
+    const { people, things, dots, panel, seen } = this
     const what = {
       people: new Map(people),
       things: new Map(things),
       dots: [...dots],
       panel: structuredClone(panel),
-      deaths: new Map(deaths),
     }
     return { at: seen.now, what }
   }
@@ -267,55 +256,6 @@ export class Eyes {
     }, PERSON)
     panel.idle = { at: seen.now, braves, housed }
   }
-  /** The key of a group shows its number over each of its people. `isNew`: nobody else has it any more. */
-  readGroup(group: number, isNew = false): void {
-    this.look()
-    const { game, people, seen, world } = this
-    for (const [id, one] of people) {
-      const isHere = one.at === seen.now
-      if (one.tribe !== world.me || (!isHere && !isNew)) continue
-      const others = (one.groups ?? []).filter(other => other !== group)
-      const bit = 1 << group
-      const isIn =
-        isHere && (game.view('person', game.object(id)!.address).selection_flags & bit) !== 0
-      people.set(id, { ...one, groups: isIn ? [...others, group] : others })
-    }
-  }
-  /**
-   * He learns that a Shaman is dead. When somebody has killed her, mana flies between the two tribes on every panel, and
-   * his own portrait is gone. Else he has to see it, or to hear her cry.
-   */
-  private mourn(): void {
-    const { deaths, game, people, seen, shamans } = this
-    const { camera_x, camera_y, camera_angle } = game.player
-    const angle = (camera_angle * Math.PI) / 1024
-    const ear = {
-      x: camera_x - BEHIND * Math.sin(angle),
-      y: camera_y - BEHIND * Math.cos(angle),
-    }
-    for (const { tribe } of [{ tribe: this.world.me }, ...this.world.others]) {
-      const { shaman } = game.tribe(tribe)
-      const her = shaman ? game.view('person', shaman) : undefined
-      const last = shamans.get(tribe)
-      let isKnown = her?.id === last?.id && last?.isKnown === true
-      let learns: boolean
-      if (her) {
-        const { id, state, damage_attacker: by } = her
-        const isHeard = state === DIES && apart(her, ear) < HEARS
-        const isSeen =
-          (state === DIES || state === DROWNS) && seen.now - (people.get(id)?.at ?? -1e9) <= EACH
-        learns = !isKnown && (isHeard || isSeen)
-        isKnown ||= learns
-        shamans.set(tribe, { id, by, isKnown })
-      } else {
-        const isShown = last && (tribe === this.world.me || (last.by >= 0 && last.by !== tribe))
-        learns = isShown === true && !last?.isKnown
-        shamans.delete(tribe)
-      }
-      if (learns) deaths.set(tribe, seen.now)
-    }
-  }
-
   /** As he has last seen it. Undefined: it is gone, as far as he knows. */
   latest(id: number): Someone | Thing | undefined {
     return this.people.get(id) ?? this.things.get(id)
@@ -374,8 +314,7 @@ export class Eyes {
   }
 
   private someone(one: Records['object']): Someone {
-    const groups = this.people.get(one.id)?.groups
-    const known = { ...this.known(one), ...(groups && { groups }) }
+    const known = this.known(one)
     const does = one.flags4 & FLIES ? 'flies' : (DOES[one.state] ?? 'walks')
     // The colour that he wears, and then he looks like a Brave
     if (one.model !== SPY || one.tribe === this.world.me)

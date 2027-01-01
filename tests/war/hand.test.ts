@@ -199,65 +199,13 @@ test('A tree and then a plan, who sits in a house, and a school and then a place
   assert.deepEqual(hand.count.surprises, {})
 })
 
-test('Two groups to two places, and he knows who is in which', async () => {
+test('He sees who finds no way', async () => {
   let isDone = false
-  await play(2, me => {
-    const { home } = me.world
-    const inGroup = (group: number) =>
-      [...me.seen.people.values()].filter(one => one.groups?.includes(group))
+  await play(1, (me, game) => {
+    const { home, leadsHome } = me.world
     return {
       *live() {
         yield* me.wait(5000)
-        yield* works('store', me.store({ kind: 'brave', count: 2 }, 1))
-        yield* works('store', me.store('shaman', 2))
-        yield* me.look(home)
-        const [left, right] = [aside(home, -4, 2), aside(home, 4, 2)]
-        const { now } = me.seen
-        yield* works('the first', me.send({ group: 1 }, left))
-        yield* works('the second', me.send({ group: 2 }, right))
-        assert.ok(me.seen.now - now < 2500, `it took ${me.seen.now - now} ms`)
-        yield* me.wait(8000)
-        for (const [group, place] of [
-          [1, left],
-          [2, right],
-        ] as const) {
-          yield* works('look at them', me.look({ group }))
-          assert.equal(inGroup(group).length, 3 - group)
-          for (const one of inGroup(group)) assert.ok(apart(one, place) < 3 * CELL)
-        }
-        isDone = true
-      },
-    }
-  })
-  assert.ok(isDone)
-})
-
-test('He learns of the death of a Shaman as the page tells it, and sees who finds no way', async () => {
-  let isDone = false
-  await play(4, (me, game) => {
-    const { home, others, leadsHome } = me.world
-    const theirs = others[0]!
-    /** `by`: who has killed her. Says whether he has learned of it. */
-    function* kill(seat: number, by: number): Deed {
-      const her = () => game.tribe(seat).shaman
-      while (!her()) yield* me.wait(1000)
-      yield* me.wait(500)
-      const { now } = me.seen
-      Object.assign(game.view('person', her()), { life: 0, damage_attacker: by })
-      yield* me.wait(3000)
-      assert.equal(her(), 0)
-      return (me.seen.deaths.get(seat) ?? -1) >= now
-    }
-    return {
-      *live() {
-        yield* me.wait(5000)
-        // Far away, and nobody has killed her
-        assert.equal(yield* kill(1, -1), false)
-        yield* works('mana on the panel', kill(1, 0))
-        yield* me.look(theirs.home)
-        yield* works('he sees and hears it', kill(1, -1))
-        yield* works('his own', kill(0, -1))
-
         const { engine } = game
         assert.ok(leadsHome(home) && !leadsHome(TRAP) && !leadsHome(SEA))
         engine.borrow(8, at => {

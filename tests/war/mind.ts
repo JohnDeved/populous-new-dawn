@@ -59,11 +59,6 @@ export interface Someone extends Known {
    * and dies after about half a minute if he gets no other order.
    */
   does: 'stands' | 'stuck' | 'walks' | 'works' | 'fights' | 'listens' | 'casts' | 'flies' | 'dies'
-  /**
-   * Numbers of groups, of own people. They stand over all who are in the picture when a group is stored, sent or
-   * looked at, so of the others he knows what he has seen then.
-   */
-  groups?: readonly number[]
 }
 export interface Thing extends Known {
   what: 'house' | 'plan' | 'tree' | 'wood' | 'head' | 'gift' | 'shot' | 'fire' | 'swamp'
@@ -94,15 +89,11 @@ export interface Panel {
 export interface Seen {
   now: number
   camera: Place
+  /** Whom he has not seen for a minute he forgets. */
   people: ReadonlyMap<number, Someone>
   things: ReadonlyMap<number, Thing>
   dots: readonly Dot[]
   panel: Panel
-  /**
-   * When he has last learned that the Shaman of a tribe is dead: his panel shows it if she was killed, and else he has
-   * seen or heard her die. She is back 39 s after her death.
-   */
-  deaths: ReadonlyMap<number, number>
 }
 /** What a player knows who has looked at the map before the match. */
 export interface World {
