@@ -203,6 +203,8 @@ const [PERSON, SHAMAN, PEOPLE_END, OBJECT] = [1, 7, 1840, 179]
 const [COMMAND, PUT_AWAY] = [12, 0x6f]
 /** Bytes of an object. */
 const [KIND, STATE, OWNER] = [0x2a, 0x2c, 0x2f]
+/** Of `held_input_flags`: the pointer rests on something, and its panel is open. That is no key. */
+const INSPECTS = 0x40
 /** Ticks until something is stuck: 5 s. */
 const STUCK = 200
 /** Turns that a sound or the death of a Shaman may come beside its own, and from when on a sound is late. */
@@ -292,7 +294,8 @@ class OnScreen {
       return engine.bytes.subarray(at, at + 256).some(Boolean)
     }
     const { held_input_flags: held, modifier_keys: keys } = globals
-    const isHeld = isDown('keys_down') || isDown('keys_held') || held !== 0 || keys !== 0
+    const isHeld =
+      isDown('keys_down') || isDown('keys_held') || (held & ~INSPECTS) !== 0 || keys !== 0
     this.is('a key or button', !this.down.size && isHeld, now)
     const { pointer_tool: tool } = globals
     if (tool !== this.tool) [this.tool, this.took] = [tool, deeds]
