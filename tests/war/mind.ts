@@ -64,7 +64,10 @@ export interface Thing extends Known {
   what: 'house' | 'plan' | 'tree' | 'wood' | 'head' | 'gift' | 'shot' | 'fire' | 'swamp'
   house?: House
   state?: 'rises' | 'whole' | 'broken' | 'burns'
-  /** Who stood in this Tower when he last saw it. An enemy too. The small map has a dot for an own man in it. */
+  /**
+   * Who stood in this Tower when he last saw it. An enemy too. The small map has a dot for an own man in it. Without
+   * one he saw nobody up there, and that is not sure: a house before it can hide him, or the edge of the picture.
+   */
   guard?: { id: number; model: Model }
 }
 /** The minimap: no names, enemies only where the game shows them, and one dot for all who stand on the same pixel. */

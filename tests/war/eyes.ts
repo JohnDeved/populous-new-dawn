@@ -92,8 +92,8 @@ const [LEFT, RIGHT, TOP, BOTTOM, EDGE] = [102, 638, 2, 478, 30]
 const ABOVE = 90
 /** Along the line of sight, in units of depth, and over the highest land. */
 const [STRIDE, SKY] = [128, 1500]
-/** Over the ground: a place on it or a person, and the walls and the roof of a house. */
-const KNEE = 60
+/** Over the ground: a place on it or a person, who stands on a Tower, and the walls and the roof of a house. */
+const [KNEE, ON_TOWER] = [60, 450]
 const HOUSE = [120, 300]
 /** Where the pointer looks for an enemy, as parts of the box around him. */
 const PARTS = [0.5, 0.2, 0.8].flatMap(down =>
@@ -283,8 +283,10 @@ export class Eyes {
         const [x, y, width, height] = frame.subarray(FRAME * i, FRAME * i + 4) as unknown as Four
         // Without a size he is in a house
         if (!width || !isIn({ x: x + width / 2, y: y + height / 2 })) continue
-        if (!this.isOpen(one, [KNEE], [x, y, x + width, y + height])) continue
         const tower = this.towerOf(one)
+        // His height is that of the ground. A hill can hide the foot of the Tower and not him
+        const over = tower ? ON_TOWER : KNEE
+        if (!this.isOpen(one, [over], [x, y, x + width, y + height])) continue
         const someone = this.someone(one, tower > 0)
         people.set(one.id, someone)
         if (tower) guards.set(tower, { id: one.id, model: someone.model })
@@ -372,16 +374,17 @@ export class Eyes {
     if (one.flags4 & INVISIBLE) return false
     if (heights.every(more => this.isBehindLand(one, one.height + more))) return false
     if (sure.has(one.id)) return true
-    // It finds a tower and not who stands on it
-    const isFound =
-      this.towerOf(one) > 0 ||
-      PARTS.some(([across, down]) => {
-        if (!box) return false
-        const x = Math.round(box[0] + (box[2] - box[0]) * across)
-        const y = Math.round(box[1] + (box[3] - box[1]) * down)
-        const { person, thing } = eye.under(x, y)
-        return isIn({ x, y }) && (person ?? thing) === one.id
-      })
+    const tower = this.towerOf(one)
+    const isFound = PARTS.some(([across, down]) => {
+      if (!box) return false
+      const x = Math.round(box[0] + (box[2] - box[0]) * across)
+      const y = Math.round(box[1] + (box[3] - box[1]) * down)
+      if (!isIn({ x, y })) return false
+      const { person, thing } = eye.under(x, y)
+      const found = person ?? thing
+      // It never finds who stands on a Tower. There it finds the Tower, or the ground behind him
+      return found === one.id || (tower > 0 && (found === tower || found === undefined))
+    })
     if (isFound) sure.set(one.id, seen.now)
     return isFound
   }
