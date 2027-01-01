@@ -1,5 +1,5 @@
 import { type Game, MOST_OBJECTS } from '../../bridge/game.ts'
-import { offsets } from './banks.ts'
+import { type Banks, offsets } from './banks.ts'
 import type { Things } from './objects.ts'
 import type { Sorted } from './sorted.ts'
 
@@ -14,18 +14,19 @@ const CHANGES = DISGUISED | HYPNOTISED | UNSEEN
 
 /**
  * People who are only their picture: no light around them, no mark over them, and nobody sees through them. That are
- * nearly all of a crowd. They stay known, by their number in the game, until something in their record is different.
- * Between two ticks nothing is, so nobody looks there.
+ * nearly all of a crowd. They stay known, by their number in the game, as long as they wear the same. Then the next
+ * step of their walk is only looked up. Between two ticks nothing changes, so nobody looks there.
  */
 export class Plain {
   /** Of eight sides the one from which he was seen, or UNKNOWN. */
   private readonly heading = new Int8Array(MOST_OBJECTS).fill(UNKNOWN)
   /** Where he looks, 2048 around. */
   private readonly angle = new Uint16Array(MOST_OBJECTS)
-  /** What his picture was made from: number and step of the animation, and his kind and tribe. */
-  private readonly animation = new Int32Array(MOST_OBJECTS)
+  /** What he wears: the places of all frames of people like him, see `Finished.whole`. */
+  private readonly outfit: (Uint16Array | undefined)[] = []
+  /** What that was found for: his kind and tribe. */
   private readonly kind = new Int32Array(MOST_OBJECTS)
-  /** `Things.version` when his record was the same. */
+  /** `Things.version` when somebody looked at his record. */
   private readonly seen = new Int32Array(MOST_OBJECTS)
   /** His place in `Finished`. */
   readonly place = new Uint16Array(MOST_OBJECTS)
@@ -37,10 +38,12 @@ export class Plain {
   private finished = -1
   private lit = false
   private readonly game: Game
+  private readonly banks: Banks
   private readonly at
 
-  constructor(game: Game) {
+  constructor(game: Game, banks: Banks) {
     this.game = game
+    this.banks = banks
     this.at = { ...offsets(game, 'object'), ...offsets(game, 'person') }
   }
 
@@ -54,47 +57,43 @@ export class Plain {
     this.heading.fill(UNKNOWN)
   }
 
-  /** Whether he looks as before, from a camera with this angle. */
+  /** Whether he is known, seen from a camera with this angle. */
   has(id: number, address: number, camera: number): boolean {
-    const heading = this.heading[id]!
-    if (heading < 0) return false
-    if (this.seen[id] === this.version) return headingOf(camera, this.angle[id]!) === heading
-    const { data } = this.game.engine
-    const angle = data.getUint16(address + this.at.angle, true)
-    if (headingOf(camera, angle) !== heading) return false
-    if (this.animationOf(address) !== this.animation[id]) return false
+    if (this.heading[id]! < 0) return false
+    const isSeen = this.seen[id] === this.version
+    if (isSeen && headingOf(camera, this.angle[id]!) === this.heading[id]) return true
     if (this.kindOf(address) !== this.kind[id] || !this.isPlain(address)) return false
-    this.angle[id] = angle
-    this.seen[id] = this.version
-    return true
+    return this.look(id, address, camera)
   }
 
-  /** He was drawn as one picture, with this place in `Finished`. */
-  keep(
-    id: number,
-    address: number,
-    camera: number,
-    place: number,
-    mirrored: boolean,
-    width: number,
-    height: number
-  ): void {
-    if (!this.isPlain(address)) return void (this.heading[id] = UNKNOWN)
-    const angle = this.game.engine.data.getUint16(address + this.at.angle, true)
-    this.heading[id] = headingOf(camera, angle)
-    this.angle[id] = angle
-    this.animation[id] = this.animationOf(address)
+  /** From now on he is known, if he is only his picture. A person of a tribe, and not the Shaman: she is larger. */
+  keep(id: number, address: number, camera: number, outfit: Uint16Array): void {
+    this.heading[id] = UNKNOWN
+    if (!this.isPlain(address)) return
+    this.outfit[id] = outfit
     this.kind[id] = this.kindOf(address)
-    this.seen[id] = this.version
-    this.place[id] = place
-    this.mirrored[id] = Number(mirrored)
-    this.width[id] = width
-    this.height[id] = height
+    this.look(id, address, camera)
   }
 
-  private animationOf(address: number): number {
+  /** Finds the picture of his step. False if nobody has painted it yet. */
+  private look(id: number, address: number, camera: number): boolean {
+    const { at } = this
     const { bytes, data } = this.game.engine
-    return data.getUint16(address + this.at.sprite, true) | (bytes[address + this.at.frame]! << 16)
+    const { animations } = this.banks
+    const angle = data.getUint16(address + at.angle, true)
+    const heading = headingOf(camera, angle)
+    const animation = data.getUint16(address + at.sprite, true) + heading
+    const frame = animations.frames[animations.start[animation]! + bytes[address + at.frame]!]!
+    const place = this.outfit[id]![frame]!
+    if (!place) return false
+    this.heading[id] = heading
+    this.angle[id] = angle
+    this.seen[id] = this.version
+    this.place[id] = place - 1
+    this.mirrored[id] = Number(animations.mirrored[animation] !== 0)
+    this.width[id] = animations.width[frame]!
+    this.height[id] = animations.height[frame]!
+    return true
   }
 
   /** Class, model, tribe and the type that says what he wears. */

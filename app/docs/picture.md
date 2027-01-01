@@ -73,6 +73,7 @@ The picture **only reads** the state. It never writes to it. Two kinds of drawin
 | `size.ts` | how large sprites are, and whether they stand on whole pixels |
 | `sorted.ts` | the sorted list and its shaders |
 | `finished.ts` | whole people and effects in their own colours, for all looks but round outlines |
+| `plain.ts` | people who are only their picture, which stay known from picture to picture |
 | `shadows.ts` | shadows, swamp, the ring of a spell's reach |
 | `spells.ts` | lightning, insects, debris |
 | `overlays.ts` | places for buildings, plans, selection box, brackets, beam of light |
@@ -623,7 +624,13 @@ The pixel work is small: two texture reads for land, one for models, five for pe
 | Original, 4,286 people, one picture each | 1.33 | 0.93 | 830 KB | the same |
 | 2D-HD, the same people | 2.4 | 2.7 | 1,320 KB | the same |
 
-With a processor that is slowed down five times (the developer tools of Chromium) the original's look has 59 of 60 pictures a second there, and 2D-HD 32. The time grows in a straight line with the people in view.
+With a processor that is slowed down five times (the developer tools of Chromium) the original's look has 139 pictures a second there if no screen limits it, and 2D-HD 48. Without the crowd these are 371 and 120. The time grows in a straight line with the people in view. At 120 pictures a second and 2560 x 1440 an M5 misses none: in 2D-HD the processor needs 2.7 ms for a picture, 1.5 of them without the crowd, and at most 7.9 in the picture after a turn.
+
+**What a crowd must not do in each picture:**
+
+- **Most people are only their picture,** without lights, marks or a selection. `plain.ts` remembers the place of that in `Finished` for as long as they wear the same, and looks up each step of their walk. So between two ticks only their places are new. `tests/plain.test.ts` compares this with the long way, number by number.
+- **Cells where only footprints are new** wait in a line of their own (`Painter.tread`): 1,200 in a second, and in 2D-HD no more than a twentieth of the time. All other changes of the land go first. In 2D-HD a path wears slowly, so one such cell with each picture is enough for the materials.
+- **Three times in a turn** is enough for the dots of the small map, and with more than 1,000 things around the camera for the trails in the grass (`Things.beat`). That never falls on the picture after a turn, unless there are few. While the camera moves, the card shifts the dots.
 
 ### The performance display
 
@@ -643,9 +650,9 @@ The button "Speed test", or `?speedtest` in the address, loads the page anew and
 
 | Look | Scenes |
 | --- | --- |
-| Original | Mission 25 with the largest army and towns, 408 people and 857 objects at the start: the town, the coast, a flight, a battle of 320 more people, nine large spells, the high view, and crowds of 1,000, 2,000 and 4,000 more people |
+| Original | Mission 25 with the largest army and towns, 408 people and 857 objects at the start: the town, the coast, a flight, a battle of 320 more people, nine large spells, the high view, and the same place without more people and with crowds of 1,000, 2,000 and 4,000 |
 | Ultra | the town once more |
-| 2D-HD | a day in mission 10 on High, Medium and Low; the same in flight, close up, as a planet, and with the zoom going all the way; a meadow; low sun over water; desert, storm, snow with unseen land, a sea of lava and night in lands of their own; in mission 25 the town, the battle at sunset, a crowd of 4,000 more people and the spells at night |
+| 2D-HD | a day in mission 10 on High, Medium and Low; the same in flight, close up, as a planet, and with the zoom going all the way; a meadow; low sun over water; desert, storm, snow with unseen land, a sea of lava and night in lands of their own; in mission 25 the town, the battle at sunset, the same crowds, and the spells at night |
 
 - **Each scene begins with a fresh mission,** and with the state of the engine as it was before the first scene. So it is the same whatever was played before it: the engine takes something over from one mission to the next, and a battle after another battle would go another way. The first six seconds of the mission pass unseen, because mission 25 fills the world with 600 effects then, and there would be no room for the battle. The look, the hour and the weather are set by the scene, all other settings of the picture have their standard. The player's own are not touched.
 - **All pixels:** the world resolution is 100 % and there is no frame limit, so reports of any two versions can be compared. Four scenes, "HD auto day" and so on, are played once more with the resolution "Auto": what players get. The table says the resolution of each.

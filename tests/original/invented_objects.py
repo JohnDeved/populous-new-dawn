@@ -1,4 +1,4 @@
-"""Situations for invented.py: how objects begin and end, their pictures, triggers with rewards, and guards."""
+"""Situations for invented.py: how objects begin and end, their pictures, triggers with rewards, guards, and places to rest."""
 import struct
 
 import host
@@ -640,4 +640,25 @@ def around_shaman(s):
     s.call('main_loop_inner')
 
 
-TOPICS = dict(objects=objects, triggers=triggers, guards=guards)
+def resting(s):
+    """Places to rest: cells where some or all are taken, steep ground, and anchors within buildings."""
+    begin(s)
+    people = s.objects[PERSON]
+    for _ in range(10):
+        person = s.one(people)
+        home = s.cell(s.one(s.objects[BUILDING])) if s.chance(2) else s.any_cell()
+        s.point(person + offset('person', 'anchor_x'), home)
+        s.set('person', 'heading', person, s.below(2048))
+        s.set('person', 'resting_slot', person, s.below(256))
+        s.set('person', 'physics', person, s.one((s.get('person', 'physics', person), s.below(21))))
+        is_full = s.chance(3)  # but for the last place
+        for i, other in enumerate(s.random.sample(people, min(len(people), s.one((0, 5, 20, 40))))):
+            cell = home if is_full else s.near(home, s.one((0, 2, 4)))
+            move(s, other, cell)
+            s.set('person', 'assignment', other, s.get('person', 'assignment', other) & ~1 | (not s.chance(5)))
+            s.set('person', 'resting_cell', other, cell & 0xFEFE if not s.chance(6) else s.any_cell())
+            s.set('person', 'resting_slot', other, s.below(16) << 4 | (1 + i % 5 if is_full else s.below(8)))
+        s.call('find_resting_slot', person)
+
+
+TOPICS = dict(objects=objects, triggers=triggers, guards=guards, resting=resting)

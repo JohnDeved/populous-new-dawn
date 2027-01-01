@@ -72,8 +72,8 @@ export class Sprites {
   private readonly type
   private readonly size: Size
   private readonly plain: Plain
-  /** He was drawn as one picture, with this place in `Finished`, or -1. */
-  private shown = -1
+  /** He was drawn as one picture, and all of people like him have their places here. */
+  private outfit: Uint16Array | undefined
   /** Of the sprite that is being drawn. */
   private bucket = 0
   /** Where it stands on the screen. In an array, because fractions in fields are garbage. */
@@ -100,7 +100,7 @@ export class Sprites {
     this.at = { ...offsets(game, 'object'), ...offsets(game, 'person') }
     this.type = offsets(game, 'draw_type')
     this.size = new Size(stage)
-    this.plain = new Plain(game)
+    this.plain = new Plain(game, banks)
   }
 
   draw(moment: Moment): void {
@@ -314,12 +314,8 @@ export class Sprites {
       this.light(HYPNOTISE_LIGHT + (clock % 11), (height * 40) / 32, 0)
     }
     this.sorted.kind = AS_IT_IS
-    if (this.shown >= 0 && coloured && !showsLives) {
-      const { mirrored, width: wide, height: high } = animations
-      const id = this.things.id[this.number]!
-      const isMirrored = mirrored[animation] !== 0
-      this.plain.keep(id, address, facing, this.shown, isMirrored, wide[frame]!, high[frame]!)
-    }
+    if (this.outfit && coloured && group === 1 && !showsLives)
+      this.plain.keep(this.things.id[this.number]!, address, facing, this.outfit)
     const shown = flags4 & DISGUISED ? own : tribe
     if (shown === me && group === 1 && bytes[address + at.selection_flags]! & 0x80) {
       this.light(ARROW, this.overArrow(height), undefined, true)
@@ -397,7 +393,7 @@ export class Sprites {
     tribe: number,
     type: number
   ): void {
-    this.shown = -1
+    this.outfit = undefined
     const { place, size, sorted, worn } = this
     const { finished } = sorted
     const { bytes } = this.game.engine
@@ -408,7 +404,10 @@ export class Sprites {
     // A number for all that decides which layers he has
     const outfit = (((variant << 8) | clothes) << 4) | ((tribe + 1) << 1) | flies
     const known = seeThrough ? undefined : finished?.whole(outfit)
-    if (known?.[frame]) return this.whole(known[frame] - 1, mirrored)
+    if (known?.[frame]) {
+      this.outfit = known
+      return this.whole(known[frame] - 1, mirrored)
+    }
     this.dress(frame, flies, tribe, clothes, variant)
     if (known) {
       const number = finished!.person(known, frame, worn, this.wears)
@@ -467,7 +466,6 @@ export class Sprites {
 
   /** A person as one picture. */
   private whole(number: number, mirrored: boolean): void {
-    this.shown = number
     const { place, size, sorted } = this
     const { x, y, width, height } = sorted.finished!
     const wide = width[number]!
