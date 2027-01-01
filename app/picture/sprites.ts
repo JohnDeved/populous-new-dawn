@@ -233,7 +233,10 @@ export class Sprites {
     }
   }
 
-  /** What the view has found last stands there on the screen. False if it is far beside the picture, or above it, where `above` leaves as much room. */
+  /**
+   * What the view has found last stands there on the screen. False if it is far beside the picture, or above it, where
+   * `above` leaves as much room.
+   */
   private stands(bias: number, above = false): boolean {
     const { size } = this
     const { found } = this.view
