@@ -616,7 +616,7 @@ if (runs('keys')) {
   say((await field('Pause').textContent()) === 'P', 'a set takes it')
   await choose('Own')
   say((await field('Pause').textContent()) === 'O', 'and Own brings it back')
-  await page.evaluate(() => settings.set('original camera', false))
+  say((await hands()) === 'false,false', 'with the camera')
   await page.screenshot({ path: 'work/settings-own-keys.png' })
   await field('Pause').click()
   await page.keyboard.press('Escape')

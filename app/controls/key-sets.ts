@@ -15,6 +15,7 @@ import {
   writeFile,
 } from './key-file.ts'
 import type { MoveKeys } from './move-keys.ts'
+import type { Setting } from './own-keys.ts'
 import { firstOf, isSecond, rowOf, secondOf } from './second.ts'
 
 /**
@@ -22,7 +23,7 @@ import { firstOf, isSecond, rowOf, secondOf } from './second.ts'
  * has chosen.
  */
 const [FILE, SET] = ['key file', 'key set']
-/** And the keys that the player had made himself before he chose a set, as a file. */
+/** And the keys that the player had made himself before he chose a set, as the game has them: see `Kept`. */
 const KEPT = 'kept keys'
 
 /** `ShiftFlags` of a file: Shift, Ctrl, Alt, and any. */
@@ -208,12 +209,23 @@ export function pressOf(key: string): KeyPress {
   }
 }
 
+/** A file does not know all keys, such as CapsLock, and nothing of mods and the camera. */
+interface Kept {
+  original: boolean
+  camera: boolean
+  moves: string
+  rows: Record<string, Setting>
+  actions: Record<string, string>
+}
+
 /** What own-keys.ts does with the keys of the original. */
 interface Rows {
   /** Its key in the words of the file. */
   keyOf(action: number): FileKey | undefined
   /** They get these, and all others none. Gives those that did not get theirs. */
   set(keys: ReadonlyMap<number, FileKey>): number[]
+  /** All of them as they are in the table, by action, and back. */
+  kept: Record<string, Setting>
   /** The name on the page. */
   labelOf(name: string): string
   /** Everything has the key that it had at first. */
@@ -392,10 +404,37 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
       return undefined
     }
   }
-  function choose(name: string): string[] {
+  function keepOwn(camera: boolean) {
+    const { original, kept: rowsNow } = rows
+    const kept: Kept = { original, camera, moves: moves.kept, rows: rowsNow, actions: actions.all }
+    write(KEPT, JSON.stringify(kept))
+  }
+  function keptOwn(): Kept | undefined {
+    try {
+      return (JSON.parse(read(KEPT) ?? 'null') as Kept | null) ?? undefined
+    } catch {
+      return undefined
+    }
+  }
+  function bringOwn() {
+    const kept = keptOwn()
+    if (!kept) return { gone: [], camera: false }
+    rows.original = kept.original
+    moves.kept = kept.moves
+    rows.kept = kept.rows
+    const keys = new Map(Object.entries(kept.actions))
+    // A mod that has come since keeps its key, if that is free
+    const gone = actions.set(keys, name => (isOfMod(name) ? 'stays' : 'none'))
+    write(SET, undefined)
+    return {
+      gone: gone.map(name => `${rows.labelOf(firstOf(name))}: ${keys.get(name) ?? ''}`),
+      camera: kept.camera,
+    }
+  }
+  function choose(name: string, camera = false): string[] {
     const set = SETS[name]
     if (!set) return []
-    if (!nowOf()) write(KEPT, save())
+    if (!nowOf()) keepOwn(camera)
     const away = actions.putAway(isOfMod)
     rows.original = set.original
     rows.reset()
@@ -412,9 +451,9 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
       return nowOf()
     },
     get hasOwn() {
-      return read(KEPT) !== null
+      return keptOwn() !== undefined
     },
-    bringOwn: () => open(read(KEPT) ?? '') ?? [],
+    bringOwn,
     get isOriginal() {
       return rows.original
     },

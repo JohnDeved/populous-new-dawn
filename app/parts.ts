@@ -547,7 +547,10 @@ export interface Bound {
   key: string
   /** Also in the menus, and while the game takes no input. */
   always?: boolean
-  /** It acts when the key goes down, and not in the next tick. Only for what does nothing in the engine. */
+  /**
+   * It acts when the key goes down, and not in the next tick, and does not hear when it comes up. Only for what does
+   * nothing in the engine.
+   */
   atOnce?: boolean
   /** It also works while Shift is held, unless something else is on the key with Shift. */
   withShift?: boolean
@@ -684,12 +687,15 @@ export interface KeySets {
   /** To choose from, and which one it is now, if any. Each also chooses between W A S D and the original keys. */
   readonly names: readonly string[]
   readonly now: string | undefined
-  /** The set comes before the keys of mods. Gives those that are gone. What the player has made himself is kept. */
-  choose(name: string): readonly string[]
+  /**
+   * The set comes before the keys of mods. Gives those that are gone. What the player has made himself is kept,
+   * and with it whether he had the original camera.
+   */
+  choose(name: string, camera?: boolean): readonly string[]
   /** There are keys that he had made himself before he chose a set. */
   readonly hasOwn: boolean
-  /** Brings them back. Gives those that could not be had. */
-  bringOwn(): readonly string[]
+  /** Brings them back. `gone`: those that could not be had. */
+  bringOwn(): { gone: readonly string[]; camera: boolean }
   readonly isOriginal: boolean
   /** All keys as the file `key_def.json` of version 1.5. */
   save(): string

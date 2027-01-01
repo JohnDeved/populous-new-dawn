@@ -40,8 +40,10 @@ const HELD = [0, 1, 2, 3, 4, 5, 6, 7]
 const MODIFIERS = ['Shift', 'Ctrl', 'Alt']
 
 type Row = Records['key_binding']
-type Setting = Pick<Row, 'key' | 'events' | 'modifiers'>
+export type Setting = Pick<Row, 'key' | 'events' | 'modifiers'>
 
+const isByte = (one: unknown) =>
+  Number.isInteger(one) && (one as number) >= 0 && (one as number) < 256
 const settingOf = ({ key, events, modifiers }: Setting): Setting => ({ key, events, modifiers })
 
 /** Some of its names take three lines. */
@@ -330,6 +332,17 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
         }
         keep()
         return failed
+      },
+      get kept() {
+        return Object.fromEntries(rows().map(row => [row.action, settingOf(row)]))
+      },
+      set kept(all) {
+        for (const row of rows()) {
+          const { key, events, modifiers } = { ...settingOf(row), ...all[row.action] }
+          if ([key, events, modifiers].every(one => isByte(one)))
+            Object.assign(row, { key, events, modifiers })
+        }
+        keep()
       },
       labelOf(name) {
         const action = rowNamed(name)

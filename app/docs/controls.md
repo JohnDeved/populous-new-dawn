@@ -461,7 +461,7 @@ W, A, S, D, Q and E move the camera from the start. What the original has on the
 
 Set of keys on the page Controls changes all keys at once (`app/controls/key-sets.ts`): W A S D, the original, which 1.5 also begins with, and the letters beside W, A, S, D for spells, with or without the buttons at the side of a mouse. That last layout is the one of a 1.5 player whose file goes around.
 
-**Own** is what the player has made himself. The browser keeps it when he chooses a set, so a try costs nothing, and "Own" brings it back.
+**Own** is what the player has made himself. The browser keeps it when he chooses a set, with the keys of mods and the camera, and "Own" brings it back. It keeps the last ones only: who changes a key of a set has own keys again, and leaves those the next time. "Save" is for more.
 
 **Save and Open** use `key_def.json` of 1.5 (`app/controls/key-file.ts`). [version-1.5.md](../../docs/version-1.5.md), 3, has its format and what the code of 1.5 does with it.
 

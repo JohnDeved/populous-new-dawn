@@ -176,10 +176,13 @@ function Habit({ settings, sets }: { settings: Settings; sets: KeySets }) {
   function choose(name: string) {
     const isOld = HABITS[name as keyof typeof HABITS]
     if (isOld === undefined) {
-      if (now !== OWN) setGone(sets.bringOwn())
+      if (now === OWN) return
+      const own = sets.bringOwn()
+      setGone(own.gone)
+      settings.set('original camera', own.camera)
       return settings.set('original keys', sets.isOriginal)
     }
-    setGone(sets.choose((isOld ? theirs : ours)!))
+    setGone(sets.choose((isOld ? theirs : ours)!, settings.get('original camera') === true))
     settings.set('original camera', isOld)
     // The last one draws the page with the new keys
     settings.set('original keys', isOld)
@@ -260,7 +263,10 @@ function Sets({ sets, settings, draw }: { sets: KeySets; settings: Settings; dra
           )}
           onChange={name => {
             if (name === OWN && !now) return
-            const gone = name === OWN ? sets.bringOwn() : sets.choose(name)
+            const gone =
+              name === OWN
+                ? sets.bringOwn().gone
+                : sets.choose(name, settings.get('original camera') === true)
             done()
             setSaid(gone.length ? ['These keys are gone:', ...gone] : [])
           }}

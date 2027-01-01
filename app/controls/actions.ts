@@ -167,6 +167,10 @@ export class OwnActions extends Places<Action> implements Actions {
     one.key = nameOf(event)
     this.keep(other ? [name, other[0]] : [name])
   }
+  /** The keys of all, by name. */
+  get all(): Record<string, string> {
+    return Object.fromEntries([...this.bound].map(([name, { key }]) => [name, key]))
+  }
   /** As it is kept. */
   keyOf = (name: string): string => this.bound.get(name)?.key ?? ''
   /** Whether all have the keys that they had at first, but for these. */

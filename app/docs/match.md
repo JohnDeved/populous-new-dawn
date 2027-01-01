@@ -79,7 +79,7 @@ The key M opens the chat also while the game is paused. The original opens none 
 - **K opens the chat for the team,** and the button before the field, or Tab, changes between "All" and "Team". It opens when the key goes down and not with the next tick, or fast letters would be keys of the game. Who has no ally gets the chat for all. The line says "to the team".
 - **A place for the team** (I, or O beside W, A, S and D): a ring on the land under the pointer with the name of who shows it, if that land is seen, and a dot on the round map. What is too far away for the map stands at its rim, in its direction. Both go after 6 seconds, and each player has one. `app/windows/match/beacons.tsx` draws them over the picture, so nothing of it is in the game or in its sums.
 - Only those who still play in the team get either from the server. Who watches or is out does not: he may see the whole world, or be a friend of the others. A mute is for both.
-- A line that was begun for the team never goes to all by itself, also if the last ally leaves meanwhile. Only the button changes it.
+- A line that was begun for the team never goes to all by itself, also if the last ally leaves meanwhile. Only the button and Tab change it.
 - On a server of before they come to nobody.
 
 `call` in `app/front.ts` calls somebody back who looks at another window: a title, and a sound that is heard for 4 seconds. A browser that does not wake the sound of a hidden page still shows the title.

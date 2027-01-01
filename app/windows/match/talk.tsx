@@ -81,6 +81,8 @@ export function TalkLayer(given: Given) {
   /** Only his team is to hear it. That stays so when he is alone meanwhile, or all would read it. */
   const [toTeam, setToTeam] = useState(false)
   const wasForTeam = useRef(false)
+  /** The key that has opened it is still held. */
+  const holds = useRef(false)
   const hasTeam = toTeam || room.allies.length > 0
   const [text, setText] = useState('')
   const box = useRef<HTMLDivElement>(null)
@@ -107,6 +109,7 @@ export function TalkLayer(given: Given) {
       // What he has given up with Esc was for other ears
       if (wasForTeam.current && !forTeam) setText('')
       wasForTeam.current = forTeam
+      holds.current = true
       setToTeam(forTeam)
       setTypes(true)
     }
@@ -170,14 +173,14 @@ export function TalkLayer(given: Given) {
         ref={box}
         onBlur={() => setTypes(false)}
         onKeyDownCapture={event => {
-          // Among the words of a Japanese keyboard it only closes their list
-          if (event.key === 'Escape' && !isForWords(event)) setTypes(false)
-          else if (event.key === 'Tab' && hasTeam) {
+          if (!event.repeat) holds.current = false
+          // Among the words of a Japanese keyboard these are for their list
+          if (isForWords(event)) return
+          if (event.key === 'Escape') setTypes(false)
+          else if (event.key === 'Tab' && hasTeam && !event.shiftKey) {
             event.preventDefault()
             if (!event.repeat) turn()
-          }
-          // The key that has opened it is still held
-          else if (event.repeat && !text) event.preventDefault()
+          } else if (event.repeat && holds.current) event.preventDefault()
         }}
         // The field keeps the keys while somebody presses a button
         onMouseDown={event => {

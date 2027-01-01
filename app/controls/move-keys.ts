@@ -33,7 +33,7 @@ const nameOf = (place: string, typed = '') =>
   typed.length === 1 && typed !== ' ' ? typed.toUpperCase() : place.replace(/^(Key|Digit)/, '')
 
 export class MoveKeys {
-  private readonly chosen: Record<'modern' | 'original', Chosen> = { modern: {}, original: {} }
+  private chosen: Record<'modern' | 'original', Chosen> = { modern: {}, original: {} }
   private originals = false
   /** The key of the keypad for each place. */
   private byPlace = new Map<string, string>()
@@ -101,6 +101,16 @@ export class MoveKeys {
       const wanted: Key = key ? [key.code, nameOf(key.code, key.key)] : NONE
       if (this.keyOf(name)[0] !== wanted[0]) this.own[name] = wanted
     }
+    this.keep()
+  }
+  /** What the player has chosen, for both sets of keys, and back. */
+  get kept(): string {
+    return JSON.stringify(this.chosen)
+  }
+  set kept(text: string) {
+    const { modern, original } = JSON.parse(text) as Partial<Record<'modern' | 'original', Chosen>>
+    this.chosen = { modern: { ...modern }, original: { ...original } }
+    this.repair()
     this.keep()
   }
   reset(): void {
