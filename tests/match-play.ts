@@ -3,6 +3,7 @@
  * between them, and a clock that runs as fast as the games. match.test.ts says which ones.
  */
 import assert from 'node:assert/strict'
+import { mock } from 'node:test'
 import { isBuilt, isPacked, readProgram } from '../bridge/built.ts'
 import { Clock, SHOW_TURN } from '../bridge/clock.ts'
 import { Game } from '../bridge/game.ts'
@@ -19,10 +20,14 @@ const [TICK, REJOINS] = [25, 700]
 const [PERSON, SPELL] = [1, 11]
 /** Voices for an attack group near its goal, by its size, and so many turns a guess may be wrong about it. */
 const [MARCHES, LARGE_MARCH, NEAR] = [0x2d, 0x30, 12]
+/** Who prays asks for it in every turn. A match lets some of that fall away, see #1935. */
+const CHANT = 0x52
 /** Ticks after a turn. Sometimes it is one more. */
 const TICKS = 3
 /** Bytes of one attack group in the list of those that are on their way. */
 const MARCH = 11
+/** Virtual milliseconds of one turn of the engine, as on a normal computer. */
+export const WORK = 0.7
 /** Not among the spells of the bot: it ends a match. */
 const ARMAGEDDON = 18
 
@@ -30,6 +35,8 @@ export const skip = !isBuilt() || !isPacked()
 
 export const files = packedFiles()
 let program = sharedProgram
+/** `playMatch` has a clock of its own for the games. */
+const realTime = performance.now.bind(performance)
 type Complain = (error: unknown) => void
 const fails: Complain = error => {
   throw error
@@ -176,6 +183,8 @@ export interface Plan {
   troubles?: Trouble[]
   /** Nothing but what the players do, so that it plays again from its file. */
   bare?: boolean
+  /** What a turn of the engine takes on the computers of these players, in place of `WORK`. */
+  work?: number[]
 }
 export interface Result {
   turns: number
@@ -212,7 +221,7 @@ export interface Result {
 
 /** `watch` gets each match as it begins. */
 export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Promise<Result> {
-  const { map, players, seconds, delay, jitter, troubles = [] } = plan
+  const { map, players, seconds, delay, jitter, troubles = [], work = [] } = plan
   const random = dice(map * 7919 + players)
   const chance = () => random(1 << 20) / (1 << 20)
   const spare: Game[] = []
@@ -220,6 +229,9 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
   for (let i = 0; i < players + reloads + 1; i++) spare.push(await booted(map))
   // Last: it puts stand-ins in place of what the files need, also of the time
   const { pass, Place } = await import('../server/place.ts')
+  // Every match begins at the same time, and nothing is left of the one before it, also if that has failed
+  mock.timers.reset()
+  mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 })
   const place = new Place()
   const states = new Map<number, string>()
   const result = {
@@ -234,6 +246,8 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
   }
   const did = { boxes: 0, clicks: 0, places: 0, prayers: 0 }
   const ticks: number[] = []
+  // How far a match gets in a tick must not hang on what else this computer does, or each run would be another one
+  let worked = 0
   const matchPlan = {
     map,
     empty: [0, 1, 2, 3].filter(seat => seat >= players),
@@ -348,14 +362,16 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
         }
       ))
       stage(game, plan)
+      const cost = work[seat] ?? WORK
+      game.mod('work').hook('main_loop_inner', { before: () => void (worked += cost) })
       this.ears = new Ears(game, () => (match['plays'] ? match['turnNow'] : match.turn))
       match.measured(2 * delay[seat]!)
       watch(match)
       const play = match['playCertain'].bind(match)
       match['playCertain'] = () => {
-        // It tells the attack groups of the turn before first
-        // The match leaves the sounds of this turn out. It needs a reason that is seen here too, or nobody would find
-        // a mistake in its own rule: far from the picture or from the last closed turn, or the picture jumps
+        // It tells the attack groups of the last certain turn first. Now and then the match leaves the sounds of that
+        // turn out. It needs a reason that is seen here too, or nobody would find a mistake in its own rule: far from
+        // the picture or from the last closed turn, or the picture jumps
         const turn = match.certainTurn
         const far = Math.max(Math.abs(match.turn - turn), match.closed - turn)
         const mayBe = far > TOO_FAR || match['jumps'](Date.now())
@@ -373,12 +389,12 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
           const before = match.turn
           const isLive = !match.out[seat] && !match.behind
           bot.point()
-          const began = performance.now()
+          const began = realTime()
           let own = 0
           game.tick({
             ...due,
             controls() {
-              const thinks = performance.now()
+              const thinks = realTime()
               if (isLive) {
                 bot.use()
                 // A quick hand gives more than one order in a turn
@@ -387,11 +403,11 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
                   match.give()
                 }
               }
-              own = performance.now() - thinks
+              own = realTime() - thinks
               match.give()
             },
           })
-          if (match.turn > 100) ticks.push(performance.now() - began - own)
+          if (match.turn > 100) ticks.push(realTime() - began - own)
           if (!due.turn) continue
           if (match.turn === before) result.stood++
           else if (match.turn !== before + 1) result.jumps++
@@ -420,25 +436,31 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
   }
 
   const pages = Array.from({ length: players }, (_, seat) => new Page(seat))
-  const began = performance.now()
+  const began = realTime()
   pages.forEach((page, seat) => page.join(!seat))
   const rest = troubles.toSorted((a, b) => a.at - b.at)
-  for (let second = 0; second < seconds; second++) {
-    for (; rest[0] && rest[0].at <= second; rest.shift()) {
-      const [trouble] = rest
-      if (trouble!.what === 'restart') place.restart()
-      else pages[trouble!.who]!.meets(trouble!)
+  const { now } = performance
+  performance.now = () => Date.now() + worked
+  try {
+    for (let second = 0; second < seconds; second++) {
+      for (; rest[0] && rest[0].at <= second; rest.shift()) {
+        const [trouble] = rest
+        if (trouble!.what === 'restart') place.restart()
+        else pages[trouble!.who]!.meets(trouble!)
+      }
+      pass(1000)
+      for (const { game } of pages) checkObjects(game)
+      let living = 0
+      plain.each(() => living++, PERSON)
+      result.people = Math.max(result.people, living)
     }
-    pass(1000)
-    for (const { game } of pages) checkObjects(game)
-    let living = 0
-    plain.each(() => living++, PERSON)
-    result.people = Math.max(result.people, living)
+  } finally {
+    performance.now = now
   }
   const left = pages.filter(page => !page.gone)
   const turns = left.map(({ match }) => match!.certainTurn)
   assert.ok(Math.max(...turns) - Math.min(...turns) < 12, `turns ${turns}`)
-  // Or this match goes on beside the next one of this worker
+  // It ends, and the bots say what they did
   for (const page of pages) page.gone = true
   place.restart()
   pass(1000)
@@ -457,6 +479,7 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
     sounds: there.map(({ ears, silent }) => {
       // Some belong to the ticks. The plain game has none
       const both = new Set([...heard.sounds.keys()].map(key => key % IN_TURN))
+      both.delete(CHANT)
       return ears!.count(both, silent) / heard.count(both, silent)
     }),
     marches: {
@@ -468,7 +491,7 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
     },
     ticks: [at(0.5), at(0.99), ...ticks.slice(-3)],
     did,
-    seconds: (performance.now() - began) / 1000,
+    seconds: (realTime() - began) / 1000,
   }
 }
 
@@ -493,15 +516,21 @@ function checkObjects(game: Game) {
   }
 }
 
+/** So many turns lie between two. */
+const away = (one: March, other: March) => Math.abs(one.turn - other.turn)
+
 /** In the turns that count. The same group is one with the same leader at about the same time. */
 function differences(all: March[], heard: March[], counts: (turn: number) => boolean) {
   const left = [...all]
   const counted = all.filter(({ turn }) => counts(turn)).length
   const result = { counted, unheard: 0, fewer: 0, extra: 0, otherSize: 0 }
   const isNear = (one: March, other: March) =>
-    one.leader === other.leader && Math.abs(one.turn - other.turn) <= NEAR
+    one.leader === other.leader && away(one, other) <= NEAR
   for (const one of heard) {
-    const at = left.findIndex(other => isNear(one, other))
+    // The nearest. A group tells of itself every four turns, and the first would be the one before
+    let at = -1
+    for (const [i, other] of left.entries())
+      if (isNear(one, other) && (at < 0 || away(one, other) < away(one, left[at]!))) at = i
     if (at < 0) result.extra += Number(counts(one.turn))
     else if (left.splice(at, 1)[0]!.size !== one.size) result.otherSize++
   }

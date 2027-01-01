@@ -44,7 +44,7 @@ import {
   wrap,
 } from './duel-count.ts'
 import { carryOut, holdsCast } from '../app/controls/at-once.ts'
-import { booted, skip } from './match-play.ts'
+import { booted, skip, WORK } from './match-play.ts'
 
 export { skip }
 export const [PERSON, TREE, EFFECT, SHOT, HELPER, SPELL] = [1, 5, 7, 8, 10, 11]
@@ -71,8 +71,6 @@ const [FIRST, PAUSE, LONGEST] = [30, 30, 360]
 /** Turns until there is one Blast more, and most of them. */
 const [CHARGES, MOST] = [60, 4]
 const LIFE = 1900
-/** Virtual milliseconds of one turn of the engine, as on a normal computer. */
-const WORK = 0.7
 const FRAME = 1000 / 60
 /** Where two Shamans fight. */
 export const MIDDLE = { x: 40 * CELL + 256, y: 64 * CELL + 256 }
