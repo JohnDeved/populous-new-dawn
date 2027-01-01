@@ -387,7 +387,7 @@ export function addSettings(wishes: Wishes): Part {
     page: 'Controls',
     group: 'Mouse',
     label: 'Double click',
-    hint: 'On one of your people it selects all of his kind around him. Only in improved gameplay, which every match has.',
+    hint: 'On one of your people it selects all of his kind around him.',
     standard: true,
     set: (value: boolean) => void (controls.doubleClick = value),
   })
