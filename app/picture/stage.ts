@@ -13,6 +13,7 @@ import type { Records } from './records.ts'
 import type { Relief } from './relief.ts'
 import type { Sorted } from './sorted.ts'
 import type { View } from './view.ts'
+import type { Walkers } from './walkers.ts'
 
 /** What all layers of the picture share. */
 export interface Stage {
@@ -50,6 +51,8 @@ export interface Stage {
   records: Records
   /** Everything half transparent. Each layer adds to it in `draw`. */
   sorted: Sorted
+  /** The people of a crowd that the card places. Not for exact pictures. */
+  walkers?: Walkers | undefined
   /** The light of the look 2D-HD. Only there while it is chosen. */
   hd?: Hd | undefined
   /** What mods add. */
@@ -86,6 +89,8 @@ export const PASS = {
   behind: 3.5,
   /** Marks on the land. From here on depth is only tested. */
   marks: 4,
+  /** The people of a crowd. Tests and writes depth, so that what comes later stays behind them. */
+  walkers: 4.5,
   /** Everything half transparent, sorted by the processor. */
   sorted: 5,
   /** Over all. No depth. Behind it come the map, and from 10 more on what is OVER. */

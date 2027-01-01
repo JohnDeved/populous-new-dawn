@@ -34,7 +34,8 @@ const TURN = Math.PI / 1024
 /** Of the ball in the normal view, 44.5 cells. */
 const RADIUS = 11_392
 /** The original sorts by depth into buckets of 16 units, 0 in front (0046e930). */
-const [BUCKET, LAST_BUCKET] = [16, 3584]
+const BUCKET = 16
+export const LAST_BUCKET = 3584
 /** Added to a depth, so that places behind the camera's point still have a bucket. */
 export const NEAR = 0x7000
 /** Cells from the camera to the farthest thing that is drawn. */
@@ -47,8 +48,10 @@ const BUCKETS = 1280
  * top. This is the order in a cell. Models have several steps, see `Models` in banks.ts.
  */
 export const STEP = { sprite: 0, model: 1, mark: 8, land: 9 }
-const STEPS = 10
+export const STEPS = 10
 const SIDE = 2 * REACH + 1
+/** Depth of a sprite's anchor becomes a bucket with this. It stands before its own ground. */
+export const BIAS = -300
 /** Number of a cell, row by row, counted from the camera's cell. */
 export const cellOf = (column: number, row: number): number => (row + REACH) * SIDE + column + REACH
 export const cellNode = (cell: Node<'vec2'>): Node<'float'> => dot(cell.add(REACH), vec2(1, SIDE))
@@ -290,14 +293,33 @@ export class View {
         .add(3 * NEAR)
         .mul(85 / 256)
     ).add(bias)
-    const bucket = clamp(floor(mean.div(BUCKET)).sub(FIRST_BUCKET), 0, BUCKETS - 1)
+    return this.inBucket(mean, min(depths.x, depths.y, depths.z), cell, step)
+  }
+
+  /** As `bucketOf`. */
+  bucketAt(depth: Node<'float'>, bias: number): Node<'float'> {
+    return clamp(floor(depth.add(NEAR + bias).div(BUCKET)), 0, LAST_BUCKET)
+  }
+
+  /** As `bucketOf` and `paintOf` together, for what stands at one place. */
+  paintAt(depth: Node<'float'>, bias: number, cell: Node<'float'>, step: number): Node<'float'> {
+    return this.inBucket(depth.add(NEAR + bias), depth, cell, step)
+  }
+
+  /** `nearest`: the depth of what is nearest to the eye. */
+  private inBucket(
+    sorted: Node<'float'>,
+    nearest: Node<'float'>,
+    cell: Node<'float'>,
+    step: Node<'float'> | number
+  ): Node<'float'> {
+    const bucket = clamp(floor(sorted.div(BUCKET)).sub(FIRST_BUCKET), 0, BUCKETS - 1)
     const row = floor(cell.add(0.5).div(SIDE))
     const place = cell
       .sub(row.mul(SIDE - ROW))
       .mul(STEPS)
       .add(step)
     // Behind the eye: too deep to be drawn
-    const nearest = min(depths.x, depths.y, depths.z)
     return select(
       nearest.lessThan(this.far.oneMinus()),
       2,

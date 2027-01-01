@@ -74,6 +74,7 @@ The picture **only reads** the state. It never writes to it. Two kinds of drawin
 | `sorted.ts` | the sorted list and its shaders |
 | `finished.ts` | whole people and effects in their own colours, for all looks but round outlines |
 | `plain.ts` | people who are only their picture, which stay known from picture to picture |
+| `walkers.ts` | the same people in a crowd: the card places them |
 | `shadows.ts` | shadows, swamp, the ring of a spell's reach |
 | `spells.ts` | lightning, insects, debris |
 | `overlays.ts` | places for buildings, plans, selection box, brackets, beam of light |
@@ -167,6 +168,7 @@ The original paints the ground under buildings 0x100 of depth earlier (`drawing.
 | 3 | land and water. After the models, so that no pixel is painted that they hide. The grass of 2D-HD comes between both | yes | yes |
 | 3.5 | sky: backdrop, two cloud layers. After the solid things, so only where nothing hides it. The sky of 2D-HD too | at far depth | no |
 | 4 | free for flat things on the land | yes | no |
+| 4.5 | the plain people of a crowd, the farthest first (`walkers.ts`) | yes | yes |
 | 5 | **the sorted list**: sprites, shadows, bolts, and faces of modes 4, 7, 22, 32 and cut surfaces | yes | no |
 | 6 | selection box, brackets, halo | no | no |
 
@@ -616,7 +618,7 @@ CPU per picture for people, measured in Node while other work ran [T]: 500 peopl
 
 The pixel work is small: two texture reads for land, one for models, five for people. So the resolution decides, not the number of people. If a laptop is too slow, lower the world's resolution first.
 
-**Thousands of people.** `?mission=5&crowd=4000` shows them, and the speed test has scenes with 1,000, 2,000 and 4,000 more. A person is one entry of the sorted list, with his shadow and clothes, see `finished.ts`. Before he was three to five. Mission 25 with 4,000 more people on an Apple M5 at 1920 x 1080, in ms:
+**Thousands of people.** `?mission=5&crowd=4000` shows them, and the speed test has scenes with 1,000, 2,000 and 4,000 more, and in 2D-HD with 8,000 and 14,000. A person is one entry of the sorted list, with his shadow and clothes, see `finished.ts`. Before he was three to five. Mission 25 with 4,000 more people on an Apple M5 at 1920 x 1080, in ms:
 
 | | Processor, still picture | Card | Sent to the card | One turn |
 | --- | ---: | ---: | ---: | ---: |
@@ -626,13 +628,25 @@ The pixel work is small: two texture reads for land, one for models, five for pe
 
 With a processor that is slowed down five times (the developer tools of Chromium) the original's look has 139 pictures a second there if no screen limits it, and 2D-HD 48. Without the crowd these are 371 and 120. The time grows in a straight line with the people in view. At 120 pictures a second and 2560 x 1440 an M5 misses none: in 2D-HD the processor needs 2.7 ms for a picture, 1.5 of them without the crowd, and at most 7.9 in the picture after a turn.
 
+**With the places worked out by the card** (next list, first point), 2D-HD at 120 pictures a second and 2560 x 1440 on an M5, in ms of the processor:
+
+| More people | All pictures | Most of them | The one after a turn | Slowest | One turn |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 1.4 | 1.3 | 2.0 | 3.2 | 0.3 |
+| 4,000 | 2.1 | 1.6 | 4.7 | 5.9 | 1.6 |
+| 8,000 | 2.4 | 1.8 | 6.0 | 8.3 | 2.3 |
+| 14,000 | 3.0 | 2.2 | 8.2 | 12.2 | 3.4 |
+
+None was missed. Slowed down five times, 4,000 more people had 76 pictures a second.
+
 **What a crowd must not do in each picture:**
 
+- **The card places the plain people** (`walkers.ts`) when the crowd is whole. It gets where each of them is and where he goes, and works out place, size and depth between two turns by itself. So the processor has nothing to do with them in most pictures. After a tick they get the pictures of their next step, and only when somebody has moved on, was selected, or the camera turned, zoomed or came to another cell, is the list made and sorted anew. They write their depth, so what is painted later stays behind them. Where one stands before a tree or a sail, the edge of his outline can show the land in place of that, one pixel wide: about a thousandth of all pixels. Who asks for `Things.frame`, such as the pointer, has the places worked out for him then. `tests/walkers.test.ts` compares all with the sorted list. Exact pictures, a held key for life bars, and smaller crowds use the sorted list.
 - **Most people are only their picture,** without lights, marks or a selection. `plain.ts` remembers the place of that in `Finished` for as long as they wear the same, and looks up each step of their walk. So between two ticks only their places are new. `tests/plain.test.ts` compares this with the long way, number by number.
 - **Cells where only footprints are new** wait in a line of their own (`Painter.tread`): 1,200 in a second, in a crowd 300, and in 2D-HD no more than a twentieth of the time. Of a known cell only the rows with new marks are looked at, and more than four marks on a texel look the same. In 2D-HD the materials of a cell are only made anew when a quarter of its footprints is new (`Footprints.wears`): a path wears slowly.
 - **Three times in a turn** is enough for the dots of the small map, and with more than 800 people around the camera for the trails in the grass (`Things.beat`). With 60 pictures a second or more that never falls on the one after a turn. While the camera moves, the card shifts the dots.
 
-**Turns.** With 4,000 more people of one tribe in mission 25 a turn takes about 2 ms on an M5, and the dearest 3.5. Before, all Braves who had come to rest together looked for work in the same turn, which took 10 ms (`find_idle_work`, see `engine/README.md`). Most of the rest is people looking for enemies around them.
+**Turns.** With 4,000 more people of one tribe in mission 25 a turn takes about 2 ms on an M5, and the dearest 3.5. Before, all Braves who had come to rest together looked for work in the same turn, which took 10 ms (`find_idle_work`, see `engine/README.md`). Who looks for a place to rest asks first who rests in a cell already, and only then how the ground is there: with 6,800 more people that made a turn 1.9 ms long in place of 2.7. Most of the rest is people looking for enemies around them.
 
 **What people lose in a crowd** (`Things.crowd`: it begins with 800 people around the camera, is whole from 1,200 on, and comes and goes within a second):
 

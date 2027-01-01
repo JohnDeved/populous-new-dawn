@@ -212,6 +212,8 @@ const TESTED: Station[] = [
   { ...HD_FULL, name: 'HD crowd 1000', about: '1,000 more people', crowd: 1000 },
   { ...HD_FULL, name: 'HD crowd 2000', about: '2,000 more people', crowd: 2000 },
   { ...HD_FULL, name: 'HD crowd 4000', about: '4,000 more people', crowd: 4000 },
+  { ...HD_FULL, name: 'HD crowd 8000', about: '8,000 more people', crowd: 8000 },
+  { ...HD_FULL, name: 'HD crowd 14000', about: '14,000 more people', crowd: 14_000 },
   {
     ...HD,
     name: 'HD fire',

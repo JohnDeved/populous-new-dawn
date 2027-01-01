@@ -1,28 +1,17 @@
 /** People who are only their picture are listed in a shorter way between two ticks. It has to give the same list. */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { Game } from '../bridge/game.ts'
-import { isBuilt, isPacked, readProgram } from '../bridge/built.ts'
+import { isBuilt, isPacked } from '../bridge/built.ts'
 import { CameraMan } from '../app/controls/camera.ts'
-import { crowd, Hand } from '../app/developer/crowd.ts'
 import type { Moment } from '../app/parts.ts'
-import { Banks, offsets } from '../app/picture/banks.ts'
-import { Colours } from '../app/picture/colours.ts'
-import { Finished } from '../app/picture/finished.ts'
-import { STANDARD } from '../app/picture/looks.ts'
-import { FRAME, PERSON, Things } from '../app/picture/objects.ts'
-import { Sorted } from '../app/picture/sorted.ts'
-import { type Painted, Sprites } from '../app/picture/sprites.ts'
-import type { Stage } from '../app/picture/stage.ts'
-import { View } from '../app/picture/view.ts'
+import { offsets } from '../app/picture/banks.ts'
+import { FRAME, PERSON } from '../app/picture/objects.ts'
+import { Sprites } from '../app/picture/sprites.ts'
 import { screenOf } from '../app/screen.ts'
-import { packedFiles } from './packs.ts'
+import { manyPeople } from './many-people.ts'
 
 /** Bit of `selection_flags`. */
 const SELECTED = 0x80
-/** Without a graphics card. */
-const device = { createTexture: () => ({ destroy() {} }), queue: { writeTexture() {} } }
-
 for (const [isLit, many] of [
   [false, 400],
   [true, 400],
@@ -32,43 +21,8 @@ for (const [isLit, many] of [
     `the short way lists the same ${many} people ${isLit ? 'in 2D-HD' : 'in the original look'}`,
     { skip: !isBuilt() || !isPacked() },
     async () => {
-      const files = packedFiles()
-      await files.load('core', 'mission 5')
-      const game = new Game(readProgram(), { readFile: files.read })
-      game.crowd = true
-      game.boot()
-      game.start(5, 'single')
-      for (let i = 0; i < 20; i++) game.turn()
+      const { game, things, view, create } = await manyPeople(isLit, many)
       const { player } = game
-      crowd(new Hand(game), many, player.camera_x / 512, player.camera_y / 512)
-      for (let i = 0; i < 5; i++) game.turn()
-
-      const colours = new Colours(game, files)
-      colours.mission()
-      const banks = new Banks(game, files, colours)
-      banks.load()
-      const things = new Things(game)
-      things.mission()
-      const view = new View(false)
-      view.isRound = isLit
-      const create = () => {
-        const sorted = new Sorted(banks)
-        sorted.lit = isLit
-        sorted.finished = new Finished({ backend: { device } } as never, banks)
-        const hd = { lamps: { add() {} }, digs: { hides: () => false } } as unknown as Stage['hd']
-        const looks = { ...STANDARD, byDistance: isLit }
-        const stage: Painted = {
-          game,
-          banks,
-          things,
-          view,
-          looks,
-          sorted,
-          exact: false,
-          hd: isLit ? hd : undefined,
-        }
-        return stage
-      }
       const [short, long] = [create(), create()]
       const sprites = new Sprites(short)
       const camera = new CameraMan(game)

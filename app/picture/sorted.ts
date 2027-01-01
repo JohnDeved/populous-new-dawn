@@ -46,7 +46,7 @@ import { Finished } from './finished.ts'
 import type { Hd } from './hd/hd.ts'
 import { type Layer, PASS, type Stage } from './stage.ts'
 import { twice } from './twice.ts'
-import { paintOf, STEP, type View } from './view.ts'
+import { paintOf, STEP, STEPS, type View } from './view.ts'
 
 /**
  * Numbers per entry: 3 corners, 3 texture places, paint depth, opacity, tint, kind. Opacity 0
@@ -58,7 +58,7 @@ const TURNED = 4
 /** Added to the kind of a picture that is not in its own size, in exact pictures. */
 const BLENDED = 8
 /** The kind of a finished picture, see `Finished`. With opacity it is one more. */
-const FINISHED = -2
+export const FINISHED = -2
 /** From this kind on an entry is a triangle with a model tile, and its tint is its light. */
 export const TILE_KIND = 16
 /** Kinds behind the tiles and white: a strip of lightning, and an insect in the colour of its tint. */
@@ -87,7 +87,7 @@ const SUNK = 9
 const SPOTS = 4
 /** The light of a strip rises from its sides to its middle, the calculated texture of 004b7de0. */
 const STRIP_SIDE = 0.2
-const WHITE = -1
+export const WHITE = -1
 /** For 2D-HD: the light of a face of a model. Under the pointer it has more, up to twice as much. */
 export const FACE = 32
 /** There so much of its own colour is added to it at the most, over all light. */
@@ -102,7 +102,7 @@ export const RED = COLOUR + 256
 export const LAST = 1024
 const BUCKETS = 3585
 /** Room for the things of a cell with the same step. */
-const ORDERS = 4096
+const ORDERS = 16_384
 
 /**
  * Everything half transparent, back to front, for one draw call. Things come in any order,
@@ -197,7 +197,7 @@ export class Sorted {
     this.spot[3] = AS_IT_IS
     this.shown[0] = 1
     this.start[thing] = this.used
-    const place = (this.place[thing] = (cell * 16 + step) * ORDERS + order)
+    const place = (this.place[thing] = (cell * STEPS + step) * ORDERS + order)
     this.paint[0] = paintOf(bucket, cell, step)
     // A layer adds its things in the order of their places, so this is short
     let before = -1
@@ -573,14 +573,18 @@ export class Sorted {
   }
 }
 
-/** Draws the list of the world. Last of its layers. */
-export function sorted(stage: Stage): Layer {
-  const { mods } = stage
-  const drawing = new SortedDrawing(stage.sorted, stage, seen => {
+/** What mods make of a colour that is multiplied by its opacity. */
+export const shadeOf =
+  (mods: Stage['mods']) =>
+  (seen: Node<'vec4'>): Node<'vec4'> => {
     if (!mods.shaded('sorted')) return seen
     const { a } = seen
     return vec4(mods.colour('sorted', seen.rgb.div(a.max(0.001))).mul(a), a)
-  })
+  }
+
+/** Draws the list of the world. Last of its layers. */
+export function sorted(stage: Stage): Layer {
+  const drawing = new SortedDrawing(stage.sorted, stage, shadeOf(stage.mods))
   drawing.mesh.name = 'sorted list'
   stage.scene.add(drawing.mesh)
   const { looks } = stage
@@ -700,9 +704,25 @@ export class SortedDrawing {
 }
 
 /** What an entry needs to be lit. */
-interface Lit {
+export interface Lit {
   hd: Hd
   view: View
+}
+
+/** The numbers of an entry in a shader, four by four as they lie in the buffer, and its spot for the light. */
+export type Entry = Record<'places' | 'middle' | 'source' | 'look' | 'spot', Node<'vec4'>>
+const numbersOf = (name: string) => attribute<'vec4'>(name, 'vec4')
+const inBuffer = (): Entry => {
+  // Only asked for with light, because there is no such buffer without
+  return {
+    places: numbersOf('places'),
+    middle: numbersOf('middle'),
+    source: numbersOf('source'),
+    look: numbersOf('look'),
+    get spot() {
+      return numbersOf('spot')
+    },
+  }
 }
 
 /** Which corner of an entry a vertex is: 0 1 2, 2 1 3. */
@@ -730,28 +750,25 @@ function coverOf(
   })()
 }
 
-/** The shadows of people: their pictures as upright cards that face the sun. */
-function createCaster(
+/** The shadows of people: their pictures as upright cards that face the sun. `read` gives the entry. */
+export function createCaster(
   banks: Banks,
   half: Node<'vec2'>,
   { hd, view }: Lit,
-  finished?: Finished
+  finished?: Finished,
+  read = inBuffer
 ): NodeMaterial {
   const material = new NodeMaterial()
   const uv = varying(vec2(0))
   const kind = varying(float(0))
   const high = varying(vec4(0))
   material.vertexNode = Fn(() => {
-    const places = attribute<'vec4'>('places', 'vec4')
-    const middle = attribute<'vec4'>('middle', 'vec4')
-    const source = attribute<'vec4'>('source', 'vec4')
-    const spot = attribute<'vec4'>('spot', 'vec4')
+    const { places, middle, source, look, spot } = read()
     const corner = cornerNode().toVar()
     const right = corner.equal(1).or(corner.equal(3))
     const low = corner.greaterThan(1)
     const place = vec2(select(right, places.z, places.x), select(low, middle.y, places.y))
     uv.assign(vec2(select(right, source.x, middle.z), select(low, source.w, middle.w)))
-    const look = attribute<'vec4'>('look', 'vec4')
     kind.assign(look.w)
     const foot = view.worldPoint(spot.xy, spot.z).toVar()
     const bent = view.bend(foot).toVar()
@@ -775,7 +792,7 @@ function createCaster(
   return material
 }
 
-function createMaterial(
+export function createMaterial(
   banks: Banks,
   half: Node<'vec2'>,
   exact: boolean,
@@ -783,7 +800,8 @@ function createMaterial(
   margin: Node<'float'> | undefined,
   shaded: SortedDrawing['shade'],
   world?: Lit,
-  finished?: Finished
+  finished?: Finished,
+  read = inBuffer
 ): NodeMaterial {
   const [uv, look] = [varying(vec2(0)), varying(vec4(0))]
   /** Place on the flat world, distance from the eye and kind of light. */
@@ -798,10 +816,9 @@ function createMaterial(
   const bounds = margin && varying(vec4(0))
   const material = new NodeMaterial()
   material.vertexNode = Fn(() => {
-    const places = attribute<'vec4'>('places', 'vec4')
-    const middle = attribute<'vec4'>('middle', 'vec4')
-    const source = attribute<'vec4'>('source', 'vec4')
-    const kind = attribute<'vec4'>('look', 'vec4').w
+    const entry = read()
+    const { places, middle, source, look: given } = entry
+    const kind = given.w
     let isQuad = kind.lessThan(TILE_KIND).or(kind.equal(STRIP))
     if (world) isQuad = isQuad.or(kind.greaterThanEqual(SPOT))
     // 0 1 2, 2 1 3. The fourth corner follows from the others, a triangle has none
@@ -814,8 +831,7 @@ function createMaterial(
         select(corner.equal(1), b, select(corner.equal(2), c, fourth))
       )
     }
-    const read = of(middle.zw, source.xy, source.zw).toVar()
-    const given = attribute<'vec4'>('look', 'vec4')
+    const texel = of(middle.zw, source.xy, source.zw).toVar()
     const { z: tint } = given
     const light = select(corner.equal(2), floor(tint.div(LAST)), mod(tint, LAST))
     const isTile = kind.greaterThanEqual(TILE_KIND).and(kind.lessThan(STRIP))
@@ -834,12 +850,12 @@ function createMaterial(
       ).mul(select(kind.lessThan(TILE_KIND), 1, 0))
       const size = vec2(places.z.sub(places.x), middle.y.sub(places.y))
       place.addAssign(more)
-      read.addAssign(more.mul(last.sub(first)).div(max(size, 0.0001)))
+      texel.addAssign(more.mul(last.sub(first)).div(max(size, 0.0001)))
     }
-    uv.assign(read)
+    uv.assign(texel)
     const [x, y] = [place.x.div(half.x).sub(1), float(1).sub(place.y.div(half.y))]
     if (world && point && falls && card && upright && face) {
-      const spot = attribute<'vec4'>('spot', 'vec4')
+      const { spot } = entry
       const deep = select(corner.equal(0), spot.x, select(corner.equal(1), spot.y, spot.z))
       const foot = world.view.worldPoint(spot.xy, spot.z).toVar()
       const depth = select(isTile, deep, world.view.bend(foot).z).toVar()
@@ -863,7 +879,7 @@ function createMaterial(
       const texels = source.w.sub(middle.w).div(max(middle.y.sub(places.y), 0.0001))
       upright.assign(vec2(stood.a, y.sub(row).mul(half.y).mul(texels.abs())))
     }
-    return vec4(x, y, attribute<'vec4'>('look', 'vec4').x, 1)
+    return vec4(x, y, given.x, 1)
   })()
 
   const { store, colours } = banks

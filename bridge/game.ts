@@ -91,7 +91,7 @@ const TILES_SIZE = 500
 /** Cells from the middle of the map to its edge. */
 const WHOLE_MAP = 64
 /** Numbers of objects lie below this, in the original and with a crowd: `most_objects`, `most_in_crowd`. */
-const [OBJECTS, IN_CROWD] = [2000, 8192]
+const [OBJECTS, IN_CROWD] = [2000, 16_384]
 /** For tables with a place for each object. */
 export const MOST_OBJECTS = IN_CROWD
 /** No `landscape_bank` has this number. */

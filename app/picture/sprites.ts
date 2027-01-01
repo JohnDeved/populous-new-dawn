@@ -10,10 +10,9 @@ import { Size } from './size.ts'
 import { AS_IT_IS, DARK, FOOT, LIES, SHINES, SOUL, type Sorted, STANDS } from './sorted.ts'
 import type { Stage } from './stage.ts'
 import { beforeMarks } from './planet.ts'
-import { bucketOf, STEP, type View } from './view.ts'
+import { BIAS, bucketOf, STEP, type View } from './view.ts'
+import type { Walkers } from './walkers.ts'
 
-/** Depth of a sprite's anchor becomes a bucket with this. It stands before its own ground. */
-const BIAS = -300
 /** The same for the sprites of columns. */
 const TORNADO_BIAS = -128
 /** In 2D-HD a soul that rises is seen better: its picture has more light and air around it. */
@@ -54,7 +53,7 @@ const DIGIT = { middle: 4, height: 15, next: 11 }
 /** What is needed to list the sprites, without a graphics card. */
 export type Painted = Pick<
   Stage,
-  'game' | 'banks' | 'view' | 'exact' | 'looks' | 'things' | 'sorted' | 'hd'
+  'game' | 'banks' | 'view' | 'exact' | 'looks' | 'things' | 'sorted' | 'walkers' | 'hd'
 >
 
 /** People and effects, as entries of the sorted list. */
@@ -85,6 +84,21 @@ export class Sprites {
   private showsLives = false
   /** So dark is the spot under everybody's feet. In a crowd there is none. */
   private spotted = 1
+  private moment!: Moment
+  /** The angle of the camera, in whole numbers as the original takes it. */
+  private facing = 0
+  /** See `beforeMarks`. */
+  private share = 1
+  /** For this `Things.moves` and this angle the walkers were listed. */
+  private listed = -1
+  /** And they have the pictures of this `Things.version`. */
+  private dressed = -1
+  private faced = 0
+  /** And for a picture that shows so much of the world: scale, distance and slope of the camera, size of the screen. */
+  private readonly shown = new Float64Array(5)
+  /** In a crowd: who is no walker, by his number in `Things`, and how many that are. */
+  private other = new Uint16Array()
+  private others = 0
   /** The number of the thing in `Things`. */
   private number = 0
   /** The numbers are writing, so they do not get smaller with the world. */
@@ -106,57 +120,161 @@ export class Sprites {
   }
 
   draw(moment: Moment): void {
-    const { things, view, game, at, size } = this
-    const { camera, screen, turnPart } = moment
-    const { data, bytes } = game.engine
+    const { things, size, plain, sorted, stage } = this
+    const { walkers } = stage
+    const { camera, screen } = moment
     this.camera = camera
+    this.moment = moment
     this.written = screen.seen
     size.look(moment)
-    const share = beforeMarks(this.stage)
+    const share = (this.share = beforeMarks(stage))
+    if (walkers) walkers.isSeen = false
     if (!share) return
-    const { plain, sorted } = this
     plain.begin(things, sorted)
-    const facing = Math.floor(camera.angle)
-    const { player_tribe, frame_counter, render_state_flags } = game.globals
+    const facing = (this.facing = Math.floor(camera.angle))
+    const { player_tribe, frame_counter, render_state_flags } = this.game.globals
     this.me = player_tribe
     this.clock = frame_counter
     this.showsLives = (render_state_flags & LIVES) !== 0
     this.spotted = FOOT.opacity * (1 - things.crowd)
+    // In a crowd the card places those who are only their picture, and here are all others
+    const isCrowd = things.crowd === 1 && sorted.finished && !this.showsLives
+    if (!walkers?.isReady || !isCrowd) {
+      this.listed = -1
+      for (let i = 0; i < things.count; i++) this.one(i)
+      return
+    }
+    if (this.showsMore(moment) || !this.isListed(walkers, facing)) this.list(walkers, facing)
+    const { width, height, scale } = screen
+    const { texel, near, scaled } = size
+    const { turnPart } = moment
+    walkers.show({ turnPart, share, texel, near, scaled, width, height, scale })
+    things.owe(this.frames)
+    for (let i = 0; i < this.others; i++) this.one(this.other[i]!)
+  }
+
+  /** The picture shows more or less of the world than the last one, for example with the zoom. Also in a pause. */
+  private showsMore({ camera, screen }: Moment): boolean {
+    const { shown } = this
+    const { scale, pitch, back = 0 } = camera
+    const { width, height } = screen
+    const isSame =
+      shown[0] === scale &&
+      shown[1] === back &&
+      shown[2] === pitch &&
+      shown[3] === width &&
+      shown[4] === height
+    shown[0] = scale
+    shown[1] = back
+    shown[2] = pitch
+    shown[3] = width
+    shown[4] = height
+    return !isSame
+  }
+
+  /**
+   * The list of walkers is still right: nobody has moved on, and all are still only their pictures. The player may have
+   * selected one of them. If only the animations went on, they get their new pictures.
+   */
+  private isListed(walkers: Walkers, facing: number): boolean {
+    const { things, plain, sorted } = this
+    const { thing, count } = walkers
+    if (things.moves !== this.listed || facing !== this.faced) return false
+    for (let one = 0; one < count; one++) {
+      const i = thing[one]!
+      if (!plain.has(things.id[i]!, things.address[i]!, facing)) return false
+    }
+    if (things.version !== this.dressed) walkers.dress(things, plain, sorted)
+    this.dressed = things.version
+    return true
+  }
+
+  private list(walkers: Walkers, facing: number): void {
+    const { things, plain, sorted, view } = this
+    this.listed = things.moves
+    this.dressed = things.version
+    this.faced = facing
+    if (this.other.length < things.count) this.other = new Uint16Array(things.id.length)
+    this.others = 0
+    walkers.begin()
     for (let i = 0; i < things.count; i++) {
       const kind = things.kind[i]!
-      if (kind !== EFFECT && kind !== PERSON && kind !== TORNADO) continue
+      if (kind === EFFECT || kind === TORNADO) this.other[this.others++] = i
+      if (kind !== PERSON) continue
+      const id = things.id[i]!
       const address = things.address[i]!
-      if (kind === EFFECT && data.getUint16(address + at.sprite, true) === NOTHING) continue
-      things.locate(things.id[i]!, turnPart, this.exact)
-      if (kind === EFFECT && bytes[address + at.model] === GROUND_DUST) {
-        if (this.stage.hd?.digs.hides(things.shownX, things.shownY)) continue
-      }
-      const support = kind === TORNADO ? 0 : data.getInt16(address + at.support_height, true)
-      const height = things.shownHeight + support
-      if (!view.locate(things.shownX, things.shownY, height)) continue
-      const { found } = view
-      const own = data.getUint32(address + at.flags3, true) & OWN_BIAS
-      let bias = own ? data.getInt8(address + at.morph) * 16 : BIAS
-      if (kind === TORNADO) bias = TORNADO_BIAS
-      this.bucket = bucketOf(found.depth, bias)
-      size.stand(this.bucket)
-      // Standing on a place above the picture or far beside it
-      const { room } = size
-      if (found.y < 0 || found.y > screen.height + room) continue
-      if (found.x < screen.panel - room || found.x > screen.width + room) continue
-      this.place[0] = size.place(found.x, screen.panel)
-      this.place[1] = size.place(found.y, 0)
-      if (kind === PERSON && !this.showsLives && plain.has(things.id[i]!, address, facing)) {
-        this.again(i, height, share)
-        continue
-      }
-      this.sorted.begin(this.bucket, things.cell[i]!, STEP.sprite, i)
-      this.sorted.share = share
-      this.sorted.light(kind === PERSON ? STANDS : LIES, things.shownX, things.shownY, height)
-      this.number = i
-      if (kind === PERSON) this.person(address, things.type[i]!)
-      else this.effect(address, things.type[i]!, kind === TORNADO)
+      // Who is far beside the picture does not come into it before the next list
+      things.locate(id, this.moment.turnPart, false)
+      const height = things.shownHeight + this.supportOf(address)
+      if (!view.locate(things.shownX, things.shownY, height) || !this.stands(BIAS)) continue
+      if (plain.has(id, address, facing)) walkers.add(i, this.bucket)
+      else this.other[this.others++] = i
     }
+    walkers.finish(things, this.supportOf)
+    walkers.dress(things, plain, sorted)
+  }
+
+  private readonly supportOf = (address: number): number =>
+    this.game.engine.data.getInt16(address + this.at.support_height, true)
+
+  /** The frames of all walkers, if somebody asks for them. */
+  private readonly frames = (): void => {
+    const { view, size, things, plain, stage } = this
+    const { thing, count } = stage.walkers!
+    for (let one = 0; one < count; one++) {
+      const found = stage.walkers!.locate(one, view)
+      if (!found || !this.stands(BIAS)) continue
+      const i = thing[one]!
+      const id = things.id[i]!
+      const across = size.of(plain.width[id]!)
+      const up = size.of(plain.height[id]!)
+      const [x, y] = [this.place[0]!, this.place[1]!]
+      things.painted(i, x - size.cut(across / 2), y - up, across, up, this.bucket, size.share)
+    }
+  }
+
+  /** What the view has found last stands there on the screen. False if it is above the picture or far beside it. */
+  private stands(bias: number): boolean {
+    const { size } = this
+    const { found } = this.view
+    const { screen } = this.moment
+    this.bucket = bucketOf(found.depth, bias)
+    size.stand(this.bucket)
+    const { room } = size
+    if (found.y < 0 || found.y > screen.height + room) return false
+    if (found.x < screen.panel - room || found.x > screen.width + room) return false
+    this.place[0] = size.place(found.x, screen.panel)
+    this.place[1] = size.place(found.y, 0)
+    return true
+  }
+
+  /** Lists a person or effect. */
+  private one(i: number): void {
+    const { things, view, game, at, sorted, plain, share } = this
+    const { data, bytes } = game.engine
+    const kind = things.kind[i]!
+    if (kind !== EFFECT && kind !== PERSON && kind !== TORNADO) return
+    const address = things.address[i]!
+    if (kind === EFFECT && data.getUint16(address + at.sprite, true) === NOTHING) return
+    things.locate(things.id[i]!, this.moment.turnPart, this.exact)
+    if (kind === EFFECT && bytes[address + at.model] === GROUND_DUST) {
+      if (this.stage.hd?.digs.hides(things.shownX, things.shownY)) return
+    }
+    const support = kind === TORNADO ? 0 : this.supportOf(address)
+    const height = things.shownHeight + support
+    if (!view.locate(things.shownX, things.shownY, height)) return
+    const own = data.getUint32(address + at.flags3, true) & OWN_BIAS
+    let bias = own ? data.getInt8(address + at.morph) * 16 : BIAS
+    if (kind === TORNADO) bias = TORNADO_BIAS
+    if (!this.stands(bias)) return
+    if (kind === PERSON && !this.showsLives && plain.has(things.id[i]!, address, this.facing))
+      return this.again(i, height, share)
+    sorted.begin(this.bucket, things.cell[i]!, STEP.sprite, i)
+    sorted.share = share
+    sorted.light(kind === PERSON ? STANDS : LIES, things.shownX, things.shownY, height)
+    this.number = i
+    if (kind === PERSON) this.person(address, things.type[i]!)
+    else this.effect(address, things.type[i]!, kind === TORNADO)
   }
 
   /** A person who is only his picture, as he was drawn before, at his new place. */

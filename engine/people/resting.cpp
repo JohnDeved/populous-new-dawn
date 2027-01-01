@@ -7,6 +7,7 @@
 constexpr i32 search_rings = 16;
 /** Places in a circle of people, from 1 on. Place 0 is its middle. */
 constexpr i32 places = 6;
+constexpr u32 all_taken = 0x7e;
 
 /** Who rests in a cell. */
 struct Resting {
@@ -35,14 +36,15 @@ static bool can_rest_at(const Object &person, MapPoint point) {
 
 /** Takes the first free place in this cell. */
 static bool takes_place(Object &person, HalfCell cell) {
-  if (!resting_cell_available(&cell_at(cell))) return false;
   const PackedCell packed = cell.packed();
-  // The original walks through all people of the cell again for each place. In a crowd that is half of a turn
+  // The original looks at the ground first, and walks through all people of the cell again for each place. In a crowd
+  // nearly all places are taken, and that is half of a turn
   const Resting resting = who_rests(cell_at(cell), packed, &person);
+  if ((resting.taken & all_taken) == all_taken || !resting_cell_available(&cell_at(cell))) return false;
   for (i32 place = 1; place <= places; place++) {
+    if (resting.taken & 1 << place) continue;
     const i16 *const way = &resting_circles[6][2 * place];
     if (!can_rest_at(person, centre_of_cell(cell).moved(way[0], way[1]))) continue;
-    if (resting.taken & 1 << place) continue;
     // The first one begins a circle for one
     const i32 circle = resting.people == 0 ? 1 : 0;
     person.as_person.resting_slot = circle << 4 | place;

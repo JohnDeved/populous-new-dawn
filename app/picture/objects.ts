@@ -49,10 +49,15 @@ export class Things {
   kind = new Uint8Array(512)
   type = new Int32Array(512)
   cell = new Uint16Array(512)
-  /** Where a person or effect was painted last, see `painted`. */
-  frame = new Float32Array(512 * FRAME)
+  /** See `frame`. */
+  private frames = new Float32Array(512 * FRAME)
+  /** Works out the frames of those whom the graphics card has placed. */
+  private owed: (() => void) | undefined
   /** Counts up whenever the list was made anew. */
   version = 0
+  /** Counts up only if somebody is somewhere else since, or somebody else is there. Most ticks move nobody. */
+  moves = 0
+  private hasMoved = false
 
   /** By id: where the object is at the end of the shown turn, and its way in that turn. */
   readonly x = new Float32Array(IDS)
@@ -158,7 +163,7 @@ export class Things {
       if (address) this.take(id, address, several)
       else this.known[id] = 0
     }
-    this.stale = true
+    this.stale = this.hasMoved = true
   }
 
   /** No turn was played, as in a pause: everything stays at the end of its way. */
@@ -166,7 +171,7 @@ export class Things {
     this.stands = true
     const { dx, dy, dheight, dangle, dtilt, droll, dscale } = this
     for (const way of [dx, dy, dheight, dangle, dtilt, droll, dscale]) way.fill(0)
-    this.stale = true
+    this.stale = this.hasMoved = true
   }
 
   /** Where an object is shown, found by `locate`. An array, because fractions in fields are garbage. */
@@ -203,7 +208,7 @@ export class Things {
     bucket: number,
     share: number
   ): void {
-    const { frame } = this
+    const { frames: frame } = this
     const at = FRAME * i
     frame[at] = x
     frame[at + 1] = y
@@ -213,9 +218,23 @@ export class Things {
     frame[at + 5] = share
   }
 
+  /** Where each person or effect was painted last, see `painted`. */
+  get frame(): Float32Array {
+    const { owed } = this
+    this.owed = undefined
+    owed?.()
+    return this.frames
+  }
+
+  /** Some frames are only worked out if somebody asks for them in this picture: this does it. */
+  owe(frames: () => void): void {
+    this.owed = frames
+  }
+
   /** A new picture begins. */
   clear(): void {
-    this.frame.fill(0, 0, FRAME * this.count)
+    this.owed = undefined
+    this.frames.fill(0, 0, FRAME * this.count)
   }
 
   /** Make the list for the cell under the camera, if something has changed. */
@@ -225,6 +244,7 @@ export class Things {
     this.cellX = cellX
     this.cellY = cellY
     this.version++
+    const before = this.count
     this.count = this.people = 0
     const { game, at, around, types, isDrawn } = this
     const { data, bytes } = game.engine
@@ -258,15 +278,20 @@ export class Things {
         id = next
       }
     }
+    if (this.hasMoved || this.count !== before) this.moves++
+    this.hasMoved = false
   }
 
   private add(id: number, address: number, kind: number, type: number, cell: number): void {
     if (this.known[id] !== this.keyOf(address) || this.hasJumped(id, address)) {
       this.take(id, address, false)
+      this.hasMoved = true
     }
     if (this.count === this.id.length) this.grow()
     const i = this.count++
     if (kind === PERSON) this.people++
+    if (this.address[i] !== address || this.cell[i] !== cell || this.kind[i] !== kind)
+      this.hasMoved = true
     this.id[i] = id
     this.address[i] = address
     this.kind[i] = kind
@@ -366,7 +391,7 @@ export class Things {
     this.kind = twice(this.kind)
     this.type = twice(this.type)
     this.cell = twice(this.cell)
-    this.frame = twice(this.frame)
+    this.frames = twice(this.frames)
   }
 }
 
