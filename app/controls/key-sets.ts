@@ -17,7 +17,10 @@ import {
 import type { MoveKeys } from './move-keys.ts'
 import { firstOf, isSecond, rowOf, secondOf } from './second.ts'
 
-/** Where the browser keeps the last file that came in, and the set that the player has chosen. */
+/**
+ * Where the browser keeps the last file that came in with the keys that it has brought, and the set that the player
+ * has chosen.
+ */
 const [FILE, SET] = ['key file', 'key set']
 
 /** `ShiftFlags` of a file: Shift, Ctrl, Alt, and any. */
@@ -84,6 +87,15 @@ const OWN: Record<string, number> = {
 for (let spell = 2; spell <= 21; spell++) OWN[`spell ${spell}`] = 225 + spell
 /** Ours that the file has no number for. They stand behind it. */
 const ONLY_OURS = ['find', 'idle', 'take down', 'building 17']
+/** An action of a mod. Sets and files leave its key alone. */
+export const isOfMod = (name: string): boolean => {
+  const first = firstOf(name)
+  return rowOf(first) === undefined && !(first in OWN) && !ONLY_OURS.includes(first)
+}
+/** The browser's own, and the one for the menu. The camera cannot have Tab either, which leads through a page. */
+const NEVER = ['F5', 'F11']
+/** More lines than these tell nobody anything. */
+const LINES = 12
 /** What moves the camera: first the number that Ctrl never swaps. */
 const WAYS: Record<string, number[]> = {
   'move forward': [1],
@@ -149,6 +161,14 @@ function inFile(key: string): FileKey | undefined {
   return code === undefined
     ? undefined
     : { key: code, flags: key.startsWith(ANY) ? ANY_FLAG : flags }
+}
+/** In the order of `OwnActions`. Nothing if it is no key. */
+function inOrder(key: string): string | undefined {
+  const words = key.replace(ANY, '').split('+')
+  const own = words.pop()!
+  const isKnown = words.every(word => MODIFIERS.some(([name]) => name === word))
+  const known = isKnown && !NEVER.includes(own) ? inFile(key) : undefined
+  return known && inWords(known)
 }
 function inWords({ key, flags }: FileKey): string | undefined {
   const place = placeOf(key)
@@ -233,11 +253,22 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
     return rows.original && !names.length ? undefined : { modern: !rows.original, keys }
   }
 
+  /** The last file, and what each action had from it. */
+  function lastFile(): { file: KeyFile; had: Record<string, string> } | undefined {
+    try {
+      const { text, had } = JSON.parse(read(FILE) ?? '') as { text: string; had: object }
+      const file = readFile(text)
+      return file && { file: renewed(file), had: { ...had } as Record<string, string> }
+    } catch {
+      return undefined
+    }
+  }
   function save(): string {
-    const last = readFile(read(FILE) ?? '')
-    const file = last ? renewed(last) : firstFile()
-    for (const [, values, keys] of entries())
-      setKeys(file, values, keys, key => placeOf(key.key) !== undefined && !isTwin(values, key))
+    const { file, had } = lastFile() ?? { file: firstFile(), had: {} }
+    // What nobody has changed since stays as it is, also what could not be taken
+    for (const [name, values, keys] of entries())
+      if (had[name] !== JSON.stringify(keys))
+        setKeys(file, values, keys, key => placeOf(key.key) !== undefined && !isTwin(values, key))
     const more = extra()
     delete file.Stonehead
     return writeFile(more ? { ...file, Stonehead: more } : file)
@@ -266,32 +297,51 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
       // The file goes by the keys. So the one that it has from the start comes first
       const first = firstKeys(values)
       const isFirst = (key: FileKey) => first.some(one => isLike(one, key))
-      const inOrder = [...keys.filter(isFirst), ...keys.filter(key => !isFirst(key))]
-      for (const [i, key] of inOrder.entries()) {
+      const sorted = [...keys.filter(isFirst), ...keys.filter(key => !isFirst(key))]
+      for (const [i, key] of sorted.entries()) {
         const slot = i ? secondOf(rowOf(name) ?? name) : name
-        if (i > 1 || placeOf(key.key) === undefined || !take(slot, key)) fails(name, key)
+        const place = placeOf(key.key)
+        const mayBe = i < 2 && place !== undefined && !NEVER.includes(place)
+        if (!mayBe || !take(slot, key)) fails(name, key)
       }
     }
     for (const [name, values] of Object.entries(WAYS))
-      both(name, values, (slot, key) => camera.set(slot, pressOf(placeOf(key.key)!)))
+      both(name, values, (slot, key) => {
+        const press = pressOf(placeOf(key.key)!)
+        const isFree =
+          press.code !== 'Tab' && ![...camera.values()].some(one => one.code === press.code)
+        return isFree && camera.set(slot, press)
+      })
     for (const [row, value] of ROWS)
       both(`row ${row}`, [value], (slot, key) =>
         isSecond(slot) ? own.set(slot, inWords(key)!) : game.set(row, key)
       )
     for (const [name, value] of Object.entries(OWN))
       both(name, [value], (slot, key) => own.set(slot, inWords(key)!))
-    for (const [name, key] of Object.entries(ours))
-      if (ONLY_OURS.includes(firstOf(name)) && inFile(key)) own.set(name, key)
+    for (const [name, key] of Object.entries(ours)) {
+      const wanted = key && inOrder(key)
+      if (ONLY_OURS.includes(firstOf(name)) && wanted !== undefined) own.set(name, wanted)
+    }
 
     rows.original = !modern
     moves.give(camera)
     for (const row of rows.set(game)) fails(`row ${row}`, game.get(row)!)
-    const keepsFirst = (name: string) =>
-      !(firstOf(name) in OWN) && rowOf(name) === undefined && !(name in ours)
-    for (const name of actions.set(own, keepsFirst)) fails(firstOf(name), own.get(name)!)
-    write(FILE, text)
+    const others = (name: string) =>
+      isOfMod(name) ? 'stays' : ONLY_OURS.includes(name) ? 'first' : 'none'
+    const before = new Map(
+      actions
+        .keys()
+        .flatMap(({ action }) => [action, secondOf(action)])
+        .map(name => [name, actions.keyOf(name)])
+    )
+    for (const name of actions.set(own, others))
+      fails(firstOf(name), own.get(name) ?? before.get(name) ?? '')
+    const had = Object.fromEntries(entries().map(([name, , keys]) => [name, JSON.stringify(keys)]))
+    write(FILE, JSON.stringify({ text, had }))
     write(SET, undefined)
-    return left
+    const lines = [...new Set(left)]
+    const more = lines.length - LINES
+    return more > 0 ? [...lines.slice(0, LINES), `And ${more} more`] : lines
   }
 
   function choose(name: string) {

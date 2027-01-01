@@ -8,7 +8,7 @@ import type { KeyPress, OwnKeys } from '../parts.ts'
 import { nameOf as keyName, type OwnActions } from './actions.ts'
 import { BUTTONS, hears, type Keys, NO_KEY } from './keys.ts'
 import { keyOf as fileKeyOf, placeOf } from './key-file.ts'
-import { createKeySets, pressOf } from './key-sets.ts'
+import { createKeySets, isOfMod, pressOf } from './key-sets.ts'
 import { rowOf, secondOf } from './second.ts'
 
 /** Where the browser keeps them. */
@@ -32,6 +32,8 @@ const MORE = new Map([
   [62, 'Game slower'],
   [63, 'Game faster'],
 ])
+/** And that it looks at none of them. */
+const ANY = 0x40
 /** All ways to hold them. */
 const HELD = [0, 1, 2, 3, 4, 5, 6, 7]
 const MODIFIERS = ['Shift', 'Ctrl', 'Alt']
@@ -128,7 +130,11 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
         defaults.set(row.action, settingOf(row))
         Object.assign(row, saved[row.action])
       }
-      for (const row of rows()) actions?.bindSecond(row.action, { label: labelOf(row), key: '' })
+      for (const row of rows()) {
+        const { modifiers } = defaults.get(row.action)!
+        const loose = MODIFIERS.filter((_, i) => modifiers & ANY || (modifiers >> (i + 3)) & 1)
+        actions?.bindSecond(row.action, { label: labelOf(row), key: '' }, loose)
+      }
       keys.learn()
       keys.switched = putBack
       // The first time that the keys of the game are known
@@ -209,6 +215,14 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
     return true
   }
 
+  /** `stays`: actions that keep their keys. */
+  function reset(stays?: (name: string) => boolean) {
+    keys.moves.reset()
+    for (const row of rows()) Object.assign(row, defaults.get(row.action))
+    keep()
+    actions?.reset(stays)
+  }
+
   /** The letter or the key of this code, as the table has it. */
   function keyAt(code: number, events: number): Pick<Setting, 'key' | 'events'> {
     const letter = engine.data.getInt16(engine.address('key_names') + 2 * code, true)
@@ -259,12 +273,7 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
       Object.assign(row, { key: NO_KEY, events: (row.events & ~BY_LETTER) | BY_CODE })
       keep()
     },
-    reset() {
-      keys.moves.reset()
-      for (const row of rows()) Object.assign(row, defaults.get(row.action))
-      keep()
-      actions?.reset()
-    },
+    reset: () => reset(),
   }
   if (!actions) return own
 
@@ -310,8 +319,7 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
         return (
           rows().every(row => isSame(row, defaults.get(row.action) ?? row)) &&
           keys.moves.isFirst &&
-          actions.keys().every(({ action }) => [action, secondOf(action)].every(actions.isFirst)) &&
-          rows().every(row => !actions.second(row.action))
+          actions.isAllFirst(isOfMod)
         )
       },
       get original() {
@@ -320,7 +328,7 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
       set original(wanted) {
         keys.originalKeys = wanted
       },
-      reset: () => own.reset(),
+      reset: () => reset(isOfMod),
       change: (name, key) => own.change(rowNamed(name), key),
       clear: name => own.clear(rowNamed(name)),
     },

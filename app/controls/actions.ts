@@ -2,6 +2,11 @@ import { Places } from '../../bridge/places.ts'
 import type { Action, Actions, Bound, KeyPress } from '../parts.ts'
 import { firstOf, isSecond, secondOf } from './second.ts'
 
+const without = (key: string, loose: Loose) =>
+  key
+    .split('+')
+    .filter(word => !loose.includes(word))
+    .join('+')
 /** Before a key that works whatever is held. Only a key file brings it. */
 export const ANY = 'Any+'
 const shown = (key: string) => key.replace(ANY, '')
@@ -29,7 +34,10 @@ const inOrder = (key: string) => {
   ].join('+')
 }
 
+/** Shift, Ctrl and Alt, if they may be held as well. An action of the original does not look at some. */
+type Loose = readonly string[]
 interface Held {
+  loose: Loose
   /** What it was given. The label of ours can be read only once the texts are there. */
   bound: Bound
   first: string
@@ -53,15 +61,24 @@ export class OwnActions extends Places<Action> implements Actions {
     return () => undo.forEach(one => one())
   }
   /** At first it has none. `name`: a number for an action of the original, which has its first key elsewhere. */
-  bindSecond = (name: number | string, bound: Bound): (() => void) =>
+  bindSecond = (name: number | string, bound: Bound, loose?: Loose): (() => void) =>
     // Not a copy: the label of ours can be read only later
-    this.bindOne(secondOf(name), Object.create(bound, { key: { value: '' } }) as Bound)
-  private bindOne(name: string, bound: Bound): () => void {
+    this.bindOne(secondOf(name), Object.create(bound, { key: { value: '' } }) as Bound, loose)
+  private bindOne(
+    name: string,
+    bound: Bound,
+    loose: Loose = bound.withShift ? ['Shift'] : []
+  ): () => void {
     this.bound.delete(name)
     const wanted = inOrder(bound.key)
     const isFirst = ![...this.bound.values()].some(({ first }) => first === wanted)
     const first = isFirst && !this.isTaken(wanted) ? wanted : ''
-    const own = { bound, first, key: this.chosen(name) ?? (this.isFree(first, name) ? first : '') }
+    const own = {
+      loose,
+      bound,
+      first,
+      key: this.chosen(name) ?? (this.isFree(first, name) ? first : ''),
+    }
     if (wanted && !own.key) {
       const user = this.isTaken(wanted) ? 'the game' : this.on(wanted)?.[1].bound.label
       if (user)
@@ -99,10 +116,13 @@ export class OwnActions extends Places<Action> implements Actions {
   }
   private pressOne(event: KeyPress): string | undefined {
     const found = this.find(event)
-    if (found || !event.shiftKey || this.moves(event.code)) return found
+    if (found || this.moves(event.code)) return found
     const key = nameOf(event)
-    const [name, own] = this.on(key.replace('Shift+', '')) ?? []
-    return name && own?.bound.withShift && !this.isTaken(key) ? firstOf(name) : undefined
+    const [name] =
+      [...this.bound].find(
+        ([, one]) => one.key !== '' && one.loose.length > 0 && without(key, one.loose) === one.key
+      ) ?? []
+    return name && !this.isTaken(key) ? firstOf(name) : undefined
   }
   private pressAny(event: KeyPress): string | undefined {
     const key = nameOf(event)
@@ -142,28 +162,37 @@ export class OwnActions extends Places<Action> implements Actions {
   }
   /** As it is kept. */
   keyOf = (name: string): string => this.bound.get(name)?.key ?? ''
-  /** Whether it has the key that it had at first. */
-  isFirst = (name: string): boolean =>
-    this.bound.get(name)?.key === (this.bound.get(name)?.first ?? '')
+  /** Whether all have the keys that they had at first, but for these. */
+  isAllFirst = (but: (name: string) => boolean): boolean =>
+    [...this.bound].every(([name, { key, first }]) => key === first || but(name))
   /** The same, or its first key belongs to something else and so it has none. */
   isUntouched = (name: string): boolean => {
     const { key, first } = this.bound.get(name) ?? { key: '', first: '' }
     return key === first || (!key && this.isUsed(first))
   }
   /**
-   * All of them at once, by name, and gives the names of those that did not get theirs. Who is not in there has none,
-   * or his first one if it is free and `hasFirst` says so.
+   * All of them at once, by name, and gives the names of those that did not get theirs, or lost it. Who is not in
+   * there has none, or his first one if it is free, or keeps what he has: `others` says it.
    */
-  set(keys: ReadonlyMap<string, string>, hasFirst: (name: string) => boolean): string[] {
+  set(
+    keys: ReadonlyMap<string, string>,
+    others: (name: string) => 'none' | 'first' | 'stays'
+  ): string[] {
+    const before = new Map([...this.bound].map(([name, { key }]) => [name, key]))
     for (const one of this.bound.values()) one.key = ''
     const failed: string[] = []
-    for (const [name, key] of keys) {
+    const give = (name: string, key: string) => {
       const one = this.bound.get(name)
-      if (one && (this.isTaken(shown(key)) || this.on(key))) failed.push(name)
+      if (one && key && (this.isTaken(shown(key)) || this.on(key))) failed.push(name)
       else if (one) one.key = key
     }
-    for (const [name, one] of this.bound)
-      if (!keys.has(name) && hasFirst(name) && !this.isUsed(one.first)) one.key = one.first
+    for (const [name, key] of keys) give(name, key)
+    for (const [name, one] of this.bound) {
+      if (keys.has(name)) continue
+      const how = others(name)
+      if (how === 'stays') give(name, before.get(name)!)
+      if (how === 'first' && !this.isUsed(one.first)) one.key = one.first
+    }
     this.keep([...this.bound.keys()])
     return failed
   }
@@ -186,8 +215,9 @@ export class OwnActions extends Places<Action> implements Actions {
       else if (!one.key && key === undefined && this.isFree(one.first, name)) one.key = one.first
     }
   }
-  reset(): void {
-    const all = [...this.bound.values()]
+  /** `stays`: these keep what they have. */
+  reset(stays: (name: string) => boolean = () => false): void {
+    const all = [...this.bound].filter(([name]) => !stays(name)).map(([, one]) => one)
     for (const one of all) one.key = ''
     // Two can have wanted the same one
     for (const one of all) one.key = this.on(one.first) ? '' : one.first

@@ -289,6 +289,76 @@ test('a set is there after a reload, and a change makes it an own one', { skip }
   assert.equal(third.ownKeys.sets!.now, undefined)
 })
 
+const key = (letter: string, flags = 0) => ({ key: letter.charCodeAt(0), flags })
+test('what could not be taken is still there after saving', { skip }, async () => {
+  const { sets, ownKeys } = await mission()
+  const file = players()
+  // A third key, one that two want, one of the browser, and flags that we write in another way
+  setKeys(file, [15], [key('P'), key('I'), key('J')])
+  setKeys(file, [229], [key('Q')])
+  setKeys(file, [227], [key('Q')])
+  setKeys(file, [91], [{ key: 122, flags: 0 }])
+  setKeys(file, [132], [key('1', 16), key('M', 16)])
+  setKeys(file, [1], [key('W', 0)])
+  const text = writeFile(file)
+  assert.ok(sets.open(text)!.length >= 3)
+  assert.equal(sets.save(), text)
+  // Another change does not touch them
+  ownKeys.clear('spell 3')
+  const back = readFile(sets.save())!
+  assert.deepEqual(keysOf(back, [229]), [key('Q')])
+  assert.deepEqual(keysOf(back, [228]), [])
+})
+
+test('the browser keeps its keys, and the camera has each only once', { skip }, async () => {
+  const { sets, shown } = await mission()
+  const file = players()
+  setKeys(file, [227], [{ key: 116, flags: 0 }])
+  setKeys(file, [228], [{ key: 122, flags: 0 }])
+  setKeys(file, [193], [{ key: 65, flags: ANY }])
+  setKeys(file, [2], [{ key: 9, flags: ANY }])
+  const left = sets.open(writeFile(file))!
+  assert.deepEqual(left.toSorted(), ['Back: Tab', 'Blast: F5', 'Lightning: F11', 'Turn left: A'])
+  assert.deepEqual(['Left', 'Turn left', 'Back', 'Blast'].map(shown), ['A', '', '', ''])
+})
+
+test('strange words behind a file bring no keys', { skip }, async () => {
+  const { sets, shown } = await mission()
+  const keys = {
+    find: 'Shift+Ctrl+B',
+    'find (2)': 'Hi+Ctrl+Y',
+    idle: 'Ctrl+Nonsense',
+    'take down': 'F5',
+    __proto__: 'O',
+    constructor: 'O',
+  }
+  sets.open(writeFile({ ...firstFile(), Stonehead: { modern: true, keys } }))
+  assert.equal(shown('Go to the selected'), 'Ctrl+Shift+B')
+  // These have what they had at first
+  assert.deepEqual([shown('Next idle Brave'), shown('Dismantle building')], ['J', 'K'])
+  const many = firstFile()
+  for (let i = 0; i < 3000; i++)
+    many.ControlTable.HoldActions.push(many.ControlTable.HoldActions[0]!)
+  assert.equal(readFile(writeFile(many)), undefined)
+})
+
+test('a mod keeps its key when a file or a set comes', { skip }, async () => {
+  const { sets, controls, ownKeys, shown } = await mission()
+  controls.actions!.bind('zoom mod', { label: 'Zoom mod', key: 'F7' })
+  const none = { shiftKey: false, ctrlKey: false, altKey: false, metaKey: false }
+  assert.ok(ownKeys.change('zoom mod', { code: 'KeyO', key: 'o', ...none }))
+  for (const name of sets.names) {
+    sets.choose(name)
+    assert.equal(shown('Zoom mod'), 'O')
+    assert.equal(sets.now, name)
+  }
+  sets.open(writeFile(firstFile()))
+  assert.equal(shown('Zoom mod'), 'O')
+  const file = firstFile()
+  setKeys(file, [227], [{ key: 79, flags: 0 }])
+  assert.deepEqual(sets.open(writeFile(file)), ['Zoom mod: O'])
+})
+
 test('a key that works whatever is held leaves the others theirs', () => {
   const actions = new OwnActions()
   for (const name of ['one', 'two', 'three']) actions.bind(name, { label: name, key: '' })
@@ -298,7 +368,7 @@ test('a key that works whatever is held leaves the others theirs', () => {
     ['three', 'Q'],
   ])
   assert.deepEqual(
-    actions.set(keys, () => false),
+    actions.set(keys, () => 'none'),
     ['three']
   )
   const press = (more = {}) =>

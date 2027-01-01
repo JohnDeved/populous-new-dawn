@@ -5,7 +5,7 @@ import type { Controls } from '../app/parts.ts'
 import { MoveKeys } from '../app/controls/move-keys.ts'
 import { isBuilt, isPacked } from '../bridge/built.ts'
 import type { Pointed } from '../bridge/game.ts'
-import { IMPROVED, NO_HINTS, PAUSED } from '../bridge/situation.ts'
+import { BOX_OPEN, IMPROVED, NO_HINTS, PAUSED } from '../bridge/situation.ts'
 import { connect } from './connect.ts'
 import { begin } from './first.ts'
 
@@ -13,6 +13,8 @@ const skip = !isBuilt() || !isPacked()
 const [SELECTED, SHAMAN, BRAVE, WARRIOR, NEAR, IDLE] = [0x80, 7, 2, 3, 0x80, 2]
 const NONE = { shiftKey: false, ctrlKey: false, altKey: false, metaKey: false }
 const LEFT = 0
+/** Number of the action for the pause. */
+const PAUSES = 15
 const MODIFIERS = { shiftKey: 'ShiftLeft', ctrlKey: 'ControlLeft', altKey: 'AltLeft' }
 /** The short way around the world. */
 const short = (way: number) => (way << 16) >> 16
@@ -171,6 +173,36 @@ test(
   }
 )
 
+test('with something in hand, or a message, a double click is none', { skip }, async () => {
+  const { game, globals, player, people, selected, click, pointAt, tick } = await mission()
+  const one = people().find(({ model }) => model === BRAVE)!
+  pointAt({ person: one.id, ground: { x: one.x, y: one.y } })
+  click(1)
+  game.engine.call('choose_building_button', 1)
+  game.engine.call('enter_building_placement')
+  tick(3)
+  assert.equal(globals.pointer_tool, 7)
+  const orders: number[] = []
+  game.hooks.add('process_tribe_cmd', {
+    before: ({ args }) => void orders.push(game.engine.bytes[args[1]! + 12]!),
+  })
+  click(2)
+  assert.ok(!orders.includes(0x55), `${orders}`)
+  assert.equal(selected().length, 1)
+  // A message opens between the press and its tick
+  const other = await mission()
+  const him = other.people().find(({ model }) => model === BRAVE)!
+  other.pointAt({ person: him.id, ground: { x: him.x, y: him.y } })
+  other.click(1)
+  other.page.fire('mousedown', { button: LEFT, detail: 2 })
+  other.globals.message_box_state = BOX_OPEN
+  other.tick(2)
+  other.globals.message_box_state = 0
+  other.tick(9)
+  assert.equal(other.player.flags & NEAR, 0)
+  assert.equal(player.flags & NEAR, 0)
+})
+
 test('two quick taps of a group key fly there, slow ones do not', { skip }, async () => {
   for (const second of [false, true]) {
     const { game, controls, people, tap, tick, farFrom } = await mission()
@@ -276,6 +308,38 @@ test('a second key does what the first does', { skip }, async () => {
   controls.ownKeys.reset()
   for (const { second, name } of controls.ownKeys.list()) assert.equal(second, '', name)
 })
+
+test(
+  'a second key of a group adds with Ctrl, and rests while a message is open',
+  { skip },
+  async () => {
+    const { game, controls, globals, people, selected, tap, tick } = await mission()
+    const [one, two] = people().filter(({ model }) => model === BRAVE)
+    for (const [who, code] of [
+      [one!, 'Digit1'],
+      [two!, 'Digit2'],
+    ] as const) {
+      game.order(0x7b, 0, who.id)
+      tick(9)
+      tap(code, { shiftKey: true })
+      tick(9)
+    }
+    assert.ok(give(controls, 'Select people in group 1', 'KeyO', true))
+    assert.ok(give(controls, 'Pause', 'KeyU', true))
+    assert.equal(selected().length, 1)
+    tap('KeyO', { ctrlKey: true })
+    tick(6)
+    assert.equal(selected().length, 2)
+    const actions: number[] = []
+    game.hooks.add('process_cmd', { before: ({ args }) => void actions.push(args[0]!) })
+    globals.message_box_state = BOX_OPEN
+    tap('KeyU')
+    assert.ok(!actions.includes(PAUSES))
+    globals.message_box_state = 0
+    tap('KeyU')
+    assert.ok(actions.includes(PAUSES))
+  }
+)
 
 test('a second key stays after a reload, and turns with its building', { skip }, async () => {
   const { controls, game, tap, tick, globals } = await mission()

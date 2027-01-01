@@ -47,8 +47,8 @@ const ANY = 0x40
 /** `KeyModifier` for what is needed of Shift, Ctrl and Alt, and for any. */
 const [CHOICES, CHOICE_ANY] = [[0, 3, 1, 5, 2, 6, 4, 7], 8]
 const choiceOf = (flags: number) => (flags & ANY ? CHOICE_ANY : CHOICES[flags & 7]!)
-/** A file is smaller than this by far. */
-const LONGEST = 1_000_000
+/** A file is smaller than this by far, and has fewer entries. */
+const [LONGEST, MOST] = [1_000_000, 2000]
 
 /**
  * The first keys of 1.5, in its order: action, key, `ShiftFlags`, `ActionFlags`, `Flags`, `Function`. They are those
@@ -160,6 +160,7 @@ export function readFile(text: string): KeyFile | undefined {
     if (typeof Actions !== 'object' || Array.isArray(Actions)) return
     for (const [name, list] of Object.entries(Actions))
       if (!/^value\d+$/.test(name) || !isList(list)) return
+    if (Object.values(Actions).flat().length + HoldActions.length > MOST) return
     const extra = readExtra(Stonehead)
     return { ControlTable: table, ...(extra && { Stonehead: extra }) }
   } catch {
@@ -242,7 +243,7 @@ export function setKeys(
   const like =
     places[0] ??
     all(file).find(one => values.includes(one.Value) && !stays(one)) ??
-    firstEntries().find(one => values.includes(one.Value))!
+    firstEntries().find(one => one.Value === values[0])!
   const goes = (one: Entry) => counts(one) && !(one.KeyValue !== 0 && isWanted(one))
   for (const list of Object.values(Actions)) remove(list, goes)
   remove(HoldActions, goes)

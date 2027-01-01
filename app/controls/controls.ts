@@ -14,6 +14,7 @@ import {
   MENUS,
   MOUSE_MODE,
   NETWORK,
+  showsBox,
   showsOptions,
   STATISTICS_OPEN,
   TITLE_PAGE,
@@ -509,6 +510,8 @@ export function createControls(
   )
   /** What the engine does with the key of an action of its own, for a second key. */
   function runRow(action: number) {
+    // Then the keys belong to that
+    if (showsBox(game)) return
     const rows = game.list('default_key_bindings', 'key_binding')
     const row = rows.find(one => one.key && one.action === action)
     const condition = conditions.get(row?.condition ?? 0)

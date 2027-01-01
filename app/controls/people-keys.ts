@@ -7,7 +7,7 @@ import type { Game } from '../../bridge/game.ts'
 import type { Records } from '../../bridge/names.ts'
 import { DRAGS_BOX, GLOBE, LOST, WON } from '../../bridge/situation.ts'
 import type { Action, Bound } from '../parts.ts'
-import { carryOut } from './at-once.ts'
+import { carryOut, isAtOnce } from './at-once.ts'
 
 /** Orders: choose somebody or let him go, and take a building down or stop that. */
 const [CHOOSE, TAKE_DOWN] = [0x2a, 0x40]
@@ -40,8 +40,8 @@ const [SELECTED, IS_GONE, GOES] = [0x80, 1, 0x8000]
 const KEPT = [0x12, 0x13]
 /** `load_level_flags`: nothing may be taken down. */
 const KEEP_BUILDINGS = 0x4000000
-/** Bit of `pointer_target_flags`: there is something. `pointer_tool`: nothing in hand. */
-const [HAS_TARGET, NOTHING] = [1, 0]
+/** Bit of `pointer_target_flags`: there is something. `pointer_tool`: nothing in hand, and people are chosen. */
+const [HAS_TARGET, NOTHING, PEOPLE] = [1, 0, 12]
 /** The sound of a click that does something, and the ticks for which its target is marked. */
 const [CLICKS, MARKED] = [0x6a, 5]
 
@@ -108,6 +108,9 @@ export function createPeopleKeys(game: Game, fly: (person: Person) => void) {
    * all of the tribe, so the player's own choice for that is changed meanwhile.
    */
   function allAround(id: number): boolean {
+    // Of four orders only the first would count else. And a click with something in hand is for that
+    const isFree = [NOTHING, PEOPLE].includes(globals.pointer_tool)
+    if (!isFree || !isAtOnce(game)) return false
     const person = game.object(id, 'person')
     if (person?.class !== PERSON || person.tribe !== globals.player_tribe) return false
     if (person.model === SHAMAN || !isSelected({ id, vehicle: 0 })) return false
