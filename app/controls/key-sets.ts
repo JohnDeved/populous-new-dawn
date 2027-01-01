@@ -544,10 +544,16 @@ export function createKeySets(rows: Rows, moves: MoveKeys, actions: OwnActions):
     rows.original = set.original
     rows.reset()
     for (const one of set.without) rows.clear(one)
-    for (const [one, key] of Object.entries(set.keys)) rows.change(one, besideCamera(key))
+    const refused = Object.entries(set.keys)
+      .map(([one, key]) => [one, besideCamera(key)] as const)
+      .filter(([one, key]) => !rows.change(one, key))
+      .map(([one, { key }]) => `${rows.labelOf(one)}: ${key.toUpperCase()}`)
     const gone = actions.giveBack(away)
     write(SET, JSON.stringify([name, state()]))
-    return gone.map(one => `${rows.labelOf(firstOf(one))}: ${away.get(one)!.replace(ANY, '')}`)
+    return [
+      ...refused,
+      ...gone.map(one => `${rows.labelOf(firstOf(one))}: ${away.get(one)!.replace(ANY, '')}`),
+    ]
   }
 
   return {

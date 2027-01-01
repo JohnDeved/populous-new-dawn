@@ -4,6 +4,7 @@ import type { Game } from '../../bridge/game.ts'
 import type { Records } from '../../bridge/names.ts'
 import { inMission, RUNS } from '../../bridge/situation.ts'
 import type { KeyPress } from '../parts.ts'
+import { hasLetter, placeOfLetter } from './layout.ts'
 import { MoveKeys } from './move-keys.ts'
 
 /** The scan codes from 1 on, by the browser's names for the places of the keys. */
@@ -331,7 +332,8 @@ export class Keys {
   /**
    * Movement goes by the place of the key, everything else by the letter that it types. If that
    * does nothing, as on a Russian keyboard, the key counts as the letter that an American one has
-   * there. So a French keyboard reaches Z too, which lies on the place of W.
+   * there. So a French keyboard reaches Z too, which lies on the place of W. Not if that letter is somewhere else on
+   * this keyboard, and free.
    */
   private find(place: string, typed: string): number | undefined {
     const { types } = this
@@ -343,9 +345,15 @@ export class Keys {
     if (typed === '+' || typed === '=' || SHIFTED_PLUS.has(place + typed)) return codeOf('Equal')
     if (typed === '-' || typed === '_') return codeOf('Minus')
     if (types) return codes.get(/^[a-z]$/.test(typed) ? `Key${typed.toUpperCase()}` : place)
-    const letter = [typed, place.replace('Key', '').toLowerCase()]
-      .map(one => this.meant(one))
-      .find(one => this.letters.has(one))
+    const there = place.replace('Key', '').toLowerCase()
+    // A German Z is no Y, because that one has a key of its own. But the French W is for Z, where the camera is
+    const isOwn =
+      typed !== there &&
+      /^[a-z]$/.test(typed) &&
+      hasLetter(there) &&
+      !this.moves.at(placeOfLetter(there))
+    if (isOwn) return codeOfLetter(this.meant(typed))
+    const letter = [typed, there].map(one => this.meant(one)).find(one => this.letters.has(one))
     return codes.get(letter ? `Key${letter.toUpperCase()}` : place)
   }
 }

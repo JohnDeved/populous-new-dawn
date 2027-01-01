@@ -622,6 +622,38 @@ test('on a French keyboard the camera has the letters that are on its keys', { s
   }
 })
 
+test('on a German keyboard Z is a key of its own', { skip }, async () => {
+  const none = { shiftKey: false, ctrlKey: false, altKey: false, metaKey: false }
+  const { sets, ownKeys, shown } = await mission()
+  const action = (name: string) => ownKeys.list().find(row => row.name === name)!.action
+  const give = () => ownKeys.change(action('Blast'), { code: 'KeyY', key: 'z', ...none })
+  for (const name of ['Go to marker 1', 'Set marker 1']) ownKeys.clear(action(name))
+  assert.ok(!give(), 'nobody knows, so it may be the Y')
+  learnLayout(
+    [...'abcdefghijklmnopqrstuvwx']
+      .map((one): [string, string] => [`Key${one.toUpperCase()}`, one])
+      .concat([
+        ['KeyZ', 'y'],
+        ['KeyY', 'z'],
+      ])
+  )
+  try {
+    assert.ok(give())
+    assert.equal(shown('Blast'), 'Z')
+    // And a letter that stands for another one still does
+    assert.equal(ownKeys.userOf({ code: 'KeyI', key: 'i', ...none }), 'Toggle level statistics')
+    const file = firstFile()
+    setKeys(file, [34, 30], [])
+    setKeys(file, [227], [{ key: 90, flags: 0 }])
+    assert.deepEqual(sets.open(writeFile(file))!.left, [])
+    assert.equal(shown('Blast'), 'Z')
+    // Y answers a question, and nothing else can have it
+    assert.deepEqual(sets.choose('Spells on letters'), ['Land Bridge: Y'])
+  } finally {
+    learnLayout([])
+  }
+})
+
 test('a key that needs Shift and does not look at it has one meaning', { skip }, async () => {
   const { sets, shown } = await mission()
   const file = firstFile()

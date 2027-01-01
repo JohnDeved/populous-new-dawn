@@ -21,6 +21,8 @@ keyboard?.getLayoutMap?.().then(learnLayout, () => {})
 /** 'Z' for KeyW on a French keyboard. Nothing for a place without a letter. */
 export const letterAt = (place: string): string | undefined =>
   letters.size ? letters.get(place)?.toUpperCase() : /^Key(.)$/.exec(place)?.[1]
+/** Whether this letter has a key on the keyboard. False: nobody knows. */
+export const hasLetter = (letter: string): boolean => [...letters.values()].includes(letter)
 /** The same the other way around. */
 export const placeOfLetter = (letter: string): string =>
   [...letters].find(([, one]) => one === letter.toLowerCase())?.[0] ?? `Key${letter.toUpperCase()}`
