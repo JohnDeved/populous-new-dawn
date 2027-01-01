@@ -196,7 +196,7 @@
   }
 }
 
-.pop-pair {
+.pop-halves {
   display: flex;
   gap: calc(4 * var(--u));
   width: calc(150 * var(--u));

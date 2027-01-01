@@ -227,7 +227,7 @@ function Sets({ sets, settings, draw }: { sets: KeySets; settings: Settings; dra
         label="Key file"
         hint="The file key_def.json of version 1.5, where it lies in the folder SAVE. Give yours to others, or take theirs."
       >
-        <div className="pop-pair">
+        <div className="pop-halves">
           <Button onClick={save}>Save</Button>
           <Button onClick={() => input.current!.click()}>Open</Button>
           <input
