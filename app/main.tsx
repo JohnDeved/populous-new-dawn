@@ -121,9 +121,9 @@ async function start() {
   const scene = address.get('scene')
   const watched = address.get('watch')
   const recording = watched ? await loadRecording(watched) : undefined
-  /** The mission to begin with. Without a number the program starts with its title page. */
   const isBattle =
     Number(address.get('crowd')) > 0 && !address.has('levels') && !address.has('missions')
+  /** The mission to begin with. Without a number the program starts with its title page. */
   const asked = Number(address.get('mission') ?? (isBattle ? WIDEST : 0))
   const first = recording?.mission ?? (update.comesBack ? 0 : asked)
   /** The campaign goes on from there: the star map comes, and not the mission. */

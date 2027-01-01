@@ -384,9 +384,8 @@ export function createFlow(needs: Needs): Flow {
 }
 
 /**
- * So many parts a turn of a crowd has, if so many pictures come in a tick. With three
- * pictures or more the last part is done before the next tick: there the list of all people is made, which takes as long
- * as a part.
+ * So many parts a turn of a crowd has, if so many pictures come in a tick. With three pictures or more the last part is
+ * done before the next tick: there the list of all people is made, which takes as long as a part.
  */
 export const partsOf = (pictures: number): number =>
   pictures <= 1 ? 1 : Math.max(Math.floor(pictures + 0.1), 2)
