@@ -44,9 +44,7 @@ function records() {
   }
 }
 /** What is packed comes later, in real time. */
-async function packs() {
-  for (let i = 0; i < 50; i++) await new Promise(done => setImmediate(done))
-}
+const packs = (place: Place) => Promise.all(place.works.splice(0))
 function answer(seconds: number, ...pages: Page[]) {
   for (let i = 0; i < seconds; i++) {
     pass(1000)
@@ -273,13 +271,13 @@ test('a match that everybody leaves open is kept whole, and a page cannot write 
   }
   const { batches } = kept
   for (let i = 0; i < 100; i++) b.say({ health: { on: 'x', result: 'won' } })
-  await packs()
+  await packs(place)
   assert.ok(kept.batches - batches <= 2, `${kept.batches - batches}`)
   answer(10, a, b)
   const turn = a.turn()
   for (const page of [a, b]) page.gone()
   pass(1000)
-  await packs()
+  await packs(place)
   const row = () => kept.replays()[0] as { turns: number; sums: Uint8Array }
   const first = row()
   assert.ok(first.turns >= turn && first.turns <= turn + 12, `${first.turns} ${turn}`)
@@ -287,7 +285,7 @@ test('a match that everybody leaves open is kept whole, and a page cannot write 
   place.restart()
   pass(3_700_000)
   await place.match.alarm()
-  await packs()
+  await packs(place)
   assert.deepEqual([row().turns, row().sums], [first.turns, first.sums])
 })
 
@@ -484,7 +482,7 @@ test('a match is kept with all its orders, so that it can be played again', asyn
   assert.equal(kept.replays().length, 0)
   b.say({ leave: true })
   answer(3, a)
-  await packs()
+  await packs(place)
   const [row] = kept.replays() as [{ plan: string; orders: Uint8Array; sums: Uint8Array }]
   const plan = JSON.parse(row.plan)
   assert.deepEqual(
@@ -508,7 +506,7 @@ test('a match is kept with all its orders, so that it can be played again', asyn
   place.restart()
   pass(3_700_000)
   await place.match.alarm()
-  await packs()
+  await packs(place)
   const [later] = kept.replays() as [typeof row]
   assert.deepEqual([later.sums, later.plan], [row.sums, row.plan])
   assert.ok(gunzipSync(later.orders).length >= orders.length)
@@ -516,11 +514,12 @@ test('a match is kept with all its orders, so that it can be played again', asyn
 
 test('a match is kept, also when all leave in the turn of its end', async () => {
   const kept = records()
-  const { a, b } = begin(new Place(kept.db))
+  const place = new Place(kept.db)
+  const { a, b } = begin(place)
   a.order(0x55)
   answer(5, a, b)
   a.say({ health: { on: 'x', result: 'won' } })
   for (const page of [a, b]) page.say({ leave: true })
-  await packs()
+  await packs(place)
   assert.equal(kept.replays().length, 1)
 })
