@@ -111,6 +111,7 @@ export class SpeedTest implements Controls {
     change: () => false,
     press: () => undefined,
     letGo: () => undefined,
+    forget() {},
     click: () => undefined,
     othersOn: () => [],
     userOf: () => undefined,

@@ -48,6 +48,9 @@ const HAS_MOMENT = [22, 25]
 const ANY = 0x40
 /** `KeyModifier` for what is needed of Shift, Ctrl and Alt, and for any. */
 const [CHOICES, CHOICE_ANY] = [[0, 3, 1, 5, 2, 6, 4, 7], 8]
+/** How many of Shift, Ctrl and Alt it does not look at. */
+const wide = ({ ShiftFlags: flags }: Pick<Entry, 'ShiftFlags'>) =>
+  flags & ANY ? 4 : [8, 16, 32].filter(bit => flags & bit).length
 const choiceOf = (flags: number) => (flags & ANY ? CHOICE_ANY : CHOICES[flags & 7]!)
 /** A file is smaller than this by far, and has fewer entries. */
 const [LONGEST, MOST] = [1_000_000, 2000]
@@ -131,8 +134,11 @@ function add({ ControlTable: { Actions, HoldActions } }: KeyFile, entry: Entry):
   if (entry.ActionFlags & HELD) HoldActions.push(entry)
   else {
     const list = (Actions[`value${entry.KeyValue}`] ??= [])
-    // What has its moment, and comes before what always fits: else it would never get the key
-    const at = HAS_MOMENT.includes(entry.Function) ? list.findIndex(one => !one.Function) : -1
+    // Behind what always fits it would never get the key. So what has its moment comes before that, and what wants
+    // just these of Shift, Ctrl and Alt before what does not look at them
+    const at = list.findIndex(
+      one => !one.Function && (HAS_MOMENT.includes(entry.Function) || wide(one) > wide(entry))
+    )
     list.splice(at < 0 ? list.length : at, 0, entry)
   }
 }

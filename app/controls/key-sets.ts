@@ -1,7 +1,7 @@
 /** Keys as a whole: the sets to choose from, and the file of version 1.5. */
 import type { KeyPress, KeySets, Opened } from '../parts.ts'
 import { ANY, type OwnActions } from './actions.ts'
-import { type FirstFit, firstFit, isHold } from './first-fit.ts'
+import { type FirstFit, firstFit, isHold, PRESS } from './first-fit.ts'
 import {
   changedKeys,
   type FileKey,
@@ -134,6 +134,9 @@ const NAMES = new Map([
 ])
 /** Our name for a number of the file, if that is here. */
 export const nameOfValue = (value: number): string | undefined => NAMES.get(value)
+/** Whether the file knows this action of the original. */
+export const isNumbered = (row: number): boolean => NUMBERED.has(row)
+const NUMBERED = new Set([...ROWS.keys(), ...FIXED.values()])
 /** Whether the file has a number for it. Then it is the file that says which key it has. */
 export const isInFile = (name: string): boolean => name in OWN || rowOf(name) !== undefined
 /** An action of a mod. Sets and files leave its key alone. */
@@ -322,11 +325,23 @@ interface Rows {
   clear(name: string): void
 }
 
+/** The keys of each action, to see later which ones have changed. */
+const hadOf = (all: readonly [name: string, values: number[], keys: FileKey[]][]) =>
+  Object.fromEntries(all.map(([name, , keys]) => [name, JSON.stringify(keys)]))
+
 export function createKeySets(
   rows: Rows,
   moves: MoveKeys,
   actions: OwnActions
-): KeySets & { lists(): FirstFit | undefined } {
+): KeySets & {
+  lists(): FirstFit | undefined
+  /** A key of the original is another one. */
+  changed(): void
+  hidden(name: string): string[]
+  keepChange(name: string, before: readonly string[]): void
+  wouldWork(name: string, key: FileKey, from?: string): boolean
+  restFile(): void
+} {
   /** What the keys are, to see whether the player has changed one since. */
   const state = () =>
     JSON.stringify([
@@ -373,12 +388,13 @@ export function createKeySets(
   }
 
   /** The last file, and what each action had from it. */
-  function lastFile(): { file: KeyFile; had: Record<string, string> } | undefined {
+  function lastFile(): { file: KeyFile; had: Record<string, string>; counts: boolean } | undefined {
     try {
-      const { text, had } = JSON.parse(read(FILE) ?? '') as { text: string; had: object }
+      const last = JSON.parse(read(FILE) ?? '') as { text: string; had: object; counts?: boolean }
+      const { text, had, counts = true } = last
       const file = readFile(text)
       if (file) putRight(file)
-      return file && { file: renewed(file), had: { ...had } as Record<string, string> }
+      return file && { file: renewed(file), had: { ...had } as Record<string, string>, counts }
     } catch {
       return undefined
     }
@@ -411,7 +427,8 @@ export function createKeySets(
   }
   /** The file as it would be saved now. */
   function current(): KeyFile {
-    const { file, had } = lastFile() ?? { file: firstFile(), had: {} }
+    const none: Record<string, string> = {}
+    const { file, had } = lastFile() ?? { file: firstFile(), had: none }
     // What nobody has changed since stays as it is, also what could not be taken
     for (const [name, values, keys] of entries())
       if (had[name] !== JSON.stringify(keys))
@@ -423,19 +440,92 @@ export function createKeySets(
   }
   const save = () => writeFile(current())
 
-  let known: { for: string; lists?: FirstFit } | undefined
-  /** How the last file gives the keys, with what the player has changed since. Nothing if none was opened. */
+  /** What the last file says, until a key changes. */
+  let known: { lists?: FirstFit; hidden: Map<string, FileKey[]> } | undefined
+  let isLooking = false
+  /** How the last file gives the keys, with what the player has changed since. Nothing if none counts. */
   function lists(): FirstFit | undefined {
-    const text = read(FILE)
-    const now = text === null ? '' : text + state()
-    if (known?.for !== now) {
-      const found = now
-        ? firstFit(current(), firstFile(), nameOfValue, rows.conditionOf)
-        : undefined
-      known = { for: now, ...(found && { lists: found }) }
-      moves.given = found?.holds
+    if (known || isLooking) return known?.lists
+    isLooking = true
+    try {
+      known = { hidden: new Map() }
+      if (!lastFile()?.counts) return undefined
+      const file = current()
+      known = {
+        lists: firstFit(file, firstFile(), nameOfValue, rows.conditionOf),
+        hidden: new Map(
+          entries().map(([name, values, keys]) => [
+            name,
+            keysOf(file, values).filter(({ key, flags }) => {
+              const own = { key, flags: sensible(flags) }
+              return placeOf(key) && !isTwin(values, own) && !keys.some(one => isLike(one, own))
+            }),
+          ])
+        ),
+      }
+    } finally {
+      isLooking = false
     }
     return known.lists
+  }
+  const changed = () => void (known = undefined)
+  actions.changed = moves.changed = changed
+  moves.given = () => lists()?.holds
+
+  /** Keys of a file that the page has no place for, such as a third one, or one of the camera's for something else. */
+  function hidden(name: string): string[] {
+    lists()
+    return (known?.hidden.get(name) ?? []).map(key => inWords(key)!.replace(ANY, ''))
+  }
+  /** The player has changed this one on the page: it has only what the page shows, and the file knows it from now on. */
+  function keepChange(name: string, before: readonly string[]): void {
+    if (!lists()) return
+    const file = current()
+    const now = entries()
+    const [, values, keys] = now.find(([one]) => one === name) ?? []
+    if (values && keys && before.length)
+      setKeys(file, values, keys, key => placeOf(key.key) !== undefined && !isTwin(values, key))
+    putFile({ text: writeFile(file), had: hadOf(now), counts: true })
+  }
+  /**
+   * Whether this action would get this key from the player, when what he takes it from has gone. Nothing may stand
+   * before it that always has the key.
+   */
+  function wouldWork(name: string, key: FileKey, from?: string): boolean {
+    if (!lists()) return true
+    const file = structuredClone(current())
+    const valuesOf = (one: string) => entries().find(([other]) => other === one)?.[1] ?? []
+    const isIt = (one: FileKey) => one.key === key.key && sensible(one.flags) === key.flags
+    if (from)
+      setKeys(
+        file,
+        valuesOf(from),
+        keysOf(file, valuesOf(from)).filter(one => !isIt(one))
+      )
+    const values = valuesOf(name)
+    // One that only we have, or a mod: the file does not know it
+    if (!values.length) return lists()!.find(key.key, key.flags & 7, PRESS) === undefined
+    setKeys(file, values, [key])
+    const entry = file.ControlTable.Actions[`value${key.key}`]?.find(
+      one => values.includes(one.Value) && isIt({ key: one.KeyValue, flags: one.ShiftFlags })
+    )
+    const fit = firstFit(file, firstFile(), nameOfValue, rows.conditionOf)
+    return entry !== undefined && !fit.isDead(entry)
+  }
+  function putFile(one: { text: string; had: Record<string, string>; counts: boolean } | null) {
+    write(FILE, one ? JSON.stringify(one) : undefined)
+    told = undefined
+    changed()
+  }
+  /** It is still there for what only it has, but the keys are others now. */
+  function restFile() {
+    const last = read(FILE)
+    if (last === null) return
+    try {
+      putFile({ ...JSON.parse(last), counts: false })
+    } catch {
+      putFile(null)
+    }
   }
 
   /** What works in this file, as an action and its key. So nothing can refuse it, whatever else is on that key. */
@@ -454,14 +544,13 @@ export function createKeySets(
         )
     )
   }
-  let told: { text: string | null; works: Set<string> } | undefined
+  let told: Set<string> | undefined
   actions.isGiven = (name, key) => {
-    const text = read(FILE)
-    if (told?.text !== text) {
-      const last = text === null ? undefined : lastFile()
-      told = { text, works: last ? worksIn(last.file) : new Set() }
+    if (!told) {
+      const last = lastFile()
+      told = last?.counts ? worksIn(last.file) : new Set()
     }
-    return told!.works.has(`${firstOf(name)} ${key}`)
+    return told.has(`${firstOf(name)} ${key}`)
   }
 
   /** What the player has changed and does nothing here, or never gets its key in 1.5 either. It stays in the file. */
@@ -531,7 +620,7 @@ export function createKeySets(
     rows.original = !modern
     moves.give(camera)
     // From here on the file says what may be on one key
-    write(FILE, JSON.stringify({ text, had: {} }))
+    putFile({ text, had: {}, counts: true })
     rows.set(game)
     const others = (name: string) =>
       isOfMod(name) ? 'stays' : ONLY_OURS.includes(name) ? 'first' : 'none'
@@ -545,8 +634,7 @@ export function createKeySets(
       .set(own, others)
       .filter(isOfMod)
       .map(name => `${rows.labelOf(firstOf(name))}: ${before.get(name) ?? ''}`)
-    const had = Object.fromEntries(entries().map(([name, , keys]) => [name, JSON.stringify(keys)]))
-    write(FILE, JSON.stringify({ text, had }))
+    putFile({ text, had: hadOf(entries()), counts: true })
     write(SET, JSON.stringify([OPENED, state()]))
     const lines = [...new Set([...notHere(renewed(file)), ...gone])]
     const more = lines.length - LINES
@@ -608,6 +696,8 @@ export function createKeySets(
     if (!kept) return { gone: [], camera }
     write(KEPT, JSON.stringify(all.filter(one => one !== kept)))
     keep(camera)
+    write(FILE, kept.file ?? undefined)
+    told = undefined
     rows.original = kept.original
     moves.kept = kept.moves
     rows.kept = kept.rows
@@ -615,7 +705,7 @@ export function createKeySets(
     const before = actions.all
     // A mod that has come since keeps its key, if that is free. And so does an action of ours that is new
     const gone = actions.set(keys, name => (isOfMod(name) ? 'stays' : 'first'))
-    write(FILE, kept.file ?? undefined)
+    changed()
     write(SET, kept.isFile ? JSON.stringify([OPENED, state()]) : undefined)
     return {
       gone: gone.map(
@@ -629,6 +719,7 @@ export function createKeySets(
     if (!set) return []
     keep(camera)
     const away = actions.putAway(isOfMod)
+    restFile()
     rows.original = set.original
     rows.reset()
     for (const one of set.without) rows.clear(one)
@@ -661,6 +752,11 @@ export function createKeySets(
     save,
     open,
     lists,
+    changed,
+    hidden,
+    keepChange,
+    wouldWork,
+    restFile,
   }
 }
 

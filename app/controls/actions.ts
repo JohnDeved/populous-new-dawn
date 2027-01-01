@@ -54,6 +54,8 @@ export class OwnActions extends Places<Action> implements Actions {
   isTaken = (_key: string, _moment?: Moment): boolean => false
   /** Whether the key at this place moves the camera. Then it does nothing else, whatever letter it types. */
   moves = (_place: string): boolean => false
+  /** One of them has another key. */
+  changed = (): void => {}
   /** The key file says so, and then it is so, see first-fit.ts. */
   isGiven = (_name: string, _key: string): boolean => false
   /** The row of the original that has this key right now, before all others on it. */
@@ -98,6 +100,7 @@ export class OwnActions extends Places<Action> implements Actions {
         )
     }
     this.bound.set(name, own)
+    this.changed()
     return () => {
       if (this.bound.get(name) === own) this.bound.delete(name)
     }
@@ -116,7 +119,7 @@ export class OwnActions extends Places<Action> implements Actions {
     )
   /** This one can have its first key. */
   private isFree = (first: string, name: string, bound: Bound) =>
-    !this.isUsed(first, bound) && !this.isWished(first, name, bound)
+    this.isGiven(name, first) || (!this.isUsed(first, bound) && !this.isWished(first, name, bound))
 
   /** All on this key, those who want just what is held first. Those of the original have names too, see `rowOf`. */
   heard(event: KeyPress): string[] {
@@ -248,6 +251,7 @@ export class OwnActions extends Places<Action> implements Actions {
    * counts again once its key is free. So nothing is kept here.
    */
   gameHasOtherKeys(): void {
+    this.changed()
     const all = [...this.bound]
     this.renewFirst()
     for (const [name, one] of all)
@@ -259,6 +263,7 @@ export class OwnActions extends Places<Action> implements Actions {
       else if (!one.key && key === undefined && this.isFree(one.first, name, one.bound))
         one.key = one.first
     }
+    this.changed()
   }
   /** Some have another first key beside W, A, S and D. */
   private renewFirst(): void {
@@ -305,6 +310,7 @@ export class OwnActions extends Places<Action> implements Actions {
 
   /** Those of mods that are off stay, and those whose key belongs to the game for now. */
   private keep(names: string[]): void {
+    this.changed()
     const all = read()
     for (const name of names) {
       const { key, first } = this.bound.get(name)!

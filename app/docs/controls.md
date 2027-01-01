@@ -471,7 +471,7 @@ Set of keys on the page Controls changes all keys at once (`app/controls/key-set
 - We read versions 16 and 17 and write 17, the only one that 1.5 takes today. So a file that goes around comes out as one that works again.
 - **What is in a file and not here stays in it,** such as the key for a picture of the screen. So does a key that could not be taken, until the player changes that action, or another one gets or loses the key. A file of today that nobody changes comes out byte by byte as it came in. `tests/key-file.test.ts` checks that.
 - What we have and 1.5 has not stands behind it as `Stonehead`, where 1.5 does not look.
-- **The file decides what a key does** (`app/controls/first-fit.ts`), as in 1.5: the first entry of the list that fits gets the press, and what acts when a key comes up is looked for then. So everything in it works: several actions on a key, an action beside the camera, more keys than the two that the page shows, F5 and F11, and the buttons that click. The engine gets a key only when the file gives it to the same action. A change on the page goes into the file, so the same rule holds after that.
+- **The file decides what a key does** (`app/controls/first-fit.ts`), as in 1.5: the first entry of the list that fits gets the press, and what acts when a key comes up is looked for then. So everything in it works: several actions on a key, an action beside the camera, more keys than the two that the page shows, F5 and F11, and the buttons that click. The engine gets a key only when the file gives it to the same action. What the file takes off a key or a button is gone there too. A change on the page goes into the file, so the same rule holds after that, and a key that would never work is refused. Reset and the sets leave the file behind.
 - The page names what does nothing: what 1.5 has and we do not, keys that a browser does not have, Esc, and what stands behind something that always has the key. That never works in 1.5 either.
 - Without a file the page keeps one key for one action, but for what has its moment. Saved, that stands before what always fits.
 - **Letters for the camera** are those on the keys. The camera goes by places, and a file by letters, so `layout.ts` asks the browser for the player's keyboard. Only Chromium tells it. Elsewhere a French or German keyboard gets Z, Q, W, A and Y of an American one.
@@ -618,7 +618,7 @@ Without fingers a small window looks as before.
 ## 9. Decided
 
 - W, A, S, D move the camera from the start, Q and E turn it. A switch brings back the original keys (5.1).
-- One order per turn (83 ms) with original gameplay, and no double click in both. With improved gameplay each click is an order at once (4.1).
+- One order per turn (83 ms) with original gameplay, and no double click in the original one. With improved gameplay each click is an order at once (4.1).
 - The edge of the screen scrolls in a window too. A setting changes it (7).
 
 ## 10. What was checked, and how

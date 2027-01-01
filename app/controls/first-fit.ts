@@ -105,14 +105,11 @@ export function firstFit(
       const list = listOf(entry.KeyValue)
       // An internal one is at its first place again
       if (!list.includes(entry) && !isFirst(entry)) return true
-      const isQuick = QUICK.includes(entry.Value)
+      const isQuick = QUICK.includes(entry.Value) && (entry.Flags & CHEAT) !== 0
       const ahead = isQuick ? list : list.slice(0, Math.max(0, list.indexOf(entry)))
       const mine = isQuick ? { ...entry, Flags: 0 } : entry
       const event = entry.ActionFlags & (PRESS | LET_GO)
-      const isAlways = ({ Value }: Entry) => {
-        const action = actionOf(Value)
-        return action !== undefined && !condition(action)
-      }
+      const isAlways = (one: Entry) => actionOf(one.Value) !== undefined && !one.Function
       return [0, 1, 2, 3, 4, 5, 6, 7]
         .filter(held => fits(mine, held, event))
         .every(held => ahead.some(one => one !== entry && fits(one, held, event) && isAlways(one)))

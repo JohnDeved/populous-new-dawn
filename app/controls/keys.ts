@@ -225,6 +225,8 @@ export class Keys {
     return way === undefined ? STEERS.has(codes.get(place)!) : way !== ''
   }
 
+  /** It is a code of the camera. */
+  steers = (code: number): boolean => STEERS.has(code)
   /** What else this key does for the camera, as the codes of the engine. */
   more = (place: string): number[] =>
     this.types ? [] : this.moves.more(place).map(one => codes.get(one)!)

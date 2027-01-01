@@ -222,13 +222,8 @@ test('what cannot be had is told, and the rest is there', { skip }, async () => 
     ['P', 'I', 'J'].map(key => ({ key: key.charCodeAt(0), flags: 0 }))
   )
   const left = sets.open(writeFile(file))!.left
-  assert.deepEqual(left.toSorted(), [
-    'Lightning: key 27',
-    // The place for the team comes first there, always. So it is in 1.5
-    'Pause: I',
-    'Tornado: Q',
-  ])
-  assert.deepEqual([shown('Pause'), shown('Blast'), shown('Lightning')], ['P or J', 'Q', ''])
+  assert.deepEqual(left.toSorted(), ['Lightning: key 27', 'Tornado: Q'])
+  assert.deepEqual([shown('Pause'), shown('Blast'), shown('Lightning')], ['P or I', 'Q', ''])
   // They stay in the file
   const back = readFile(sets.save())!
   assert.deepEqual(keysOf(back, [228]), [{ key: 27, flags: 0 }])
@@ -332,7 +327,7 @@ test('keys of the browser work too, and a key can move and turn at once', { skip
   assert.deepEqual(left, [])
   assert.deepEqual(['Left', 'Turn left', 'Back', 'Blast', 'Lightning'].map(shown), [
     'A',
-    '',
+    'A',
     'Tab',
     'F5',
     'F11',
@@ -852,6 +847,117 @@ test('a key of the camera, a third key and a click can have an action too', { sk
   assert.ok(alone(), 'the button')
 })
 
+const event = (code: string, types = code.at(-1)!.toLowerCase(), more = {}) => ({
+  code,
+  key: types,
+  shiftKey: false,
+  ctrlKey: false,
+  altKey: false,
+  metaKey: false,
+  ...more,
+})
+const PLACES = ['own keys', 'mod keys', 'camera keys', 'key set', 'key file']
+const keptNow = () => new Map(PLACES.map(one => [one, localStorage.getItem(one)]))
+
+test('a reload changes nothing in a file, whatever shares a key', { skip }, async () => {
+  const file = firstFile()
+  for (const value of [110, 117]) setKeys(file, [value], [{ key: 32, flags: ANY }])
+  setKeys(file, [247], [{ key: 32, flags: 2 }])
+  setKeys(file, [256], [{ key: 75, flags: 0 }])
+  const one = await mission()
+  assert.deepEqual(one.sets.open(writeFile(file))!.left, [])
+  const before = [one.ownKeys.list(), one.sets.save()]
+  const two = await mission(undefined, keptNow())
+  two.controls.originalKeys = true
+  assert.deepEqual([two.ownKeys.list(), two.sets.save()], before)
+  assert.equal(two.ownKeys.press(event('Space', ' ', { ctrlKey: true })), 'shaman')
+  assert.equal(two.ownKeys.press(event('KeyK')), 'team chat')
+})
+
+test('a key of the camera is not that of the number pad for the rest', { skip }, async () => {
+  const { left, done, fire, shown } = await playing(file => {
+    setKeys(file, [1], [{ key: 87, flags: ANY }])
+    setKeys(file, [15], [{ key: 104, flags: 0 }])
+  })
+  assert.deepEqual([left, shown('Pause')], [[], 'Numpad8'])
+  fire('keydown', 'KeyW')
+  fire('keyup', 'KeyW')
+  assert.deepEqual(done, [])
+  fire('keydown', 'Numpad8', { key: '8' })
+  assert.deepEqual(done, [15])
+})
+
+test('what a file takes off a key or a button is gone there', { skip }, async () => {
+  const { ownKeys, done, fire } = await playing(file => {
+    // The alarm is on J now, and a right click lets nobody go
+    const { Actions } = file.ControlTable
+    const alarm = Actions.value32!.find(({ Value }) => Value === 81)!
+    Actions.value32 = Actions.value32!.filter(one => one !== alarm)
+    Actions.value74!.push({ ...alarm, KeyValue: 74 })
+    Actions.value257 = Actions.value257!.filter(({ Value }) => Value !== 125)
+  })
+  fire('keydown', 'Space', { key: ' ' })
+  assert.deepEqual(done, [])
+  fire('keydown', 'KeyJ')
+  assert.deepEqual(done, [89])
+  assert.equal(ownKeys.click(2, 0, false), '')
+  assert.equal(ownKeys.click(0, 0, false), undefined, 'the left one is as it was')
+})
+
+test('Reset and a set leave the file behind', { skip }, async () => {
+  for (const leaves of ['reset', 'set']) {
+    const { ownKeys, sets } = await playing(file => {
+      setKeys(file, [247], [{ key: 258, flags: 2 }])
+    })
+    assert.equal(ownKeys.click(1, 2, true), 'shaman')
+    if (leaves === 'reset') ownKeys.reset()
+    else sets.choose('W A S D')
+    assert.equal(ownKeys.click(1, 2, true), undefined)
+  }
+})
+
+test('the page and the file agree after a change', { skip }, async () => {
+  const { ownKeys, shown } = await playing(file => {
+    setKeys(file, [1], [{ key: 87, flags: ANY }])
+    setKeys(
+      file,
+      [247],
+      [74, 120, 121].map(one => ({ key: one, flags: 0 }))
+    )
+  })
+  // W is free as soon as the camera has another key
+  const rowOf = (name: string) => ownKeys.list().find(one => one.name === name)!.action
+  assert.ok(ownKeys.change('move forward', event('F6', 'F6')))
+  assert.ok(ownKeys.change(rowOf('Pause'), event('KeyW')))
+  assert.equal(ownKeys.press(event('KeyW')) ?? 'row 15', 'row 15')
+  // A beacon is on I whatever is held, and scatter only with Ctrl
+  assert.ok(ownKeys.change(rowOf('Scatter people'), event('KeyI', 'i', { ctrlKey: true })))
+  assert.notEqual(ownKeys.press(event('KeyI', 'i', { ctrlKey: true })), 'beacon')
+  // Without a key it has none, also not the third one that the page does not show
+  assert.equal(ownKeys.press(event('F10', 'F10')), 'shaman')
+  ownKeys.clear('shaman')
+  ownKeys.clear('shaman', true)
+  assert.equal(shown('Select Shaman'), '')
+  for (const code of ['KeyJ', 'F9', 'F10'])
+    assert.notEqual(ownKeys.press(event(code, code)), 'shaman', code)
+})
+
+test('a key that never came up does nothing more later', { skip }, async () => {
+  const { page, tick, game, fire, chosen, controls } = await playing(file => {
+    for (const value of [117, 256]) setKeys(file, [value], [{ key: 74, flags: 0 }])
+  })
+  game.globals.pointer_tool = 7
+  page.fire('keydown', event('KeyJ'))
+  tick(3)
+  controls.ownKeys.forget()
+  page.fire('keyup', event('KeyJ'))
+  tick(3)
+  game.globals.pointer_tool = 12
+  fire('keydown', 'KeyJ')
+  fire('keyup', 'KeyJ')
+  assert.equal(chosen(), 1)
+})
+
 test('a question and a box keep their keys', { skip }, async () => {
   const { left, game, controls, fire, done } = await playing(file => {
     setKeys(file, [21, 191], [])
@@ -863,8 +969,8 @@ test('a question and a box keep their keys', { skip }, async () => {
   fire('keydown', 'Enter', { key: 'Enter' })
   done.length = 0
   game.globals.message_box_state = 2
-  const event = { code: 'Enter', key: 'Enter', shiftKey: false, ctrlKey: false, altKey: false }
-  assert.equal(controls.ownKeys.press({ ...event, metaKey: false }), undefined)
+  for (const code of ['Enter', 'NumpadEnter'])
+    assert.equal(controls.ownKeys.press(event(code, 'Enter')), undefined)
   fire('keydown', 'Enter', { key: 'Enter' })
   assert.ok(!done.includes(15))
 })

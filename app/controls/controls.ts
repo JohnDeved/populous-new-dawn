@@ -304,7 +304,7 @@ export function createControls(
       const mayBe = isOnLand && isCalm() && !locked() && !showsBox(game)
       const other = mayBe ? ownKeys.click(button, held, down) : undefined
       if (other) doNow(other)
-      else game.mouse(code, down)
+      else if (other === undefined) game.mouse(code, down)
     }
     if (button === FIRST && !down) clicked = (from ? from.pointed : at.pointed).person
     waiting.push({ at, from, code, down, act })
@@ -439,6 +439,7 @@ export function createControls(
   /** The window is no longer in front: the original drops everything (004a4450). */
   function forget() {
     keys.forget()
+    ownKeys.forget()
     zooming = undefined
     camera.zoom?.hold(0)
     const stopped = [...acting.values()]
@@ -544,7 +545,7 @@ export function createControls(
   })
   // It works everywhere, so it is no action: see `asksForFull`
   actions.bind(FULL, { label: 'Full screen', key: 'F', withShift: true, group: GAME })
-  setFullKey(event => actions.press(event) === FULL)
+  setFullKey(event => ownKeys.press(event) === FULL)
   const [shaman, ...others] = panelKeys(game)
   for (const { name, run, bound } of [shaman!, ...people.keys, ...others]) {
     actions.add(name, run)
@@ -567,11 +568,15 @@ export function createControls(
   function press(event: PressedKey) {
     const { code: place, key: typed, metaKey, repeat } = event
     // On a Mac no key comes up again while Command is held
-    if (metaKey && typed !== 'Meta') return keys.forget().forEach(code => pushKey(code, false))
+    if (metaKey && typed !== 'Meta') {
+      ownKeys.forget()
+      return keys.forget().forEach(code => pushKey(code, false))
+    }
     if (isOnPage(event)) return
     const isOurs = !keys.types && !showsDemo(game) && !keys.cheats
     const action = isOurs ? ownKeys.press(event) : undefined
     const mayZoom = camera.isFree && !keys.types && !locked() && isCalm()
+    if (action === '' && isCalm() && !locked()) return event.preventDefault()
     if (action && (actions.isAlways(action) || (isCalm() && !locked()))) {
       event.preventDefault()
       if (repeat || acting.has(place)) return

@@ -67,15 +67,17 @@ export class MoveKeys {
 
   has = (action: number | string): action is string => names.some(name => name === action)
   /** What a key file says instead, see first-fit.ts. Empty: a key that moves the camera at first does not here. */
-  given?: ReadonlyMap<string, readonly string[]>
+  given = (): ReadonlyMap<string, readonly string[]> | undefined => undefined
+  /** One of them has another key. */
+  changed = (): void => {}
   /** The key of the keypad that this place is for the engine. */
   at = (place: string): string | undefined => {
-    if (!this.given) return this.byPlace.get(place)
-    const here = this.given.get(place)
-    return here && (here[0] ?? '')
+    const given = this.given()
+    const here = given?.get(place)
+    return given ? here && (here[0] ?? '') : this.byPlace.get(place)
   }
   /** A key file can have several on one key, such as to move and to turn. */
-  more = (place: string): readonly string[] => this.given?.get(place)?.slice(1) ?? []
+  more = (place: string): readonly string[] => this.given()?.get(place)?.slice(1) ?? []
 
   list = () =>
     ways.map(way => ({
@@ -158,6 +160,7 @@ export class MoveKeys {
     this.byPlace = new Map(
       names.map(name => [this.keyOf(name)[0], wayOf(name)[2]] as const).filter(([place]) => place)
     )
+    this.changed()
   }
   private keep(): void {
     this.learn()
