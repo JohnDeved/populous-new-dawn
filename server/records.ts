@@ -50,7 +50,8 @@ export interface Person {
   here: boolean
   /** The turn in which he was out. */
   out?: number | undefined
-  /** `won` and `lost` are what his page says. `gave up`: he left before that. `gone`: nobody has heard of him. */
+  /** `won` and `lost` are what his page says. `gave up`: he left before that. `gone`: nobody has
+   * heard of him for long, or when the last of the others left. */
   how?: How | undefined
   lines: Lines
   health?: Health | undefined

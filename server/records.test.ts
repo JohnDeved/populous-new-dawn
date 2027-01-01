@@ -262,6 +262,24 @@ test('who leaves before the end has given up, and who is silent is gone', () => 
   }
 })
 
+test('who waits for somebody that has gone, and then leaves, has not given up', () => {
+  const kept = records()
+  const { a, b } = begin(new Place(kept.db))
+  answer(5, a, b)
+  b.gone()
+  answer(60, a)
+  a.say({ leave: true })
+  pass(5000)
+  assert.equal(kept.rooms()[0]!.state, 'over')
+  assert.deepEqual(
+    kept.people().map(({ name, how }) => [name, how]),
+    [
+      ['ann', null],
+      ['bob', 'gone'],
+    ]
+  )
+})
+
 test('whatever a page says of itself, only what is wanted is written down', () => {
   const kept = records()
   const { a, b } = begin(new Place(kept.db))

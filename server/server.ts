@@ -759,10 +759,15 @@ export class Match extends DurableObject<Env> {
       if (room!.seats[seat]!.out) return
       this.order(seat, GONE)
       room!.seats[seat]!.out = true
-      const about = this.aboutOf(room!.seats[seat]!.id)
+      const { id, team } = room!.seats[seat]!
+      const about = this.aboutOf(id)
       about.out ??= this.turn
-      // The last ones only close the page of a match that is over
-      if (!this.isWon) about.how ??= how
+      const others = room!.seats.flatMap(one => (one && !one.out && one.team !== team ? one : []))
+      const isAlone = others.length > 0 && !others.some(one => this.players(one.id).length)
+      // The last ones only close the page of a match that is over. Who has nobody to play against does not give up
+      if (!this.isWon && how === 'gave up' && isAlone)
+        for (const one of others) this.aboutOf(one.id).how ??= 'gone'
+      else if (!this.isWon) about.how ??= how
     } else {
       room!.seats[seat] = null
       this.changed()
