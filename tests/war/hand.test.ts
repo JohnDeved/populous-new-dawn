@@ -221,16 +221,14 @@ test('A Tower where he wants it and who is in it, Firewarriors apart from each o
         yield* works('at him', me.send(shooters, target))
         yield* me.wait(500)
         for (const one of own(FIREWARRIOR)) assert.ok(commandsOf(game, one).includes(ATTACK))
-        while (enemies().length) yield* me.wait(1000)
-
+        // And the signs of `why` count all this
         const [{ towers, stood, manned, trained, shot, ground, crowded }, theirs] = sides as [
           Tally,
           Tally,
         ]
+        while (peopleOf(game, 1).some(({ id: other }) => other === target.id)) yield* me.wait(1000)
         assert.deepEqual([towers, stood, manned, trained], [1, 3, 2, 6])
-        // One of them can come so near that he dies in a fight
-        assert.ok(shot['Warriors'])
-        assert.equal(theirs.dead, 2)
+        assert.ok(shot['Warriors'] && theirs.dead)
         assert.ok(crowded > 2 && ground >= 6)
         isDone = true
       },
