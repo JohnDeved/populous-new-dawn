@@ -198,6 +198,7 @@ class Painting implements Part, Sheet {
   draw(view: View, card: Card): void {
     const { screen, moment, project, pointer, drag } = view
     const { scale } = screen
+    const wide = scale * screen.across
     const { items, box, spot, from, older, seen } = this
     const { glide, at } = items[0]!
     let anchor = at === 'pointer' ? pointer : at === 'drag' ? drag : undefined
@@ -241,13 +242,13 @@ class Painting implements Part, Sheet {
       this.seen = { items, box }
     }
     // Whole pixels of the display, or the edges would turn soft
-    const atX = Math.round(x * scale)
+    const atX = Math.round(x * wide)
     const atY = Math.round(y * scale)
     // Neighbours that stand still meet at the same pixel. What moves keeps its size
     const still = !glide && !at
-    const width = Math.round((still ? x + box.width : box.width) * scale) - (still ? atX : 0)
+    const width = Math.round((still ? x + box.width : box.width) * wide) - (still ? atX : 0)
     const height = Math.round((still ? y + box.height : box.height) * scale) - (still ? atY : 0)
-    card.sheet(this, atX, atY, width, height, left, right)
+    card.sheet(this, atX, atY, width, height, left, right, screen.across)
   }
 
   /** How much of its height is before land, at the left and at the right. */

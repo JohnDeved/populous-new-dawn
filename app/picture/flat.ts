@@ -73,6 +73,7 @@ export class Flat {
   private readonly from = uniform(new Vector2())
   private readonly to = uniform(new Vector2())
   private readonly turned = uniform(new Vector2(1, 0))
+  private readonly enlarged = uniform(new Vector2(1, 1))
   /** Nothing shows left of, above, right of and below this. */
   private readonly window = uniform(new Vector4(-1e6, -1e6, 1e6, 1e6))
   private instances?: InstancedInterleavedBuffer
@@ -103,9 +104,9 @@ export class Flat {
     const { x, y } = place
     this.from.value.set(width / 2 + right, height / 2 + down)
     this.to.value.set(x + place.width / 2, y + place.height / 2)
-    this.turned.value
-      .set(Math.cos(angle), Math.sin(angle))
-      .multiplyScalar((size * place.width) / width)
+    this.turned.value.set(Math.cos(angle), Math.sin(angle))
+    // First turned and then stretched, as the land below
+    this.enlarged.value.set((size * place.width) / width, (size * place.height) / height)
     this.window.value.set(x, y, x + place.width, y + place.height)
   }
 
@@ -251,7 +252,7 @@ export class Flat {
   }
 
   private createMaterial(): NodeMaterial {
-    const { half, from, to, turned, window, exact } = this
+    const { half, from, to, turned, enlarged, window, exact } = this
     const { store, colours } = this.banks
     const [uv, tint] = [varying(vec2(0)), varying(vec4(0))]
     const [kind, blends, at] = [varying(float(0)), varying(float(0)), varying(vec2(0))]
@@ -279,7 +280,7 @@ export class Flat {
       const way = of(upper.xy, upper.zw, lower.xy, lower.zw).sub(from).toVar()
       const across = way.x.mul(turned.x).sub(way.y.mul(turned.y))
       const down = way.x.mul(turned.y).add(way.y.mul(turned.x))
-      const place = to.add(vec2(across, down)).toVar()
+      const place = to.add(vec2(across, down).mul(enlarged)).toVar()
       // The original's card had pixel centres at whole numbers. A little less, or the edge of a
       // picture goes through the middle of our pixels
       if (exact) place.addAssign(SHIFT)

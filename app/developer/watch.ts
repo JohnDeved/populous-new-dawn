@@ -177,7 +177,7 @@ export class Watch implements Controls {
   private place(
     picture: Picture,
     { screen, person, thing, ground }: Pointer,
-    { width, seen }: Screen
+    { width, seen, stretch }: Screen
   ) {
     const { game } = this
     const object = game.object(person ?? thing ?? 0)
@@ -189,7 +189,8 @@ export class Watch implements Controls {
     }
     if (found) return found
     // What lies over the world keeps its size when more of the world is seen
-    const aside = screen.x < PANEL ? 0 : (width - WIDTH * seen) / 2
-    return { x: screen.x * seen + aside, y: screen.y * seen }
+    const y = screen.y * seen
+    if (screen.x < PANEL) return { x: screen.x * seen * stretch, y }
+    return { x: screen.x * seen + (width - WIDTH * seen) / 2, y }
   }
 }

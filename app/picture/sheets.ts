@@ -40,7 +40,7 @@ type Complain = (error: unknown, name: string) => void
 const [HEIGHT, MOST] = [1024, 4096]
 /** What has grown once gets so much room, because it will grow on. */
 const MORE = 1.5
-/** Numbers per entry: box on the screen, box on the texture, how much is seen left and right. */
+/** Numbers per entry: box on the screen, box on the texture, how much is seen left and right, width of a unit. */
 const STRIDE = 12
 
 /** The texture. Sheets lie on it in rows, and when it is full it begins again. */
@@ -199,7 +199,7 @@ export class Pile {
     this.sheets.length = 0
   }
 
-  /** In real pixels of the window. */
+  /** In real pixels of the window. `wide`: as `enlarged`, but from left to right. */
   add(
     sheet: Sheet,
     x: number,
@@ -207,7 +207,8 @@ export class Pile {
     width: number,
     height: number,
     left: number,
-    right: number
+    right: number,
+    wide: number
   ): void {
     const at = (this.sheets.push(sheet) - 1) * STRIDE
     if (at === this.data.length) {
@@ -220,6 +221,7 @@ export class Pile {
     this.set(at + 3, height)
     this.set(at + 8, left)
     this.set(at + 9, right)
+    this.set(at + 10, wide)
   }
 
   private set(at: number, value: number): void {
@@ -280,15 +282,17 @@ function prepare(
   const size = varying(shown.zw)
   const stored = varying(attribute<'vec4'>('stored', 'vec4'))
   const seen = varying(attribute<'vec4'>('seen', 'vec4'))
-  // Each unit becomes a hard square of `enlarged` pixels. These are blended to the real size
+  // Each unit becomes a hard square of `enlarged` pixels, or wider on a wide control panel. These are blended
+  // to the real size
   material.fragmentNode = Fn(() => {
-    const whole = stored.zw.mul(enlarged)
+    const hard = vec2(floor(seen.z.add(0.5)), enlarged).toVar()
+    const whole = stored.zw.mul(hard)
     const spot = at.div(size).mul(whole).sub(0.5).toVar()
     const first = floor(spot).toVar()
     const part = spot.sub(first).toVar()
     const pixel = (right: number, down: number) => {
       const unit = floor(
-        first.add(vec2(right, down)).clamp(vec2(0), whole.sub(1)).add(0.5).div(enlarged)
+        first.add(vec2(right, down)).clamp(vec2(0), whole.sub(1)).add(0.5).div(hard)
       )
       const colour = textureLoad(sheets, ivec2(stored.xy.add(unit).add(0.5)))
       return vec4(colour.rgb, 1).mul(colour.a)

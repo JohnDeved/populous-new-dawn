@@ -22,6 +22,7 @@ import {
   SCROLLS,
   SKY,
 } from '../bridge/situation.ts'
+import { isWide } from './frame.ts'
 import { isFull, setFull } from './full-screen.ts'
 import type { Controls, Part, Setting, Settings, Sound } from './parts.ts'
 
@@ -239,6 +240,10 @@ export interface Wishes {
   sound: Pick<Sound, 'behind'>
   /** Of what fingers press, 1 for the usual size. */
   size(of: number): void
+  /** 4:3 with black bars, or the whole window. */
+  shape(old: boolean): void
+  /** The control panel gets as much wider as the window is. */
+  widen(on: boolean): void
   /** The performance display. */
   measure(on: boolean): void
   /**
@@ -249,7 +254,7 @@ export interface Wishes {
 }
 
 export function addSettings(wishes: Wishes): Part {
-  const { game, settings, controls, sound, size, measure, steady } = wishes
+  const { game, settings, controls, sound, size, shape, widen, measure, steady } = wishes
   const { globals, engine } = game
   /** The program has started here. A scene of the original keeps its own. */
   let started = false
@@ -415,6 +420,26 @@ export function addSettings(wishes: Wishes): Part {
     },
     missing: () =>
       document.fullscreenEnabled || isFull() ? undefined : 'This browser does not offer it.',
+  })
+  settings.add({
+    name: 'old screen',
+    page: 'Graphics',
+    group: 'Screen',
+    label: '4:3 picture',
+    hint: 'The shape of the screens of 1998, with black bars beside it.',
+    standard: false,
+    set: shape,
+  })
+  settings.add({
+    // The name that players know from version 1.5
+    name: 'enhanced scaling',
+    page: 'Graphics',
+    group: 'Screen',
+    label: 'Enhanced wide screen scaling',
+    hint: 'Off stretches the control panel, as the original does: its buttons are wider.',
+    standard: true,
+    set: (value: boolean) => widen(!value),
+    missing: () => (isWide() ? undefined : 'Only for a picture that is wider than 4:3.'),
   })
   addAll(FROM_ORIGINAL.graphics)
   settings.add({

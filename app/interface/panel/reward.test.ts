@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Game } from '../../../bridge/game.ts'
-import { screenOf } from '../../screen.ts'
+import { enlarged, screenOf } from '../../screen.ts'
 import { turning } from '../items.ts'
 import { inOriginal, isDrawn, shift } from './reward.ts'
 
@@ -18,6 +18,19 @@ test('a reward flies through the middle of any screen to the same button', () =>
     const middle = shift(screen, 370)
     assert.ok(Math.abs(370 + middle.x - (100 + screen.width) / 2) <= 1)
     assert.ok(Math.abs(240 + middle.y - screen.height / 2) <= 1)
+  }
+})
+
+test('on a wide screen it ends on the same button of a wider panel', () => {
+  for (const edges of [undefined, { left: 47, top: 0, right: 47, bottom: 21 }]) {
+    const window = { width: 1280, height: 720, ratio: 1, wide: true }
+    const screen = enlarged(screenOf(edges ? { ...window, edges, fingers: true } : window))
+    for (const x of [0, 50, 100])
+      assert.ok(Math.abs(x + shift(screen, x).x - (screen.panel - (100 - x) * screen.stretch)) <= 1)
+    for (const x of [150, 400, 800]) {
+      const start = inOriginal(screen, x, 250)
+      assert.ok(Math.abs(start.x + shift(screen, start.x).x - x) <= 2)
+    }
   }
 })
 

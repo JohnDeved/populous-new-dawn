@@ -122,6 +122,10 @@ export interface Screen {
   seen: number
   /** From this row on the control panel goes on in a second column. 0: it has only one. */
   fold: number
+  /** So much wider the control panel is drawn than in the original at 640 x 480. 1 as a rule. */
+  stretch: number
+  /** The same for everything on this screen. Only that of the panel has it, see `panelOf` (app/screen.ts). */
+  across: number
   /** What a notch and round corners take from the window, in units of `enlarged`. */
   edges: Edges
   /** Rows of a page that are above and below the window, see `pageOf` (app/screen.ts). */
@@ -333,7 +337,8 @@ export interface Sheet {
 export interface Card {
   /**
    * A sheet in a box of whole, real pixels of the window. `left` and `right` say how much of its
-   * height is seen at its sides, from above. The line between them is straight.
+   * height is seen at its sides, from above. The line between them is straight. `across`: its units
+   * are so much wider than high.
    */
   sheet(
     sheet: Sheet,
@@ -342,7 +347,8 @@ export interface Card {
     width: number,
     height: number,
     left?: number,
-    right?: number
+    right?: number,
+    across?: number
   ): void
   /**
    * A picture of HFX in a box. With `tint`, a number of the palette, its bytes are colour and

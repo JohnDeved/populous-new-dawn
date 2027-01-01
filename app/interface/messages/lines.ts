@@ -3,6 +3,7 @@ import { showsDemo } from '../../../bridge/demo.ts'
 import type { Game } from '../../../bridge/game.ts'
 import { LOCKED, LOST, QUESTION, STATISTICS_OPEN, WON } from '../../../bridge/situation.ts'
 import type { Layout, Screen } from '../../parts.ts'
+import { besidePanel } from '../../screen.ts'
 import { lineHeight, PLAIN, widthOf } from '../fonts.ts'
 import { type Item, text } from '../items.ts'
 
@@ -75,10 +76,11 @@ export const resultLine: Layout = (game, screen) => {
   if (!(session_flags & (WON | LOST)) || level_flags_1 & STATISTICS_OPEN) return []
   if (showsDemo(game) || !blink(game, EVERY_SIX)) return []
   const y = Math.floor((bottom(screen) * 7) / 8)
-  const view = Math.floor(screen.width) - screen.panel
+  const panel = besidePanel(screen)
+  const view = Math.floor(screen.width) - panel
   return [session_flags & WON ? LEVEL_COMPLETE : LEVEL_FAILED, PRESS_SPACE].map((number, i) => {
     const words = game.text(number)
-    const x = screen.panel + Math.trunc((view - widthOf(PLAIN, words)) / 2)
+    const x = panel + Math.trunc((view - widthOf(PLAIN, words)) / 2)
     return text(PLAIN, words, x, y + i * lineHeight(PLAIN))
   })
 }

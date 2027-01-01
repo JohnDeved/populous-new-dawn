@@ -34,6 +34,7 @@ import { loadRecording, Watch } from './developer/watch.ts'
 import { createFiles } from './files/files.ts'
 import { createLine, NotLoaded, readAll, readJson } from './files/line.ts'
 import { createFlow } from './flow.ts'
+import { besideBars, placeFrame, setFrame } from './frame.ts'
 import { offer } from './full-screen.ts'
 import { createFilms, type Films } from './interface/film/films.ts'
 import { createInterface } from './interface/interface.ts'
@@ -255,6 +256,8 @@ async function start() {
   const measure = test ? () => {} : showPerformance(watch, on => settings.set('performance', on))
   /** What the player's fingers press, 1 for the usual size. */
   let finger = 1
+  /** The control panel is as much wider as the window is. */
+  let wide = false
   add(
     'settings',
     addSettings({
@@ -267,6 +270,11 @@ async function start() {
         finger = of
         document.documentElement.style.setProperty('--finger', String(of))
       },
+      shape(old) {
+        // It is the same on all machines
+        if (!test) setFrame(old)
+      },
+      widen: of => void (wide = of && !test),
       steady: Boolean(test ?? player),
     })
   )
@@ -488,13 +496,15 @@ async function start() {
       flow.run(room.time(time))
     }
     if (!flow.ready && !flow.loads) return
+    const frame = placeFrame()
     const window = {
-      width: innerWidth,
-      height: innerHeight,
+      width: frame.width,
+      height: frame.height,
       ratio: devicePixelRatio,
-      edges: edges(),
+      edges: besideBars(edges()),
       fingers: controls.fingers,
       finger,
+      wide,
       full: offer(),
       talks: room.state === 'plays' && !room.watches,
     }
@@ -508,7 +518,7 @@ async function start() {
     const screen = screenOf(window, {
       // The other screens are always as large as they can be, as in the original
       ...(playing && {
-        seen: camera.isFree ? seen : camera.widen(seen, innerHeight / innerWidth),
+        seen: camera.isFree ? seen : camera.widen(seen, frame.height / frame.width),
       }),
       ...((!playing || !game.showsPanel) && { panel: 0 }),
     })

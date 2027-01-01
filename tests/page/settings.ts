@@ -279,6 +279,7 @@ const SHOWS: Record<string, string> = {
   'tube curve': 'picture.looks.tube.curve',
   performance: 'Boolean(document.querySelector(".box canvas"))',
   'full screen': 'Boolean(document.fullscreenElement)',
+  'old screen': 'settings.get("old screen")',
   'sound behind': 'settings.get("sound behind")',
 }
 const RULES: Record<string, [name: keyof Globals, bits: number]> = {

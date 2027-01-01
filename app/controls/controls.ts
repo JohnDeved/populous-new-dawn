@@ -19,6 +19,7 @@ import {
   STATISTICS_OPEN,
   TITLE_PAGE,
 } from '../../bridge/situation.ts'
+import { frameNow, inFrame } from '../frame.ts'
 import { isInFront, onFront } from '../front.ts'
 import { asksForFull, hideAdvice, isFull, mayFill, setFullKey, toggleFull } from '../full-screen.ts'
 import { keyOfButton } from '../mouse-keys.ts'
@@ -218,14 +219,17 @@ export function createControls(
     if (scrolls === 'off' || (scrolls === 'full' && !isFull())) return 0
     const { x, y } = pointer
     const wide = isFull() ? 1 : EDGE
-    const [right, bottom] = [(innerWidth - wide) * unit, (innerHeight - wide) * unit]
+    const { width, height } = frameNow()
+    const [right, bottom] = [(width - wide) * unit, (height - wide) * unit]
     const sideways = x < wide * unit ? LEFT : x >= right ? RIGHT : 0
     return sideways | (y < wide * unit ? FORWARD : y >= bottom ? BACK : 0)
   }
 
   /** What the pointer is on, in units. */
-  function placeOf({ clientX, clientY }: MouseEvent) {
-    const { x, y } = picture.through(clientX, clientY, innerWidth, innerHeight)
+  function placeOf(event: MouseEvent) {
+    const at = inFrame(event)
+    const { width, height } = frameNow()
+    const { x, y } = picture.through(at.x, at.y, width, height)
     return { x: x * unit, y: y * unit }
   }
 

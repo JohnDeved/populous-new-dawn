@@ -742,12 +742,14 @@ All with flag 1 (not placed). In the pause only 0x6a of the encyclopaedia sounds
 
 One number, `scale` in `app/screen.ts`, for world and interface: `min(width / 640, height / 480)`, not rounded. One **unit** is one original pixel. The player cannot change the size of the interface: `View` in the settings makes only the world smaller, and he sees more of it.
 
+**4:3.** With "4:3 picture" in the settings the game has the largest 4:3 part of the window, with black bars beside it, or above and below. `app/frame.ts` knows where that is. All below then counts from its corner. On a bar the pointer is at the edge of the picture, as on a screen of that shape: the view scrolls there, and a click counts at the edge.
+
 Lay everything out in whole units with the integer formulas of this page, then multiply once. Never lay out in CSS pixels.
 
 | Element | On a wide screen |
 | --- | --- |
-| Control panel | left, 100 units wide, full height; both directions with the same scale (the original's x 3 / x 2.25 distortion is dropped). On windows higher than 4:3 the lower part's background and frame go on to the end, the buttons keep their places |
-| Message tabs | at x 100, falling to the bottom edge |
+| Control panel | left, 100 units wide, full height; both directions with the same scale. Without the setting "Enhanced wide screen scaling" it has the original's stretching, x 3 / x 2.25, for larger buttons: `Screen.stretch`, and `panelOf` in `app/screen.ts` is its own screen with wider units. In two columns (see below) it is never stretched. On windows higher than 4:3 the lower part's background and frame go on to the end, the buttons keep their places |
+| Message tabs | right beside the panel, falling to the bottom edge |
 | Message box | laid out with Vw = 540 whatever the width, so **same size and same line breaks as at 640 x 480**, centred in the real view, y 15 |
 | Encyclopaedia | laid out with 540 x 480, centred in the real view |
 | Statistics, result lines, reward flight | centred in the real view |

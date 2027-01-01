@@ -203,7 +203,14 @@ const camera = new CameraMan(game)
 // The page gives the engine what a new player has chosen
 Object.assign(globalThis, { matchMedia: () => ({ matches: false }), document: {} })
 const settings = createSettings()
-const nobody = { controls: {} as Controls, sound: {} as Sound, size() {}, measure() {} }
+const nobody = {
+  controls: {} as Controls,
+  sound: {} as Sound,
+  size() {},
+  shape() {},
+  widen() {},
+  measure() {},
+}
 addSettings({ game, settings, ...nobody })
 // What else it does to the memory: the place of a message box
 readPicturesFrom(files.read)

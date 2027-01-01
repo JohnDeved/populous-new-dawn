@@ -25,6 +25,7 @@ const TUTORIAL_SEEN = 0x400000
 let kept: Map<string, string>
 beforeEach(() => {
   kept = new Map()
+  Object.assign(globalThis, { innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1 })
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     value: {
@@ -68,6 +69,8 @@ function open(steady = false) {
     controls,
     sound: {} as Sound,
     size() {},
+    shape() {},
+    widen() {},
     measure() {},
     steady,
   })
