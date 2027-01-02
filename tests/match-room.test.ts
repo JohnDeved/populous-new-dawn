@@ -320,7 +320,8 @@ test('what is said into a dead line is said again, once and in its order', { ski
   net.isCut = true
   await play(20_000)
   net.isCut = false
-  await play(10_000)
+  // The last try into nothing takes 7.5 s, and the longest pause after it 6.25 s
+  await play(15_000)
   assert.equal(room.notice, undefined)
   assert.deepEqual(said(), all)
 })
