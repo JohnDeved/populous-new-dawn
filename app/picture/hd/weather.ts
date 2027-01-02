@@ -239,6 +239,20 @@ const OPENS: Partial<Record<number, Kind>> = {
   127: 'ash',
   128: 'mist',
   131: 'snow',
+  // Those of the expansion. Barricade, Battlements and Angels lie in the land of mission 22
+  85: 'dust',
+  86: 'dust',
+  101: 'dust',
+  // Sliced Beetle and Two-way are parts of Face Off and Two On Two
+  96: 'snow',
+  97: 'sun',
+  // Cog for two and for four: dark green land with pools under a green haze
+  95: 'mist',
+  124: 'mist',
+  // Multiple Choice, the map of the demo and Clockwise have grey clouds
+  99: 'overcast',
+  134: 'overcast',
+  138: 'overcast',
 }
 /** What the player has chosen, if that depends on the landscape. */
 const wished = (wish: Weathers, climate: Climate): Kind => {
