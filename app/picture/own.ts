@@ -67,7 +67,7 @@ interface OwnLayer {
   complain: Complain
   /** On the present card. */
   part?: Part | undefined
-  meshes: Mesh[]
+  meshes: Object3D[]
 }
 
 export class Own implements OwnPicture {
@@ -251,9 +251,9 @@ export class Own implements OwnPicture {
   }
 }
 
-function worldOf(stage: Stage, kit: typeof Kit, meshes: Mesh[], lights: Lights): World {
+function worldOf(stage: Stage, kit: typeof Kit, meshes: Object3D[], lights: Lights): World {
   const { scene, things, view } = stage
-  const add = (mesh: Mesh) => {
+  const add = (mesh: Object3D) => {
     if (!mesh.isObject3D) throw new Error('Only a mesh of kit can be added')
     mesh.frustumCulled = false
     scene.add(mesh)
