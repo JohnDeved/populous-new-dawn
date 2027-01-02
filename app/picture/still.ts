@@ -14,6 +14,18 @@ const MOVES = [
 /** Its bits, such as that it follows the ground, and its last number: 1 for leaves in the wind, and below 0 it is in the ground. */
 const [BITS, SWAY] = [16, 27]
 
+/** Whether a record looks the same at any time between two turns. */
+export function stands(data: Float32Array, at: number): boolean {
+  for (const [first, count] of MOVES)
+    for (let k = first; k < first + count; k++) if (data[at + k]) return false
+  return true
+}
+/** Whether it still has the numbers that were kept of it. `but`: this one may be another. */
+export function isSame(record: Float32Array, data: Float32Array, at: number, but = -1): boolean {
+  for (let k = 0; k < STRIDE; k++) if (record[k] !== data[at + k] && k !== but) return false
+  return true
+}
+
 interface One {
   id: number
   record: Float32Array
@@ -48,8 +60,7 @@ export class Still {
   again(list: Sorted, i: number, id: number, data: Float32Array): boolean {
     const one = this.all[i]
     if (!one || one.id !== id || one.ends < this.now) return false
-    const at = i * STRIDE
-    for (let k = 0; k < STRIDE; k++) if (one.record[k] !== data[at + k]) return false
+    if (!isSame(one.record, data, i * STRIDE)) return false
     list.again(one.faces)
     return true
   }
@@ -60,8 +71,7 @@ export class Still {
     const sway = data[at + SWAY]!
     this.all[i] = undefined
     if (!this.stands || sway < 0 || (sway && wind) || data[at + BITS]! & FOLLOW) return
-    for (const [first, count] of MOVES)
-      for (let k = first; k < first + count; k++) if (data[at + k]) return
+    if (!stands(data, at)) return
     const ends = this.now + LASTS * (1 + (i % PARTS) / PARTS)
     this.all[i] = { id, record: data.slice(at, at + STRIDE), ends, faces: list.keep(from) }
   }
