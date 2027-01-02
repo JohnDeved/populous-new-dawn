@@ -63,22 +63,23 @@ export class Painters {
     let left = MAP
     this.end = resolve
     const waits = patience(SILENT, reject)
-    this.workers = Array.from({ length: each }, (_, first) => {
-      const worker = new Worker(WORKER, { type: 'module' })
-      worker.addEventListener('message', ({ data }: MessageEvent<Row>) => {
-        if (this.end !== resolve) return
-        act(data)
-        waits.heard()
-        if (!--left) resolve(true)
-      })
-      // There is no message if the file could not be loaded
-      worker.addEventListener('error', ({ message }) =>
-        reject(new Error(message || 'The land cannot be painted'))
-      )
-      worker.postMessage({ ...order, first, each } satisfies Order, [])
-      return worker
-    })
     try {
+      for (let first = 0; first < each; first++) {
+        // The browser can refuse it
+        const worker = new Worker(WORKER, { type: 'module' })
+        this.workers.push(worker)
+        worker.addEventListener('message', ({ data }: MessageEvent<Row>) => {
+          if (this.end !== resolve) return
+          act(data)
+          waits.heard()
+          if (!--left) resolve(true)
+        })
+        // There is no message if the file could not be loaded
+        worker.addEventListener('error', ({ message }) =>
+          reject(new Error(message || 'The land cannot be painted'))
+        )
+        worker.postMessage({ ...order, first, each } satisfies Order, [])
+      }
       return await promise
     } finally {
       waits.end()
