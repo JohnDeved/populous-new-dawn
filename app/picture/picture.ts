@@ -602,6 +602,7 @@ export async function createPicture(
     clear(on)
     on.mapAt = picture.mapAt ?? MAP_AT
     on.boxEnd = exact ? undefined : picture.boxEnd
+    on.ghost = picture.ghost
     view.look(moment, exact ? matrixOf(game) : undefined)
     ground.part.value = moment.turnPart
     on.hd?.look(moment, looks)

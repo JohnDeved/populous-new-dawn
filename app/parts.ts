@@ -140,6 +140,17 @@ export interface Edges {
   bottom: number
 }
 
+/** A game beside the one that is shown, see app/match/ghost.ts. */
+export interface Ghost {
+  readonly game: Game
+  /**
+   * Goes to the same moment. `since`: so many turns after the last one of the game that is shown, or before it. Calls
+   * `turned` after each turn, and gives how much of the last one is over. Nothing: he had no picture then, or it is not
+   * that far yet.
+   */
+  show(since: number, turned: () => void): number | undefined
+}
+
 export interface Picture extends Part {
   /**
    * Place of a point of the map on the screen, in units, or nothing if it is behind. It comes in
@@ -173,6 +184,8 @@ export interface Picture extends Part {
   mapAt?: { x: number; y: number; width: number; height: number }
   /** The place of the map to which the player drags a selection box now. The controls set it. */
   boxEnd?: Pointed['ground'] | undefined
+  /** What one player saw of the match that is shown: people are also drawn where he saw them, if that was not there. */
+  ghost?: Ghost | undefined
   /** Draws over the world in every picture, once `project` knows where all is. The interface sets it. */
   over?: (card: Card, moment: Moment) => void
   /** How it looks now. */

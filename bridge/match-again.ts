@@ -3,7 +3,8 @@
  * match-track.ts. It is a game of its own beside the real one, and it is wrong where his page was wrong.
  */
 import type { Game } from './game.ts'
-import { Match } from './match.ts'
+import { GAP, Match } from './match.ts'
+import type { Frames } from './match-frames.ts'
 import type { MatchPlan } from './match-start.ts'
 import {
   BETTER,
@@ -13,64 +14,145 @@ import {
   GIVEN,
   JUMP,
   NEWS,
+  OTHER,
+  type Part,
   readPart,
   TRIP,
   TURN,
 } from './match-track.ts'
 
-/** Ticks after a turn, as on any page. */
-const TICKS = 2
+/** Ticks after a turn, as on any page, and milliseconds of a turn. */
+const [TICKS, TURN_TIME] = [2, 1000 / 12]
+/** How far he is ahead of the closed turns is the middle of so many turns before and after. It is kept for a few. */
+const [AROUND, STAYS] = [360, 120]
+/** More than so many milliseconds back: not by playing on. */
+const BACK = 500
+/** At the beginning of a part nobody knows who was still gliding to his place, and which orders were on their way. */
+const BEFORE = 3000
 
 /** `[turn, seat, ...15 bytes]` */
 type Order = readonly number[]
+/** From one load of his page to the next: which parts are of it, and when each turn came on his screen. */
+interface Page {
+  first: number
+  end: number
+  turns: (readonly [at: number, turn: number])[]
+  /** When turn 0 would have been on his screen, by where he was in the match. */
+  starts: Map<number, number>
+}
 
 export class Again {
   readonly match: Match
+  readonly pages: readonly Page[]
   private readonly game: Game
-  private readonly events: Event[] = []
+  private readonly parts: readonly Part[]
+  private readonly frames: Pick<Frames, 'before'>
   /** All orders as they came to the server, and how many of them he has. */
   private readonly orders: readonly Order[]
   private known = 0
   /** His own ones that he has not given yet, by the turn that he wanted. One that is not there was lost. */
   private readonly own = new Map<number, Uint8Array[]>()
-  /** How many events are over, and the time of the last one. */
+  /** The part that is played, how many of its events are over, and the time of the last one and of the last turn. */
+  private part = 0
   private done = 0
   private time = 0
+  private turnAt = 0
   private isCut = false
-  /** When each turn came on his screen: time and turn. */
-  readonly turns: readonly (readonly [at: number, turn: number])[]
 
-  /** `orders` in the order in which they came. `parts` of his track, one for each minute. */
-  constructor(game: Game, plan: MatchPlan, orders: readonly Order[], parts: readonly string[]) {
+  /**
+   * `orders` in the order in which they came. `texts`: the parts of his track, one for each minute. `frames`: those of the
+   * same match, to begin in the middle of it, or only its start.
+   */
+  constructor(
+    game: Game,
+    plan: MatchPlan,
+    orders: readonly Order[],
+    texts: readonly string[],
+    frames?: Pick<Frames, 'before'>
+  ) {
     this.game = game
     this.orders = orders
-    for (const [, seat, ...rest] of orders) {
-      if (seat !== plan.seat) continue
-      const packet = Uint8Array.from(rest)
-      const wanted = new DataView(packet.buffer).getUint32(0, true)
-      this.own.set(wanted, [...(this.own.get(wanted) ?? []), packet])
-    }
-    for (const text of parts) {
-      const part = readPart(text)
-      // His page was loaded again, or a part is lost. What was until then is still right
-      if (!part || part.at < (this.events.at(-1)?.at ?? 0)) break
-      this.events.push(...part.events)
-    }
-    let turn = 0
-    this.turns = this.events.flatMap(({ at, kind, more: [what, to] }) => {
-      // The turn after it follows at once
-      if (what === JUMP) turn = to!
-      if (kind !== TURN && kind !== BETTER) return []
-      return [[at, ++turn] as const]
-    })
+    this.parts = texts.flatMap(text => readPart(text) ?? [])
+    this.pages = pagesOf(this.parts)
     this.match = new Match(game, plan, { send() {}, now: () => this.time })
     this.match.obey()
+    if (!frames) this.match.keepFrames()
+    this.frames = frames ?? this.match.frames!
+    if (this.parts.length) this.begin(0)
   }
 
-  /** All that had happened at this time. */
-  to(time: number): void {
-    for (; this.events[this.done] && this.events[this.done]!.at <= time; this.done++)
-      this.step(this.events[this.done]!)
+  /** From here on each part goes on where the last one ends, if none is lost and his page was not loaded again. */
+  private begin(part: number): void {
+    const { match, orders } = this
+    const { at, turn, closed, known } = this.parts[part]!
+    Object.assign(this, { part, done: 0, time: at, turnAt: at, known, isCut: false })
+    match.orders.clear()
+    this.own.clear()
+    for (const [i, [of, seat, ...rest]] of orders.entries()) {
+      const packet = Uint8Array.from(rest)
+      if (i < known || of! <= closed)
+        match.orders.set(of!, [...(match.orders.get(of!) ?? []), { seat: seat!, packet }])
+      else if (seat === match.plan.seat) {
+        const wanted = new DataView(packet.buffer).getUint32(0, true)
+        this.own.set(wanted, [...(this.own.get(wanted) ?? []), packet])
+      }
+    }
+    match.goFrom(this.frames.before(Math.min(turn, closed))!, turn, closed)
+  }
+
+  /**
+   * To the moment at which the match was so far, with a part of a turn. Calls `turned` after each turn on his screen, and
+   * says how much of the last one is over. Nothing: his page was not there, or it takes longer than `most`
+   * milliseconds to get there and has to go on later.
+   */
+  show(turn: number, turned: () => void, most = Infinity): number | undefined {
+    const page = this.pages.findLast(({ turns }) => turns[0]![1] <= turn)
+    if (!page || turn > this.pages.at(-1)!.turns.at(-1)![1] + GAP) return undefined
+    const time = turn * TURN_TIME + startOf(page, turn)
+    const partAt = (at: number) => {
+      let part = page.end - 1
+      while (part > page.first && this.parts[part]!.at > at) part--
+      return part
+    }
+    const part = partAt(time)
+    const isNear = part === this.part || part === this.part + 1
+    if (this.part < page.first || !isNear || time < this.time - BACK) {
+      this.begin(partAt(time - BEFORE))
+      turned()
+    }
+    if (!this.play(part, time, turned, performance.now() + most)) return undefined
+    return Math.min(Math.max((time - this.turnAt) / TURN_TIME, 0), 1)
+  }
+
+  /** The events until this time, of parts up to this one. False: it is not there at `until`. */
+  play(
+    last = this.parts.length - 1,
+    time = Infinity,
+    turned = () => {},
+    until = Infinity
+  ): boolean {
+    for (;;) {
+      const { events } = this.parts[this.part]!
+      const event = events[this.done]
+      if (!event && this.part < last) {
+        const { turn, closed, known } = this.parts[this.part + 1]!
+        const { match } = this
+        const goesOn = turn === match.turn && closed === match.closed && known === this.known
+        if (!goesOn) {
+          this.begin(this.part + 1)
+          turned()
+        } else Object.assign(this, { part: this.part + 1, done: 0 })
+        continue
+      }
+      if (!event || event.at > time) return true
+      if (performance.now() > until) return false
+      this.done++
+      this.step(event)
+      if (event.kind === TURN || event.kind === BETTER) {
+        this.turnAt = event.at
+        turned()
+      }
+    }
   }
 
   private step({ at, kind, more: [what, first = 0, second = 0] }: Event): void {
@@ -119,4 +201,36 @@ export class Again {
     match.tell(false)
     for (let i = 0; i < TICKS; i++) game.tick()
   }
+}
+
+function pagesOf(parts: readonly Part[]): Page[] {
+  const pages: Page[] = []
+  let last = Infinity
+  for (const [i, { at: began, turn: before, events }] of parts.entries()) {
+    if (began < last) pages.push({ first: i, end: i, turns: [], starts: new Map() })
+    const page = pages.at(-1)!
+    page.end = i + 1
+    last = began
+    let turn = before
+    for (const { at, kind, more } of events) {
+      last = at
+      // The turn after it follows at once
+      if (kind === OTHER && more[0] === JUMP) turn = more[1]!
+      if (kind === TURN || kind === BETTER) page.turns.push([at, ++turn])
+    }
+  }
+  return pages.filter(({ turns }) => turns.length)
+}
+
+/** The middle of some turns, so a freeze does not count. */
+function startOf({ turns, starts }: Page, turn: number): number {
+  const around = Math.round(turn / STAYS) * STAYS
+  let start = starts.get(around)
+  if (start === undefined) {
+    const near = turns.filter(([, one]) => Math.abs(one - around) <= AROUND)
+    const all = (near.length ? near : turns).map(([at, one]) => at - one * TURN_TIME)
+    start = all.toSorted((a, b) => a - b)[all.length >> 1]!
+    starts.set(around, start)
+  }
+  return start
 }

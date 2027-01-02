@@ -26,6 +26,15 @@ const clock = (turn: number) => {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 }
 
+/** As the server takes them. Somebody else can have made the file. */
+export const allowed = (orders: number[][]): number[][] =>
+  orders.filter(
+    ({ length, 1: seat, [2 + COMMAND]: command }) =>
+      length === 2 + ORDER &&
+      [0, 1, 2, 3].includes(seat!) &&
+      (ALLOWED.has(command!) || command === GONE)
+  )
+
 export class Replay {
   readonly file: MatchFile
   private from: number
@@ -48,14 +57,7 @@ export class Replay {
 
   /** `from`: the turn to begin with. */
   constructor(file: MatchFile, from = 0) {
-    // As the server takes them. Somebody else can have made the file
-    const orders = file.orders.filter(
-      ({ length, 1: seat, [2 + COMMAND]: command }) =>
-        length === 2 + ORDER &&
-        [0, 1, 2, 3].includes(seat!) &&
-        (ALLOWED.has(command!) || command === GONE)
-    )
-    this.file = { ...file, orders }
+    this.file = { ...file, orders: allowed(file.orders) }
     this.sums = new Map(file.sums ?? file.seen?.sums)
     this.from = Math.min(Math.max(from || 0, 0), file.turns)
   }

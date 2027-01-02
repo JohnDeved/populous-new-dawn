@@ -45,7 +45,8 @@ interface Plays {
   words(turn?: number): string
 }
 
-export function showReplay(replay: Plays): void {
+/** `see`: also shows people where the player in this seat saw them, or nobody's. False: it cannot. */
+export function showReplay(replay: Plays, see: (seat?: number) => boolean): void {
   const box = createBox()
   const pause = addButton(box, 'Pause', () => replay.pause())
   for (const speed of SPEEDS) addButton(box, `${speed}x`, () => replay.run(speed))
@@ -68,12 +69,26 @@ export function showReplay(replay: Plays): void {
     replay.go(Number(way.value))
   })
   box.append(way)
+  const { tracks = [], plan } = replay.file
+  let seen: number | undefined
+  const nameOf = (seat: number) => plan.names?.[seat] ?? `player ${seat + 1}`
+  const eyes = tracks.map(({ seat }) => {
+    const button = addButton(box, `Lag of ${nameOf(seat)}`, () => {
+      seen = seen === seat ? undefined : seat
+      if (!see(seen)) seen = undefined
+      for (const [i, one] of eyes.entries())
+        one.style.outline = tracks[i]!.seat === seen ? '2px solid #ff40f0' : ''
+    })
+    return button
+  })
   const text = addText(box)
   document.body.append(box)
   setInterval(() => {
     if (!holds) way.value = String(replay.closed)
     pause.textContent = replay.isPaused ? 'Go on' : 'Pause'
-    const words = replay.words(holds ? Number(way.value) : undefined)
+    const time = replay.words(holds ? Number(way.value) : undefined)
+    const whose = seen === undefined ? '' : `\nPink: where ${nameOf(seen)} saw them`
+    const words = time + whose
     if (text.textContent !== words) text.textContent = words
   }, 200)
 }

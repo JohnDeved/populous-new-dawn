@@ -24,7 +24,7 @@ import type { Game, Mod } from './game.ts'
 import { Choice, choiceOf, countChosen } from './match-choice.ts'
 import { holdDeaths } from './match-deaths.ts'
 import { drawing } from './match-drawn.ts'
-import { Frames } from './match-frames.ts'
+import { type Frame, Frames } from './match-frames.ts'
 import { Glide } from './match-glide.ts'
 import { Heard, type Teller } from './match-heard.ts'
 import { MatchLog } from './match-log.ts'
@@ -241,7 +241,7 @@ export class Match {
   /** It is played once more from such a track, see match-again.ts: nothing but that says when a turn comes. */
   private told: { goal?: number | undefined } | undefined
   /** For `goTo`, see `keepFrames`. */
-  private frames: Frames | undefined
+  frames: Frames | undefined
   /** It is on its way to a turn, and the picture waits for that. */
   private seeks = false
   private readonly game: Game
@@ -550,13 +550,20 @@ export class Match {
   goTo(turn: number): boolean {
     const frame = this.frames?.before(turn)
     if (!frame || (turn >= this.turn && frame.turn <= this.certainTurn)) return false
+    this.goFrom(frame, turn, turn)
+    return true
+  }
+  /** To this turn on the screen, while so many are closed. The frame is not after either, and can be that of another page. */
+  goFrom(frame: Frame, turn: number, closed: number): void {
     frame.image.forEach(({ content }, i) => this.copies.certain.image[i]!.content.set(content))
     this.certainTurn = this.rightUntil = frame.turn
-    this.closed = turn
+    this.closed = closed
     this.out.splice(0, this.out.length, ...frame.out)
     if (this.winners) this.tells.over?.()
-    this.winners = this.took = undefined
+    this.winners = this.result = this.took = undefined
     this.redone = undefined
+    this.given = []
+    this.isCut = false
     this.shown = new Guess()
     this.shown.turn = frame.turn
     this.shown.wrong = this.seeks = true
@@ -564,8 +571,9 @@ export class Match {
     this.ticks.clear()
     this.starts.length = 0
     this.heardAt = this.now()
+    if (this.told) this.told = { goal: turn }
     while (this.seeks) this.work(Infinity, true)
-    return true
+    if (this.told) this.told = {}
   }
 
   /** From now on only a track says what happens, see match-again.ts. Whoever plays it gives the orders with `repeat`. */
