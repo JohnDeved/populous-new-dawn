@@ -34,7 +34,9 @@ import type { Health } from '../app/match/health.ts'
 import {
   forget,
   healthOf,
+  isTrack,
   keepMinute,
+  keepTrack,
   minuteOf,
   type How,
   keep,
@@ -42,6 +44,7 @@ import {
   type Lines,
   measure,
   type Person,
+  replayOf,
   type State as Stage,
   write,
 } from './records.ts'
@@ -100,6 +103,8 @@ const TOGETHER = 1000
 const [MINUTE, SOON] = [60 * SECOND, 3000]
 /** What a page says of its last minute: so often in a second, and at once. At the end comes a short one. */
 const [MINUTES, MINUTES_BURST] = [1 / 40, 4]
+/** And parts of his track: one is a minute at most, and often less than half. */
+const [TRACKS, TRACKS_BURST] = [1 / 6, 12]
 /** Letters of a text, or bytes. Lines of one room, also those that are being closed, until nobody new gets in. */
 const [LARGEST, LINES] = [2000, 64]
 /** People of a room, those who play and those who watch. There is still room for lines that are being closed. */
@@ -204,10 +209,16 @@ export default {
   },
 
   /** /match/CODE?near=PLACE and what `Match.fetch` takes. Who knows the code can come in, so it is a long one. */
-  async fetch(request: Request, env: { JOINS: RateLimit }, ctx: { exports: { Match: Namespace } }) {
+  async fetch(
+    request: Request,
+    env: Env & { JOINS: RateLimit },
+    ctx: { exports: { Match: Namespace } }
+  ) {
     const { pathname, searchParams } = new URL(request.url)
     const code = pathname.match(/^\/match\/([a-z0-9]{10,20})$/)?.[1]
     const origin = request.headers.get('Origin')
+    const replay = pathname.match(/^\/replay\/([\da-f-]{36})$/)?.[1]
+    if (replay) return answer(request, env, replay, origin ?? '')
     if (!code || request.headers.get('Upgrade') !== 'websocket')
       return new Response('Stonehead match server', { status: code ? 426 : 404 })
     if (origin && !OURS.test(origin)) return new Response('', { status: 403 })
@@ -227,6 +238,21 @@ export default {
       return new Response(null, { status: 101, webSocket: theirs } as ResponseInit)
     }
   },
+}
+
+/** A match of the records for a page of ours, see `replayOf`. */
+async function answer(
+  request: Request,
+  { JOINS, RECORDS }: Env & { JOINS: RateLimit },
+  room: string,
+  origin: string
+): Promise<Response> {
+  if (!OURS.test(origin)) return new Response('', { status: 403 })
+  const headers = { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' }
+  const from = request.headers.get('CF-Connecting-IP') ?? ''
+  if (!(await JOINS.limit({ key: from })).success) return new Response('', { status: 429, headers })
+  const found = RECORDS && (await replayOf(RECORDS, room))
+  return found ? Response.json(found, { headers }) : new Response('', { status: 404, headers })
 }
 
 /** Of somebody, for the records. `out`: the turn. */
@@ -280,6 +306,8 @@ export class Match extends DurableObject<Env> {
   /** For the records: what we know of the line of each one, by his secret id, and when he was out. */
   private readonly about = new Map<string, About>()
   private differs = 0
+  /** The number of the last part of a track. */
+  private part = 0
   /** One team is left, or a page says that it has won. The match itself only knows `decided`. */
   private isWon = false
   /** When that was, or when the last one had gone. */
@@ -609,6 +637,7 @@ export class Match extends DurableObject<Env> {
       return this.note()
     }
     if (playing && player && said.minute !== undefined) return this.keepMinute(seat, said.minute)
+    if (playing && player && said.track !== undefined) return this.keepTrack(seat, said.track)
     if (playing) return
     if ('updates' in said) this.update(id, said.updates === true)
     if (typeof said.name === 'string') this.rename(id, clean(said.name, 24))
@@ -1081,6 +1110,16 @@ export class Match extends DurableObject<Env> {
     if (!env.RECORDS || !room?.record?.began || !minute) return
     if (!this.may(`minutes of ${seat}`, 1, MINUTES, MINUTES_BURST)) return
     this.ctx.waitUntil(keepMinute(env.RECORDS, room.record.id, seat, minute).catch(() => {}))
+  }
+  private keepTrack(seat: number, track: unknown) {
+    const { room, env } = this
+    if (!env.RECORDS || !room?.record?.began || !isTrack(track)) return
+    if (!this.may(`tracks of ${seat}`, 1, TRACKS, TRACKS_BURST)) return
+    // In the order in which they come, also after a restart
+    this.part = Math.max(Date.now(), this.part + 1)
+    this.ctx.waitUntil(
+      keepTrack(env.RECORDS, room.record.id, seat, this.part, track).catch(() => {})
+    )
   }
   /** All who are here or have a seat, as the records have them. */
   private everybody(isOver = false): Person[] {

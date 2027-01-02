@@ -82,6 +82,8 @@ const BEGAN = 'match began'
 const ONCE_MORE = 'Play again!'
 /** So often the server hears how well the match runs here. */
 const HEALTH = 60_000
+/** So many parts of the track go out at once at the most. The server cuts off who sends too much. */
+const TRACKS = 3
 const UNEVEN = 'This match cannot begin. It needs two teams, and a place for each player.'
 const [NO_FILE, NO_LINE] = [
   'A file of this map is missing. Load the page again.',
@@ -176,6 +178,8 @@ export function createRoom(needs: Needs): MatchRoom {
   /** Those are the choice of the host here, and the server has not told them yet. */
   let isOwn = false
   let talk: readonly Said[] = []
+  /** Parts of the track that the server does not have yet. */
+  let tracks: string[] = []
   let draft = ''
   /** What he has said and the server has not told yet. After a break it is said again, but only once. */
   let unheard: { text: string; toTeam: boolean; again?: boolean }[] = []
@@ -568,6 +572,7 @@ export function createRoom(needs: Needs): MatchRoom {
       ticked = now()
       watched = new Watched(machineOf(navigator.userAgent, navigator.maxTouchPoints))
       toldHealth = ticked
+      tracks = []
       match = new Match(game, plan, {
         now,
         send: bytes => line?.send(bytes),
@@ -659,6 +664,9 @@ export function createRoom(needs: Needs): MatchRoom {
     const fps = watched.minute()
     // A server of before does not know it, and lets it be
     if (minute) line?.say({ minute: { ...minute, ...(fps && { fps }), about: computer() } })
+    // Without a line it waits for the next minute. After an hour in a hidden page all at once would be a flood
+    tracks.push(...(match?.track?.take() ?? []))
+    if (line?.open) for (const track of tracks.splice(0, TRACKS)) line.say({ track })
   }
 
   /** The page has left the match. The line stays for the chat, but not if the others are still playing. */
