@@ -76,20 +76,22 @@ test('what a page does while it catches up or nobody sees it is no trouble', { s
   const { late, skipped } = minute.take()!
   assert.deepEqual([late, skipped], [0, 0])
 
-  // A better guess is there, and then the page is hidden for half a minute
-  play(one, 20)
-  const first = match.turn - 1
-  const { id } = one.braves(1).at(-1)!
+  // A better guess is there, and then the page is hidden for half a minute. The next tick can have a turn or none
   const { start_x, start_y } = game.tribe(0)
   const to = ((start_x >> 8) & 0xfe) | (start_y & 0xfe00)
-  server(first - 1, other(first, 1, PICK, 0, id), other(first, 1, SEND, WALK, to))
-  game.tick({ turn: false })
-  wait(30_000)
-  game.tick({ turn: false })
-  turn()
-  turn()
-  const { wrong, away } = minute.take()!
-  assert.ok(away >= 30_000 && wrong[1]! < 1000, `${away} away, ${wrong} wrong`)
+  for (const hasTurn of [true, false]) {
+    play(one, 20)
+    minute.take()
+    const first = match.turn - 1
+    const { id } = one.braves(1).at(-1)!
+    server(first - 1, other(first, 1, PICK, 0, id), other(first, 1, SEND, WALK, to))
+    game.tick({ turn: false })
+    wait(30_000)
+    game.tick({ turn: hasTurn })
+    turn()
+    const { wrong, away } = minute.take()!
+    assert.ok(away >= 30_000 && wrong[1]! < 1000, `${away} away, ${wrong} wrong, ${hasTurn}`)
+  }
 })
 
 test('not all that a page can send is a minute', () => {

@@ -112,7 +112,6 @@ export class MinuteLog {
     const now = (this.ticked = this.now())
     if (ticked !== undefined && now - ticked > STANDS) {
       one.away += Math.round(now - ticked)
-      // Nobody has seen it meanwhile
       this.wrongSince = undefined
     }
     if (waits) one.stood++
@@ -124,6 +123,8 @@ export class MinuteLog {
   /** Whether the page knows something better than what is on the screen. It asks in each tick. */
   isWrong(on: boolean): void {
     const now = this.now()
+    // Nobody has seen it meanwhile, see `tick`. With a turn it asks before the tick counts, and without one after it
+    if (this.ticked !== undefined && now - this.ticked > STANDS) this.wrongSince = undefined
     if (on) return void (this.wrongSince ??= now)
     if (this.wrongSince === undefined) return
     this.addWrong(now - this.wrongSince)
