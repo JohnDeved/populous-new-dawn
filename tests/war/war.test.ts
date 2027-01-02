@@ -33,7 +33,7 @@ test('a match over a bad line has no faults', { skip }, async () => {
     map: 84,
     seed: 3,
     minutes: 1.2,
-    minds: [mind, mind],
+    minds: [mind, find('defender')],
     body: 'top',
     delay: [40, 120, 75],
     jitter: 25,

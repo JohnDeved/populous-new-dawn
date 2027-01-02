@@ -22,8 +22,8 @@ const [TRAP, SEA] = [
   { x: 114.5 * CELL, y: 35.5 * CELL },
   { x: 118.5 * CELL, y: 35.5 * CELL },
 ]
-/** Bits of `person.selection_flags`: chosen, and in the first group. */
-const [CHOSEN, FIRST] = [0x80, 2]
+/** Bit of `person.selection_flags`. */
+const CHOSEN = 0x80
 /** `person.order_state`: he builds. Commands of orders: he fetches wood, he builds, he attacks one target. */
 const [BUILDS, WOOD, PLAN, ATTACK] = [6, 7, 6, 28]
 /** Bit of `person.flags2`: he is in a house. */
@@ -98,63 +98,21 @@ function* works(what: string, deed: Deed): Deed<void> {
   assert.ok(yield* deed, what)
 }
 
-test('Groups, guard, patrol, a crew, a Tower and a spell that does not charge', async () => {
+test('A crew, and a spell that does not charge', async () => {
   let isDone = false
-  const hand = await play(6, (me, game) => {
-    const { home } = me.world
-    const own = () => peopleOf(game)
-    const group = () => own().filter(one => one.selection_flags & FIRST)
-    const inTower = () =>
-      own().filter(one => game.engine.call('person_in_completed_tower', one.address)).length
-    return {
-      *live() {
-        yield* me.wait(5000)
-        yield* works('store', me.store({ kind: 'brave', count: 2 }, 1))
-        assert.equal(group().length, 2)
-        yield* works('store the Shaman', me.store('shaman', 2))
-        const there = aside(home, 5, 3)
-        yield* works('guard', me.send({ group: 1 }, there, 'guard'))
-        const patrol = aside(home, -2, 5)
-        yield* works('patrol', me.send({ group: 2 }, there, { patrol }))
-
-        yield* works('build', me.build('tower', home, { kind: 'brave', count: 5 }))
-        const crew = own().filter(one => one.selection_flags & CHOSEN)
-        assert.ok(crew.length > 1 && crew.every(one => one.model === BRAVE))
-        yield* me.wait(1000)
-        assert.ok(crew.some(one => one.order_state === BUILDS))
-
-        const her = game.view('person', game.player.shaman)
-        // To the one end, to the other one, and back
-        const ends: boolean[] = []
-        while (ends.length < 3) {
-          yield* me.wait(500)
-          const isBack = apart(her, patrol) < apart(her, there)
-          if (isBack !== ends.at(-1)) ends.push(isBack)
-        }
-        while (!group().every(one => apart(one, there) < 3 * CELL)) yield* me.wait(1000)
-        yield* works('look at them', me.look({ group: 1 }))
-        assert.ok(apart(me.seen.camera, there) < 3 * CELL)
-
-        for (const isPaused of [true, false])
-          yield* works(`pause ${isPaused}`, me.pause('blast', isPaused))
-
-        let tower: Known | undefined
-        while (!tower) {
-          yield* me.look(home)
-          yield* me.wait(1000)
-          tower = [...me.seen.things.values()].find(
-            one => one.house === 'tower' && one.state === 'whole'
-          )
-        }
-        yield* works('into it', me.send({ kind: 'brave', count: 1 }, tower))
-        while (!inTower()) yield* me.wait(1000)
-        yield* works('out', me.leave(tower))
-        yield* me.wait(3000)
-        assert.equal(inTower(), 0)
-        isDone = true
-      },
-    }
-  })
+  const hand = await play(1, (me, game) => ({
+    *live() {
+      yield* me.wait(5000)
+      yield* works('build', me.build('tower', me.world.home, { kind: 'brave', count: 5 }))
+      const crew = peopleOf(game).filter(one => one.selection_flags & CHOSEN)
+      assert.ok(crew.length > 1 && crew.every(one => one.model === BRAVE))
+      yield* me.wait(1000)
+      assert.ok(crew.some(one => one.order_state === BUILDS))
+      for (const isPaused of [true, false])
+        yield* works(`pause ${isPaused}`, me.pause('blast', isPaused))
+      isDone = true
+    },
+  }))
   assert.ok(isDone, `He got no further than ${JSON.stringify(hand.count.did)}`)
   assert.deepEqual(hand.count.surprises, {})
 })
@@ -200,21 +158,22 @@ test('A Tower where he wants it and who is in it, Firewarriors apart from each o
 
         const camp = aside(home, -6, 2)
         const shooters = { kind: 'firewarrior', count: 'all' } as const
-        yield* works('store', me.store([shooters, { ...guard, from: 'idle' }], 1))
-        assert.equal(peopleOf(game).filter(one => one.selection_flags & FIRST).length, 7)
-        yield* works('all to one place', me.send({ group: 1 }, camp))
+        yield* works('all to one place', me.send([shooters, { ...guard, from: 'idle' }], camp))
+        assert.equal(peopleOf(game).filter(one => one.selection_flags & CHOSEN).length, 7)
         yield* me.wait(12_000)
         const before = cells(own(FIREWARRIOR))
         count()
-        yield* works('scatter', me.scatter(shooters))
-        yield* me.wait(3000)
+        yield* me.look(camp)
+        for (const [i, one] of own(FIREWARRIOR).slice(0, 3).entries())
+          yield* works('a place of his own', me.send({ ids: [one.id] }, aside(camp, 2 * i - 2, -3)))
+        yield* me.wait(5000)
         assert.ok(before < 4 && cells(own(FIREWARRIOR)) > before)
         yield* me.look(there)
         assert.equal(tower()!.guard?.id, id, 'the guard has left his Tower')
 
         // Not the nearest one. They stand too far away to begin a fight
         for (const far of [6, 8]) create(game, WARRIOR, aside(camp, 0, far), 1)
-        yield* me.look(camp)
+        yield* me.look(aside(camp, 0, 7))
         const enemies = () => [...me.seen.people.values()].filter(one => one.tribe === 1)
         while (enemies().length < 2) yield* me.wait(100)
         const target = nearest(enemies(), camp)[1]!
@@ -371,14 +330,11 @@ test('After a cut he holds nothing, and he goes on', async () => {
     const deeds: ((all: Me) => Deed)[] = [
       all => all.build('hut', home, crew),
       all => all.send(crew, [place(), place(), place()]),
-      all => all.send({ ...crew, from: 'idle' }, [place(), place()], 'guard'),
+      all => all.send({ ...crew, from: 'idle' }, [place(), place()]),
       all => all.cast('blast', place()),
       all => all.send(crew, place()),
-      all => all.send('shaman', place(), { patrol: place() }),
-      all => all.store([{ group: 1 }, crew], 1),
-      all => all.scatter(crew),
+      all => all.send('shaman', place()),
       all => all.look(place()),
-      all => all.look({ group: 1 }),
       all => all.pause('convert', chance() < 0.5),
     ]
     return {

@@ -7,7 +7,7 @@
  *                                         `--only race` for a slow line against a fast one
  *     node tests/war/war.ts again FILE    plays a match again and looks whether it goes the same way
  *
- * A and B are files of minds, `champion` for the last one, `old`, `idle`, or a village: `weak`, `village`, `strong`.
+ * A and B are files of minds, `champion` for the best one, `defender`, `old`, `idle`, or a village: `weak`, `village`, `strong`.
  */
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -160,12 +160,14 @@ async function explain([a = '', b = '', ...asked]: string[]): Promise<void> {
   say(await why(...names, same.map(({ path }) => path).toSorted()))
 }
 
-async function overLines([side = 'champion']: string[]): Promise<void> {
+/** Without a name the champion and the defender play each other. In a race both are as good, or the line decides less. */
+async function overLines([side]: string[]): Promise<void> {
   const { only } = given
   const all = [...LINES, ...RACES].filter(({ name }) => (only ? name === only : name !== 'race'))
   const plans = all.map(line => {
     const players = line.delay.length - (line.watchers?.length ?? 0)
-    const minds = Array<string>(players).fill(find(side))
+    const sides = line.isRace ? ['champion'] : ['champion', 'defender']
+    const minds = Array.from({ length: players }, (_, i) => find(side ?? sides[i % sides.length]!))
     return { ...line, seed: Number(given.seed), body: bodyOf(given.body), minds }
   })
   say(tellLines(await playLines(plans, Number(given.cores))))

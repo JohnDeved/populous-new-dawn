@@ -136,17 +136,14 @@ export type Some =
   | 'shaman'
   /** All fighters, and also those in Towers: they come out. The same is so for `all` of a kind. */
   | 'army'
-  | { group: number }
   | { ids: readonly number[] }
   /**
    * `from`: only those without work, or who sit in houses, or the busy ones: who walks, fights, works or stands in a
    * Tower. So whom he sends from `idle` leaves the Towers alone.
    */
   | { kind: Model; count: 1 | 2 | 5 | 'all'; from?: 'idle' | 'housed' | 'busy' }
-/** One kind after the other, all at once: a group and those who are new, and then `store` has them in it too. */
+/** One kind after the other, all at once. */
 export type Who = Some | readonly Some[]
-/** They stay there and fight who comes near, or go to and fro between there and the other place. */
-export type How = 'guard' | { patrol: Place }
 /**
  * His eyes and his hands. The hand finds the quickest way itself. It does one deed after the other, with `yield*`: who
  * steps through a deed in another way gets an error.
@@ -158,26 +155,17 @@ export interface Me {
   says: string
   wait(ms: number): Deed<void>
   /**
-   * Brings the camera there, or to a group, or opens the tab with the Braves who have no work, or the one with the
+   * Brings the camera there, or opens the tab with the Braves who have no work, or the one with the
    * spells. Whether his people have gone where he has sent them he sees only so: who finds no way stands.
    */
-  look(at: Place | 'idle' | 'spells' | { group: number }): Deed
+  look(at: Place | 'idle' | 'spells'): Deed
   /**
    * Onto a person or a house if he knows one there, else onto the ground. Those of a kind come from near the goal. An
    * own Tower takes who is sent there. Several goals, 8 at most, are done one after the other: a tree and then a plan, or
    * a school and then the place where the new soldiers gather. Who is in the school before the last order comes leaves
-   * it, so send people from farther away. `how` is for the last one.
+   * it, so send people from farther away.
    */
-  send(who: Who, to: Place | Known | readonly (Place | Known)[], how?: How): Deed
-  /** One comes out of this Tower or house. */
-  leave(house: Known): Deed
-  /**
-   * They run apart, a cell or two in any direction. Who was sent to one place stands there with up to five others in a
-   * cell, and Firewarriors who share a cell shoot less. Who is in a Tower stays. It is for a camp, and no dodge.
-   */
-  scatter(who: Who): Deed
-  /** Keeps them under a number from 1 to 6, for `{ group }`. */
-  store(who: Who, group: number): Deed
+  send(who: Who, to: Place | Known | readonly (Place | Known)[]): Deed
   cast(spell: Spell, to: Place | Known): Deed
   /**
    * On the nearest free ground, and a Tower nowhere else than within 4 cells. He tries places and quarter turns with

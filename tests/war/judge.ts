@@ -93,12 +93,13 @@ export function rules(): string {
   return (known = hash.digest('hex').slice(0, 10))
 }
 
-/** A file of a mind, `champion` for the last one, the number of one, or a name that needs no file. */
+/** A file of a mind, `champion`, `defender`, or a name that needs no file. The champion has a number for a name. */
 export function find(side: string): string {
   if (side === 'old' || side === 'idle' || side in VILLAGES || existsSync(side)) return side
   const folder = fileURLToPath(new URL('champions', import.meta.url))
-  const all = readdirSync(folder).toSorted((a, b) => Number.parseInt(a) - Number.parseInt(b))
-  const file = side === 'champion' ? all.at(-1) : all.find(one => one === `${side}.ts`)
+  const isIt = (file: string) =>
+    side === 'champion' ? /^\d/.test(file) : basename(file, '.ts') === side
+  const file = readdirSync(folder).find(isIt)
   if (!file) throw new Error(`Nobody is called ${side}`)
   return join(folder, file)
 }

@@ -7,13 +7,13 @@ A bot plays complete matches with the eyes, the camera and the hands of a person
     node tests/war/war.ts line          a list of matches over bad lines, --only NAME for one of them
     node tests/war/war.ts again FILE    plays a match again from its file
 
-A and B are a file of a mind, `champion`, `old` (the bot of the other tests), `idle`, or a computer tribe: `weak`, `village`, `strong`. All of them take `--seed`, `--cores` and `--body top` or `middling`.
+A and B are a file of a mind, `champion`, `defender`, `old` (the bot of the other tests), `idle`, or a computer tribe: `weak`, `village`, `strong`. All of them take `--seed`, `--cores` and `--body top` or `middling`.
 
 ## One brain, two grounds
 
 | File | Has |
 | --- | --- |
-| `champions/` | the minds: what to do. A mind imports `mind.ts` and nothing else, and `wall.ts` looks |
+| `champions/` | the minds: what to do. The champion has a number for a name. `defender.ts` is as strong, and has Firewarriors and Towers: the champion has none. A mind imports `mind.ts` and nothing else, and `wall.ts` looks |
 | `mind.ts` | what a mind sees and can ask for |
 | `eyes.ts`, `way.ts` | what a player knows: what was in the picture, the small map and the panel, and from where one finds the way home |
 | `hand.ts` | how he does it: one pointer, the keys and the camera of the page, at human speed and with misses |
@@ -27,6 +27,8 @@ A mind gets its pictures late, by the time in which the body reacts, and nothing
 Results, match files, faults and the champions before the last one go to `work/multiplayer/fullmatch/`, which Git does not see. To play such an old one, copy it into `tests/war/challengers/`: a mind finds `mind.ts` only from there. The same is so for the raiders `raid-early`, `siege` and `flank`, who punish a weak home. Two results count as comparable only with the same `rules` in `ledger.jsonl`: that is a hash of the hand, the eyes, the table, the judge and the committed engine.
 
 ## The table of `line`
+
+Champion and defender play each other there, so that Towers and the shots of Firewarriors are tried over bad lines too. Two defenders mostly find no winner in 25 minutes, so a race has two champions.
 
 The first part must be 0 everywhere:
 
