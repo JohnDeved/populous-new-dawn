@@ -127,8 +127,8 @@ export class LargeCard implements Card {
   }
 
   /** Its places are pixels. */
-  sheet: Card['sheet'] = (sheet, x, y, width, height, left, right, across) =>
-    this.card.sheet(sheet, x, y, width, height, left, right, across)
+  sheet: Card['sheet'] = (sheet, x, y, width, height, unitWidth, unitHeight, left, right) =>
+    this.card.sheet(sheet, x, y, width, height, unitWidth, unitHeight, left, right)
 
   picture: Card['picture'] = (number, x, y, width, height, opacity, tint) => {
     const { card, zoom, wide } = this

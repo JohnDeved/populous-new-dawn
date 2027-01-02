@@ -762,7 +762,7 @@ Lay everything out in whole units with the integer formulas of this page, then m
 | Loading, credits | black, centred |
 | Safe areas, touch | With fingers on a small window what a mission has over the world is larger, and in a low one the panel stands in two columns: `controls.md`, 8.1. Buttons react 14 CSS pixels around their picture; pictures do not grow |
 
-**Crisp drawing.** Pixels stay pixels. At a whole scale: nearest neighbour. At other values: enlarge to the next whole step with nearest neighbour, then reduce with averaging. Pure nearest neighbour at 2.25 makes strokes of 2 and 3 pixels and looks broken, most of all in f4. A smoother option (redrawn letters at 4x with the same outline, gradient and shadow) can come later as a graphics pack; it must keep the glyph widths.
+**Crisp drawing.** Pixels stay pixels. At a whole scale: nearest neighbour. At other values: enlarge to the next whole step with nearest neighbour, then reduce with averaging. The step counts from the size of the element itself, so View above 100 % makes nothing softer. Pure nearest neighbour at 2.25 makes strokes of 2 and 3 pixels and looks broken, most of all in f4. A smoother option (redrawn letters at 4x with the same outline, gradient and shadow) can come later as a graphics pack; it must keep the glyph widths.
 
 **Mods.** Every element has a name (`panel.spells`, `messageBox`, `tooltip`, `status`). A mod hooks its layout with `layout.hook(name, ...)` and changes, adds or removes items, or adds an element with `layout.add`. A hook gets copies of our items in every tick, so it may change them in place. Pictures and tables are read from files and memory each time, so a mod changes them there.
 

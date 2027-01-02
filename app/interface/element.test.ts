@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Card } from '../parts.ts'
-import { screenOf } from '../screen.ts'
+import { enlarged, panelOf, screenOf } from '../screen.ts'
 import { Element, type View } from './element.ts'
 import { area, type Item } from './items.ts'
 
@@ -37,6 +37,30 @@ test('sheets that stand still meet at a whole pixel, and a moving one keeps its 
   show(element, [red(0, 11), red(12, 10, { glide: 'one' }), red(21, 10)])
   assert.equal(seen(element, 0.5)[1]!.x, Math.round(11.5 * 2.25))
   assert.equal(seen(element, 0.5)[1]!.width, 23)
+})
+
+test('a unit has as many hard pixels as its size allows, also where more of the world is seen', () => {
+  const window = { width: 1920, height: 1080, ratio: 1, wide: true }
+  for (const far of [1, 1.5, 2.25]) {
+    const own = enlarged(screenOf(window, { seen: far }))
+    for (const [on, unit] of [
+      [own, [3, 3]],
+      [panelOf(own), [3, 3]],
+      [enlarged(screenOf({ ...window, width: 2560, height: 1440 }, { seen: far })), [3, 3]],
+      [
+        panelOf(enlarged(screenOf({ ...window, width: 2560, height: 1440 }, { seen: far }))),
+        [4, 3],
+      ],
+    ] as const) {
+      const element = new Element('test', complain)
+      element.show([red(0, 10)], false, on)
+      const units: unknown[][] = []
+      const sheet: Card['sheet'] = (...given) => void units.push(given.slice(5, 7))
+      const view = { screen: on, moment: { tickPart: 1, turnPart: 1 } } as unknown as View
+      element.draw(view, { sheet } as Card)
+      assert.deepEqual(units, [unit])
+    }
+  }
 })
 
 test('what glides goes on evenly when a tick comes early', () => {
