@@ -3,7 +3,9 @@
  * app/interface/menus/menus.ts paints them, but over any picture and without the glow at the pointer.
  */
 import type { Drawn, MenuArt } from '../../parts.ts'
+import { isUsed } from '../parts/art.ts'
 import { fontOf } from '../parts/font.ts'
+import { drawLetters } from '../parts/letters.ts'
 
 /** Names of the letters in CSS. */
 const FONTS = {
@@ -37,7 +39,10 @@ function canvasOf({ width, height, pixels }: Drawn): HTMLCanvasElement {
 export function dressMenu({ letters, shadows, wall }: MenuArt): Dress {
   for (const [state, name] of Object.entries(FONTS)) {
     if (document.fonts.check(`16px '${name}'`) && hasFont(name)) continue
-    document.fonts.add(new FontFace(name, fontOf(name, letters[state as keyof typeof FONTS])))
+    const own = letters[state as keyof typeof FONTS]
+    const face = new FontFace(name, fontOf(name, own))
+    document.fonts.add(face)
+    void face.loaded.then(() => (isUsed(name) ? undefined : drawLetters({ [name]: own })))
   }
   return {
     shadows: shadows.map(canvasOf),

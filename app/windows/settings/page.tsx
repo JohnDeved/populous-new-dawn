@@ -1,7 +1,6 @@
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react'
 import type { KeyPress, KeyRow, KeySets, Mods, OwnKeys, Setting, Settings } from '../../parts.ts'
 import { ModList } from '../mods/page.tsx'
-import { hasPlainLetters } from '../parts/art.ts'
 import { presetOf, type Presets, setPreset } from './presets.ts'
 import {
   Button,
@@ -38,10 +37,6 @@ interface Given {
   /** Opens the window for a report. */
   onReport?: (() => void) | undefined
 }
-
-/** Why all is in the letters of the browser. */
-const PLAIN_LETTERS =
-  'Your browser does not let this page use the letters of the game. In Firefox it is in Settings, Fonts, Advanced: "Allow pages to choose their own fonts". An add-on can do it too.'
 
 /** The page that was open last. */
 let last = PAGES[0]!
@@ -87,7 +82,6 @@ export function SettingsPage(given: Given) {
     <Window place={beside ? 'left' : 'middle'} onClose={onClose}>
       <Tabs pages={pages} open={page} onOpen={open} />
       <List key={page}>
-        {page === GAME && hasPlainLetters() && <Text small>{PLAIN_LETTERS}</Text>}
         {page === GRAPHICS && <Look {...{ settings, presets }} />}
         {page === CONTROLS && ownKeys.sets && <Habit {...{ settings }} sets={ownKeys.sets} />}
         {page === MODS && <ModList {...{ mods }} />}
