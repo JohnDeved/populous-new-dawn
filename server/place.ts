@@ -1,4 +1,5 @@
 /** A place for the match server without a network: lines, storage and time are stand-ins. For tests. */
+import assert from 'node:assert/strict'
 import { registerHooks } from 'node:module'
 import { mock } from 'node:test'
 import type { Database, Line, Namespace, State } from 'cloudflare:workers'
@@ -108,6 +109,14 @@ export async function ask(
   const answer = await worker.fetch(request as Request, env, { exports: { Match: matches } })
   const { status, webSocket } = answer as Response & { webSocket?: Socket }
   return { status, near, said: webSocket?.got }
+}
+
+/** Asks the Worker for a match of the records, as a page does. */
+export async function askReplay(RECORDS: Database, room: string, Origin: string, success = true) {
+  const env = { RECORDS, JOINS: { limit: async () => ({ success }) } }
+  const request = { url: `https://x/replay/${room}`, headers: new Headers({ Origin }) }
+  const nowhere = { getByName: () => assert.fail('it needs no object') }
+  return worker.fetch(request as Request, env, { exports: { Match: nowhere } })
 }
 
 /** One place in the cloud. `restart` ends the object and its lines, and keeps what is safe. */

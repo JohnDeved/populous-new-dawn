@@ -32,6 +32,7 @@ import { createReports, reportStart } from './developer/report.ts'
 import { SpeedTest } from './developer/speedtest.ts'
 import { chosen } from './developer/stations.ts'
 import { createState } from './developer/state.ts'
+import { loadKept } from './developer/kept.ts'
 import { loadWatched, Watch } from './developer/watch.ts'
 import { createFiles } from './files/files.ts'
 import { createLine, NotLoaded, readAll, readJson } from './files/line.ts'
@@ -127,7 +128,10 @@ async function start() {
   const scene = address.get('scene')
   const watched = address.get('watch')
   const content = watched ? await loadWatched(watched) : undefined
-  const match = content && (await readMatch(watched!, content))
+  const kept = address.get('replay')
+  const match = kept ? await loadKept(kept) : content && (await readMatch(watched!, content))
+  // Another page comes that has the version of that match
+  if (kept && !match) return
   const replay = match && new Replay(match, Number(address.get('from')))
   const recording = content && !match ? await unpack(content) : undefined
   /** So many more people, see `createCrowd`. */
@@ -236,7 +240,8 @@ async function start() {
     set(known ? known[0] : range ? Number(wanted[name]) : wanted[name] === 'true')
   }
   const forMods = address.get('mods')
-  const plain = Boolean(scene ?? watched) || ['exact', 'speedtest'].some(one => address.has(one))
+  const plain =
+    Boolean(scene ?? watched ?? kept) || ['exact', 'speedtest'].some(one => address.has(one))
   /** Code of the room for a match, or `new` for a new one. */
   const link = replay ? ROOM : (address.get('match') ?? '')
   const mods = createMods({

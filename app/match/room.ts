@@ -657,6 +657,8 @@ export function createRoom(needs: Needs): MatchRoom {
     const fps = watched.minute()
     // A server of before does not know it, and lets it be
     if (minute) line?.say({ minute: { ...minute, ...(fps && { fps }), about: computer() } })
+    // Without a line it waits for the next minute
+    if (line?.open) for (const track of match?.track?.take() ?? []) line.say({ track })
   }
 
   /** The page has left the match. The line stays for the chat, but not if the others are still playing. */

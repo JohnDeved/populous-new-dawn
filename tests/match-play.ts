@@ -231,6 +231,8 @@ export interface Result {
   people: number
   did: Bot['did']
   seconds: number
+  /** All orders with their turn and seat, as they have come to the server. */
+  came: number[][]
 }
 
 /** `watch` gets each match as it begins. */
@@ -475,6 +477,10 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
   const left = pages.filter(page => !page.gone)
   const turns = left.map(({ match }) => match!.certainTurn)
   assert.ok(Math.max(...turns) - Math.min(...turns) < 12, `turns ${turns}`)
+  const came = place.match['log'].map(record => {
+    const turn = new DataView(record.buffer, record.byteOffset).getUint32(0, true)
+    return [turn, ...record.subarray(4)]
+  })
   // It ends, and the bots say what they did
   for (const page of pages) page.gone = true
   place.restart()
@@ -514,6 +520,7 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
     },
     ticks: [at(0.5), at(0.99), ...ticks.slice(-3)],
     did,
+    came,
     seconds: (realTime() - began) / 1000,
   }
 }

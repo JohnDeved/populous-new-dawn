@@ -4,7 +4,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { test } from 'node:test'
 import { gunzipSync } from 'node:zlib'
 import type { Database, Statement } from 'cloudflare:workers'
-import { pass, Place, type Page } from './place.ts'
+import { fileOfKept, type Kept } from '../bridge/match-kept.ts'
+import { askReplay, pass, Place, type Page } from './place.ts'
 import { forget } from './records.ts'
 
 function records() {
@@ -17,14 +18,14 @@ function records() {
         run: () =>
           sqlite
             .prepare(query)
-            .run(...values.map(one => (one instanceof ArrayBuffer ? new Uint8Array(one) : one))),
+            .all(...values.map(one => (one instanceof ArrayBuffer ? new Uint8Array(one) : one))),
       })
       return made([])
     },
-    async batch(all) {
+    async batch<Row>(all: Statement[]) {
       batches++
       if (broken) throw new Error('D1_ERROR: daily limit')
-      for (const one of all) (one as unknown as { run(): void }).run()
+      return all.map(one => ({ results: (one as unknown as { run(): Row[] }).run() }))
     },
   }
   const all = (query: string) =>
@@ -38,6 +39,7 @@ function records() {
     people: () => all('SELECT * FROM people ORDER BY name'),
     replays: () => all('SELECT * FROM replays'),
     minutes: () => all('SELECT * FROM minutes ORDER BY seat, turn'),
+    tracks: () => all('SELECT * FROM tracks ORDER BY seat, part'),
     get batches() {
       return batches
     },
@@ -194,9 +196,58 @@ test('of each minute it keeps what a player saw, and nothing but numbers', () =>
   assert.equal(kept.minutes().filter(({ turn }) => (turn as number) >= 1000).length, 10)
 })
 
+/** Turn and seat of each. */
+const turns = (orders: number[][]) => orders.map(([turn, seat]) => [turn, seat])
+
+test('who has the link of a match gets all of it, with what each player saw', async () => {
+  const kept = records()
+  const place = new Place(kept.db)
+  const { a, b } = begin(place)
+  const watcher = place.join('eve')
+  b.order(0x57, 20)
+  a.order(0x58, 10)
+  const parts = ['AAAA', 'AQID', 'AQI=']
+  for (const track of parts) b.say({ track })
+  a.say({ track: 'BBBB' })
+  watcher.say({ track: 'CCCC' })
+  for (const wrong of ['a', 'no base 64', 5, null, 'A'.repeat(1950)]) a.say({ track: wrong })
+  a.say({ minute: { turn: 1, trip: [], quiet: [], ahead: [], wrong: [0, 0], worst: [] } })
+  answer(5, a, b)
+  a.say({ health: { on: 'Firefox 146, Windows', behind: 0, errors: 0, result: 'won' } })
+  await packs(place)
+  const [room] = kept.rooms()
+  const ours = 'https://stonehead.app'
+  const get = (id: unknown, from = ours, success = true) =>
+    askReplay(kept.db, `${id}`, from, success)
+  const found = await get(room!.id)
+  assert.deepEqual([found.status, found.headers.get('Access-Control-Allow-Origin')], [200, ours])
+  const file = await fileOfKept((await found.json()) as Kept)
+  assert.deepEqual(
+    file.tracks!.map(({ seat, parts: all }) => [seat, ...all]),
+    [
+      [0, 'BBBB'],
+      [1, ...parts],
+    ]
+  )
+  assert.deepEqual(turns(file.came!), [
+    [20, 1],
+    [10, 0],
+  ])
+  assert.deepEqual(turns(file.orders), turns(file.came!).toReversed())
+  assert.deepEqual([file.plan.names!.slice(0, 2), file.minutes!.length], [['ann', 'bob'], 1])
+  assert.equal((await get(crypto.randomUUID())).status, 404)
+  assert.equal((await get(room!.id, 'https://example.com')).status, 403)
+  assert.equal((await get(room!.id, ours, false)).status, 429)
+  // Nobody can fill the records
+  for (let i = 0; i < 50; i++) b.say({ track: 'AAAA' })
+  assert.ok(kept.tracks().length < 16)
+})
+
 test('after 30 days it is gone', async () => {
   const kept = records()
-  begin(new Place(kept.db)).a.say({ minute: { turn: 1 } })
+  const { a } = begin(new Place(kept.db))
+  a.say({ minute: { turn: 1 } })
+  a.say({ track: 'AAAA' })
   pass(3000)
   await forget(kept.db)
   assert.equal(kept.rooms().length, 1)
@@ -204,7 +255,7 @@ test('after 30 days it is gone', async () => {
   Date.now = () => now() + 31 * 24 * 3600 * 1000
   await forget(kept.db)
   Date.now = now
-  assert.deepEqual([kept.rooms(), kept.people(), kept.minutes()], [[], [], []])
+  assert.deepEqual([kept.rooms(), kept.people(), kept.minutes(), kept.tracks()], [[], [], [], []])
 })
 
 test('it says how each one has ended, and how well it ran there', () => {

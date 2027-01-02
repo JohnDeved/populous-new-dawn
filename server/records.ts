@@ -20,6 +20,8 @@ const TABLES = [
    plan TEXT NOT NULL, orders BLOB NOT NULL, sums BLOB NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS minutes (room TEXT NOT NULL, seat INTEGER NOT NULL, turn INTEGER NOT NULL,
    seen TEXT NOT NULL, PRIMARY KEY (room, seat, turn)) WITHOUT ROWID`,
+  `CREATE TABLE IF NOT EXISTS tracks (room TEXT NOT NULL, seat INTEGER NOT NULL, part INTEGER NOT NULL,
+   track TEXT NOT NULL, PRIMARY KEY (room, seat, part)) WITHOUT ROWID`,
 ]
 
 /** `waits`: nobody has started. `plays`. `over`: one team is left. `left`: all have gone before that, or before a start. */
@@ -207,6 +209,42 @@ export async function keepMinute(
       .bind(room, seat, one.turn, JSON.stringify(one)),
   ])
 }
+/** A part of when all came on his screen, see bridge/match-track.ts. Nobody here reads it. */
+export const isTrack = (said: unknown): said is string =>
+  typeof said === 'string' && /^[A-Za-z\d+/]{2,1900}={0,2}$/.test(said)
+export async function keepTrack(
+  db: Database,
+  room: string,
+  seat: number,
+  part: number,
+  track: string
+): Promise<void> {
+  await db.batch([
+    ...TABLES.map(table => db.prepare(table)),
+    db
+      .prepare('INSERT OR IGNORE INTO tracks VALUES (?1, ?2, ?3, ?4)')
+      .bind(room, seat, part, track),
+  ])
+}
+
+/**
+ * A match for who has its link, as bridge/match-kept.ts reads it. The name of a room in the records is made by chance, and
+ * only the owner has it. Nothing is unpacked here: the free plan has 10 milliseconds for an answer.
+ */
+export async function replayOf(db: Database, room: string): Promise<object | undefined> {
+  const [found, minutes, tracks] = await db.batch<Record<string, unknown>>([
+    db
+      .prepare(
+        'SELECT turns, time, plan, hex(orders) AS orders, hex(sums) AS sums FROM replays WHERE room = ?1'
+      )
+      .bind(room),
+    db.prepare('SELECT seat, seen FROM minutes WHERE room = ?1 ORDER BY seat, turn').bind(room),
+    db.prepare('SELECT seat, track FROM tracks WHERE room = ?1 ORDER BY seat, part').bind(room),
+  ])
+  const [replay] = found!.results
+  return replay && { ...replay, minutes: minutes!.results, tracks: tracks!.results }
+}
+
 /** Once a day. */
 export async function forget(db: Database): Promise<void> {
   const before = Date.now() - KEPT
@@ -220,6 +258,9 @@ export async function forget(db: Database): Promise<void> {
       .bind(before),
     db
       .prepare('DELETE FROM minutes WHERE room IN (SELECT id FROM rooms WHERE made < ?1)')
+      .bind(before),
+    db
+      .prepare('DELETE FROM tracks WHERE room IN (SELECT id FROM rooms WHERE made < ?1)')
       .bind(before),
     db.prepare('DELETE FROM rooms WHERE made < ?1').bind(before),
   ])
