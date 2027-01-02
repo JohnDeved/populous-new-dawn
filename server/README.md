@@ -161,7 +161,7 @@ Who plays, and who has played? `records.ts` writes it into a D1 database, `stone
 - **Somebody says that a match was bad.** First `minutes ID`. The list of matches has the worst of it: `moved`, `stood` and `hole`. What the words mean:
   - Many people moved and a high `ahead`: he was far away, and the others gave many orders. Holes in the line make it worse.
   - `wrong` for longer than half a second at once: his computer does not get done with the better guess. Look at what a turn takes.
-  - `ms away`: he looked at another window, or the computer stood still. Nothing else in that time counts.
+  - `ms away`, or `one picture` with many milliseconds: he looked at another window, or his computer stood still. Afterwards the turns run fast for a moment. Once in a match that is nothing, and often it is his computer. Nothing else in that time counts.
   - The picture stood and then went many turns at once: to him everybody was suddenly elsewhere. A hole in the line of more than three seconds does that, or a line that was gone. With holes up to three seconds and a picture that stood all the same, something is wrong with us.
   - Orders sent again: they were lost with a line, and the next one took them.
   - Nothing of all that: it is how things are drawn. Play the match on the page then.
