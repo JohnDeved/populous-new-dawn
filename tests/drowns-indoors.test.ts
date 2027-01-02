@@ -10,11 +10,9 @@ import { Game } from '../bridge/game.ts'
 import { IMPROVED } from '../bridge/situation.ts'
 import { packedFiles } from './packs.ts'
 
-/** Mission with a school of Blue. */
 const MISSION = 5
-/** Classes of objects, and models. */
-const [PERSON, BUILDING] = [1, 2]
-const [WARRIOR, SCHOOL] = [3, 5]
+/** Class of people. */
+const PERSON = 1
 /** `person.state` */
 const DROWNS = 2
 /** Bits of `flags2`: in the list of a cell, and inside a building. */
@@ -29,16 +27,16 @@ async function drowns(isImproved: boolean) {
   const { engine, globals } = game
   if (isImproved) globals.session_flags_2 |= IMPROVED
   else globals.session_flags_2 &= ~IMPROVED
-  const first = (kind: number, wanted: number) => {
+  /** Somebody in a hut. In a school or a tower people are seen, and stay in the list of the cell. */
+  const inHut = () => {
     let found = 0
-    game.each(({ model, tribe, address }) => {
-      if (!tribe && model === wanted) found ||= address
-    }, kind)
+    game.each(({ flags2, address }) => {
+      if ((flags2 & (IN_CELL | INSIDE)) === INSIDE) found ||= address
+    }, PERSON)
     return found
   }
-  const person = game.view('person', first(PERSON, WARRIOR))
-  engine.call('enter_building', person.address, first(BUILDING, SCHOOL))
-  assert.equal(person.flags2 & (IN_CELL | INSIDE), INSIDE, 'he is inside, and in no cell')
+  while (!inHut() && game.state.turn < 500) game.turn()
+  const person = game.view('person', inHut())
   // Water, without changing the land
   const water = game.hooks.add('person_is_drowning', { replace: () => 1 })
   engine.call('update_person_health', person.address)
