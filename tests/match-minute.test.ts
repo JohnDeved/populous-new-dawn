@@ -92,6 +92,20 @@ test('what a page does while it catches up or nobody sees it is no trouble', { s
     const { wrong, away } = minute.take()!
     assert.ok(away >= 30_000 && wrong[1]! < 1000, `${away} away, ${wrong} wrong, ${hasTurn}`)
   }
+
+  // The better guess comes in the last turn before the sleep, and the first tick after it has a turn
+  play(one, 20)
+  minute.take()
+  const first = match.turn - 1
+  const { id } = one.braves(1).at(-1)!
+  server(first - 1, other(first, 1, PICK, 0, id), other(first, 1, SEND, WALK, to))
+  game.tick({ turn: false })
+  turn()
+  wait(30_000)
+  turn()
+  turn()
+  const { wrong, corrected } = minute.take()!
+  assert.ok(corrected > 0 && wrong[1]! < 1000, `${wrong} wrong`)
 })
 
 test('not all that a page can send is a minute', () => {

@@ -124,6 +124,8 @@ export class MinuteLog {
   /** Whether the page knows something better than what is on the screen. It asks in each tick. */
   isWrong(on: boolean): void {
     const now = this.now()
+    // After a sleep `work` can ask before `tick` has seen it
+    if (this.ticked !== undefined && now - this.ticked > STANDS) this.wrongSince = undefined
     if (on) return void (this.wrongSince ??= now)
     if (this.wrongSince === undefined) return
     this.addWrong(now - this.wrongSince)
