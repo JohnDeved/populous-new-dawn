@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { firstFile, keysOf, readFile, setKeys, writeFile } from '../app/controls/key-file.ts'
 import { isBuilt, isPacked } from '../bridge/built.ts'
+import { STATISTICS_OPEN } from '../bridge/situation.ts'
 import { connect } from './connect.ts'
 import { begin } from './first.ts'
 
@@ -33,6 +34,8 @@ const moreOf = (held: number) => ({
 async function mission(kept?: ReadonlyMap<string, string | null>) {
   const game = await begin()
   const { page, controls } = connect(game, undefined, undefined, kept)
+  const button = (kind: 'mousedown' | 'mouseup', number: number, more = {}) =>
+    page.fire(kind, { button: number, ...NONE, ...more })
   game.engine.call('set_up_menus')
   const { ownKeys } = controls
   const { player } = game
@@ -69,6 +72,7 @@ async function mission(kept?: ReadonlyMap<string, string | null>) {
     sets: ownKeys.sets!,
     tick,
     fire,
+    button,
     does,
     prevented,
     give: (name: string, code: string, more = {}, second = false) =>
@@ -496,5 +500,34 @@ test(
       assert.equal(ownKeys.press(event(code)), was)
       ownKeys.reset()
     }
+  }
+)
+
+test(
+  'a button at the side of the mouse closes the statistics, and can be for the camera too',
+  { skip },
+  async () => {
+    const { give, fire, button, does, tick, game } = await mission()
+    const isOpen = () => Boolean(game.globals.level_flags_1 & STATISTICS_OPEN)
+    fire('keydown', 'KeyI')
+    tick(3)
+    fire('keyup', 'KeyI')
+    tick(3)
+    assert.ok(isOpen())
+    button('mousedown', 3)
+    tick(3)
+    button('mouseup', 3)
+    tick(3)
+    assert.ok(!isOpen())
+    // First the button, which fills the screen alone, and then Ctrl
+    assert.ok(give('Full screen', 'Mouse4'))
+    assert.ok(give('Turn right', 'Mouse4', CTRL))
+    button('mousedown', 3)
+    assert.equal(does(), '')
+    fire('keydown', ctrl, CTRL)
+    assert.match(does(), /^turns/)
+    button('mouseup', 3, CTRL)
+    fire('keyup', ctrl)
+    assert.equal(does(), '')
   }
 )

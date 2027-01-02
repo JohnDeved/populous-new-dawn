@@ -708,8 +708,10 @@ export function createControls(
       // The browser would go back a page
       event.preventDefault()
       if (isOnPage(event) || keys.types) return
-      if (asksForFull(key)) toggleFull()
-      else if (!isMenuOpen(game))
+      if (asksForFull(key)) {
+        toggleFull()
+        steer(key, { down: key.code })
+      } else if (!isMenuOpen(game))
         press({ ...key, target, timeStamp: event.timeStamp, repeat: false, preventDefault() {} })
       return
     }

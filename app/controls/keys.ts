@@ -351,8 +351,9 @@ export class Keys {
     const way = this.moves.at(place, held) ?? this.moves.at(place)
     const moves = !this.types && way !== undefined
     const found = moves ? undefined : this.find(place, typed.toLowerCase())
-    // The engine hears of what it does not know only if something is on it
-    const isUnused = place in BUTTONS && !this.ofGame.includes(found!)
+    // The engine hears of a key that it does not know only if something is on it. A button closes the statistics
+    const isButton = place.startsWith('Mouse')
+    const isUnused = place in BUTTONS && !isButton && !this.ofGame.includes(found!)
     const known = this.cheat(place) ?? (isUnused ? undefined : found)
     const code = known ?? (ends ? TAB : undefined)
     if (code !== undefined) this.down.set(place, code)

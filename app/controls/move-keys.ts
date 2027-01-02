@@ -35,7 +35,7 @@ type Chosen = Partial<Record<string, Key>>
 const NONE: Key = ['', '']
 
 const nameOf = (place: string, typed = '') =>
-  typed.length === 1 && typed !== ' ' && !place.startsWith('Numpad')
+  typed.length === 1 && typed !== ' ' && !/^(Numpad|Intl)/.test(place)
     ? typed.toUpperCase()
     : place.replace(/^(Key|Digit)/, '')
 
