@@ -41,7 +41,8 @@ const ENOUGH = 10
 const PATIENCE = 10
 /** After so many seconds without a new picture something else should move. */
 const LATE = 0.7
-/** The intro is black for its first 11 seconds. After so many milliseconds the page says how to go on. */
+/** The story is black for its first 11 seconds. After so many milliseconds the page says how to go on. */
+const INTRO: FilmName = 'p3intro1'
 const TELLS = 1000
 /** A picture with a brighter colour than this can be seen, of 255. */
 const DARK = 24
@@ -70,18 +71,19 @@ const STYLE = {
   film: 'position: fixed; inset: 0; z-index: 100; background: #000; cursor: none; touch-action: none',
   // As wide as 640 x 480 fits into the window. The height comes from the picture
   canvas: 'position: absolute; inset: 0; margin: auto; width: min(100vw, 400vh / 3); height: auto',
-  // As #message of start.css, which covers it if there is something to say
-  hint: 'position: absolute; inset: auto 0 14%; text-align: center; font: 17px/1.5 Georgia, serif; color: #ddd; opacity: 0; transition: opacity 0.6s',
+  // Where #message of start.css is, which covers it if there is something to say
+  hint: 'position: absolute; inset: auto 0 14%; margin: auto; opacity: 0; transition: opacity 0.6s',
 }
 
 /**
  * `filesOf` gives the addresses of a film's files, which together are the film. `skips` says that one
- * is better left out.
+ * is better left out. `hintOf` makes the words that say how to skip one.
  */
 export function createFilms(
   game: Game,
   filesOf: (name: string) => Promise<string[]>,
-  skips: (name: string) => boolean = () => false
+  skips: (name: string) => boolean = () => false,
+  hintOf?: () => HTMLElement
 ): Films {
   const news: News = { loads: false, waits: false }
   let playing = 0
@@ -92,7 +94,7 @@ export function createFilms(
     playing++
     game.events.tell('stop_music')
     last = last
-      .then(() => show(filesOf(name), news))
+      .then(() => show(filesOf(name), news, name === INTRO ? hintOf?.() : undefined))
       .catch((error: unknown) => game.complain(error, `film ${name}`))
       .finally(() => playing--)
     return last
@@ -119,21 +121,20 @@ export function createFilms(
 }
 
 /** Plays a film to its end, or until somebody has enough. */
-async function show(files: Promise<string[]>, news: News): Promise<void> {
+async function show(files: Promise<string[]>, news: News, hint?: HTMLElement): Promise<void> {
   news.loads = news.waits = true
   const film = document.createElement('div')
   film.style.cssText = STYLE.film
-  const hint = document.createElement('div')
-  hint.style.cssText = STYLE.hint
-  hint.textContent = matchMedia('(pointer: coarse)').matches
-    ? 'Tap to skip the film'
-    : 'Press any key to skip the film'
-  film.append(hint)
+  if (hint) {
+    hint.style.cssText += STYLE.hint
+    film.append(hint)
+  }
   document.body.append(film)
-  const tells = setTimeout(() => (hint.style.opacity = '1'), TELLS)
+  const light = (opacity: string) => hint && (hint.style.opacity = opacity)
+  const tells = setTimeout(light, TELLS, '1')
   const seen = () => {
     clearTimeout(tells)
-    hint.style.opacity = '0'
+    light('0')
   }
   const ended = Promise.withResolvers<void>()
   const forget = listen(ended.resolve)

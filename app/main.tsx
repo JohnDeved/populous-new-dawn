@@ -39,6 +39,7 @@ import { createFlow } from './flow.ts'
 import { besideBars, placeFrame, setFrame } from './frame.ts'
 import { offer } from './full-screen.ts'
 import { createFilms, type Films } from './interface/film/films.ts'
+import { skipHint } from './interface/film/hint.ts'
 import { createInterface } from './interface/interface.ts'
 import { absent } from './late.ts'
 import { createMods, dropMods } from './mods/mods.ts'
@@ -198,7 +199,8 @@ async function start() {
       const packs = new URL(`${import.meta.env.BASE_URL}packs/`, document.baseURI)
       return (await files.film(name)).map(file => new URL(file, packs).href)
     },
-    name => name === LOGO && line.speed < LOGO_NEEDS
+    name => name === LOGO && line.speed < LOGO_NEEDS,
+    () => skipHint(game)
   ))
   const needed = Object.entries({ picture, interface: interfaces, controls })
   const parts = needed.map(([name, part]) => careful(part, name, complain, true))
