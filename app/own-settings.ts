@@ -236,6 +236,7 @@ export interface Wishes {
     | 'turnSpeed'
     | 'turnsFaster'
     | 'doubleClick'
+    | 'wheelMoves'
     | 'wheelZooms'
   >
   sound: Pick<Sound, 'behind'>
@@ -358,7 +359,7 @@ export function addSettings(wishes: Wishes): Part {
     page: 'Controls',
     group: 'Camera',
     label: 'Drag speed',
-    hint: 'How far the view goes while you hold the mouse wheel down and move.',
+    hint: 'How far the view goes while you hold the mouse wheel down.',
     ...SPEED,
     set: value => void (controls.dragSpeed = value),
   })
@@ -402,9 +403,24 @@ export function addSettings(wishes: Wishes): Part {
     page: 'Controls',
     group: 'Mouse',
     label: 'Zoom with the wheel',
-    hint: 'In the original the wheel does nothing. Holding it down still moves the view.',
+    hint: 'In the original the wheel does nothing. Holding it down works all the same.',
     standard: true,
     set: (value: boolean) => void (controls.wheelZooms = value),
+  })
+  settings.add({
+    name: 'wheel moves',
+    page: 'Controls',
+    group: 'Mouse',
+    label: 'Hold the wheel to',
+    hint: 'Move is as in the original: near the lower edge of the screen it turns the view.',
+    choices: [
+      [false, 'Turn'],
+      [true, 'Move'],
+    ],
+    standard: false,
+    set: value => void (controls.wheelMoves = value),
+    // The original camera always moves
+    shown: value => value('2d-hd') !== 'off' && !value('original camera'),
   })
   settings.add({
     name: 'touch size',

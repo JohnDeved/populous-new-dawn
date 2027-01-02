@@ -72,7 +72,8 @@ Movement is a set of bits per picture: 1 forward, 2 back, 4 left, 8 right, 16 tu
 - A press does nothing in the world view, with Shift, Ctrl or Alt held, and on the control panel (run). Other buttons that are held do not matter: it starts beside them, and its own release ends it (run). In a browser that needs `mousedown` and `mouseup`, because there is only one `pointerdown` for all buttons together.
 - **Pixels are pixels of the 640 x 480 picture.** Divide the pointer movement by (view height / 480), or a 4K screen flies four times as fast.
 - **More of the world, more way:** the original counts the pixels of its own resolution, so at 800 x 600 a drag over the whole screen goes 1.25 times as far. So do our units, which are as much smaller, and we multiply by the setting Drag speed.
-- While the button holds the original's camera the wheel does nothing. It is easily turned by the finger that holds it.
+- **With the free camera of 2D-HD** the button turns and tilts the view wherever it goes down. "Hold the wheel to: Move" on the page Controls gives it the two parts of the original there too.
+- While the button moves the land the wheel does nothing. It is easily turned by the finger that holds it.
 - Per picture: `step = movement * 12 * (1 + k)`. For the glide use the sum of the last 25 ms, not of the last picture, because mice report less often than 144 times per second (`Glide.drag`).
 
 ### 2.4 Flights

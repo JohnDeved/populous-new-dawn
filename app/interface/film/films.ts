@@ -41,6 +41,10 @@ const ENOUGH = 10
 const PATIENCE = 10
 /** After so many seconds without a new picture something else should move. */
 const LATE = 0.7
+/** The intro is black for its first 11 seconds. After so many of them the page says how to go on. */
+const TELLS = 1
+/** A picture with a brighter colour than this can be seen, of 255. */
+const DARK = 24
 /** The film goes on so many seconds after its next sound has come at last. */
 const SOON = 0.1
 /** A slow page counts as standing still, in seconds. */
@@ -66,6 +70,8 @@ const STYLE = {
   film: 'position: fixed; inset: 0; z-index: 100; background: #000; cursor: none; touch-action: none',
   // As wide as 640 x 480 fits into the window. The height comes from the picture
   canvas: 'position: absolute; inset: 0; margin: auto; width: min(100vw, 400vh / 3); height: auto',
+  // As #message of start.css, which covers it if there is something to say
+  hint: 'position: absolute; inset: auto 0 14%; text-align: center; font: 17px/1.5 Georgia, serif; color: #ddd; opacity: 0; transition: opacity 0.6s',
 }
 
 /**
@@ -187,6 +193,9 @@ class Run {
   over = false
   readonly volume: GainNode
   private readonly canvas = document.createElement('canvas')
+  private readonly hint = document.createElement('div')
+  /** Nothing of the film can be seen yet, for so many seconds. Then undefined. */
+  private dark: number | undefined = 0
   private readonly paper: CanvasRenderingContext2D
   private readonly context: AudioContext
   private readonly worker: Worker
@@ -216,7 +225,11 @@ class Run {
     news: News
   ) {
     this.canvas.style.cssText = STYLE.canvas
-    film.append(this.canvas)
+    this.hint.style.cssText = STYLE.hint
+    this.hint.textContent = matchMedia('(pointer: coarse)').matches
+      ? 'Tap to skip the film'
+      : 'Press any key to skip the film'
+    film.append(this.canvas, this.hint)
     this.paper = this.canvas.getContext('2d', { alpha: false })!
     this.context = context
     this.volume = new GainNode(context)
@@ -254,6 +267,7 @@ class Run {
   /** Once per picture of the display, `passed` seconds after the last one. */
   private step(passed: number): void {
     const { context, pictures, count } = this
+    if (this.dark !== undefined && (this.dark += passed) > TELLS) this.hint.style.opacity = '1'
     if (this.started) this.move(passed)
     else {
       this.waited += passed
@@ -321,9 +335,19 @@ class Run {
       canvas.style.aspectRatio = `640 / ${height > 240 ? height : 2 * height}`
     }
     paper.putImageData(new ImageData(pixels, width, height), 0, 0)
+    if (this.dark === undefined || !isSeen(pixels)) return
+    this.dark = undefined
+    this.hint.style.opacity = '0'
   }
 
   private order(order: Order): void {
     this.worker.postMessage(order, 'old' in order && order.old ? [order.old.buffer] : [])
   }
+}
+
+/** Not each pixel: only what fills some place counts. */
+function isSeen(pixels: FilmPicture['pixels']): boolean {
+  for (let i = 0; i < pixels.length; i += 64)
+    if (Math.max(pixels[i]!, pixels[i + 1]!, pixels[i + 2]!) > DARK) return true
+  return false
 }

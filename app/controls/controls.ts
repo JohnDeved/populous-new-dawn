@@ -36,12 +36,14 @@ import { panelKeys } from './panel-keys.ts'
 import { isOnPage } from './page.ts'
 import { createPeopleKeys } from './people-keys.ts'
 import { rowOf } from './second.ts'
-import { createTouch, DRAG_END, DRAG_START } from './touch.ts'
+import { createTouch, DRAG_END, DRAG_START, MOVES } from './touch.ts'
 
 /** The game's own screen. Its last pixels scroll. */
 const [WIDTH, HEIGHT] = [640, 480]
 /** A place on the control panel without a button. A click there does nothing. */
 const NOWHERE = { x: 1, y: HEIGHT - 2 }
+/** Up to this part of the window the middle button of the original moves the land. Further down it turns the view. */
+const MOVES_ABOVE = 13 / 16
 /** Way in units before a press on the world from far away moves it. */
 const DRAG_STARTS = 6
 /** CSS pixels at the edge that scroll in a window, where the pointer does not stop at the last one. */
@@ -160,8 +162,8 @@ export function createControls(
   let asPressed = false
   /** The middle button is down. */
   let drags = false
-  /** It drags the view around, wherever it went down: with the free zoom. */
-  let turns = false
+  /** It does so wherever it went down, and the engine has not heard of the button: with the free zoom. */
+  let isOurDrag = false
   /**
    * The way of the wheel, the time of its last event, whether it has made its step, and its way since
    * a list has moved.
@@ -374,11 +376,12 @@ export function createControls(
     carryOut(game)
   }
 
-  /** With the free zoom the middle button turns the view, and tilts it. */
-  function startTurning() {
-    drags = turns = true
+  /** With the free zoom the middle button turns the view, and tilts it. Or it does what it did in the original. */
+  function startDrag() {
+    drags = isOurDrag = true
     pointer.wayX = pointer.wayY = 0
-    pushExtra(() => game.action(DRAG_START, NOWHERE.x, NOWHERE.y))
+    const moves = controls.wheelMoves && pointer.y <= size.height * MOVES_ABOVE
+    pushExtra(() => game.action(DRAG_START, NOWHERE.x, moves ? MOVES : NOWHERE.y))
   }
 
   // The full screen
@@ -457,7 +460,7 @@ export function createControls(
     buttons.clear()
     pressed = undefined
     globe = undefined
-    drags = turns = false
+    drags = isOurDrag = false
     shift.x = shift.y = waiting.length = 0
     betweenNames = false
     waiting.push({
@@ -728,7 +731,7 @@ export function createControls(
     // Unless a key file has something on it
     const isTaken = ownKeys.click(button, heldWith(event), true) !== undefined
     if (button === MIDDLE && camera.isFree && playing() && !isTaken) {
-      if (!locked()) startTurning()
+      if (!locked()) startDrag()
       return
     }
     const { altKey, ctrlKey, shiftKey, detail } = event
@@ -761,8 +764,8 @@ export function createControls(
     }
     // The window may have lost it since. Alone it would be an order
     if (!buttons.delete(button)) return
-    if (button === MIDDLE && turns) {
-      drags = turns = false
+    if (button === MIDDLE && isOurDrag) {
+      drags = isOurDrag = false
       waiting.push({ act: () => game.action(DRAG_END) })
       return
     }
@@ -787,9 +790,9 @@ export function createControls(
     if (interfaces.wheel(way * unit, notchesOf(way, rested)) || locked()) return
     // A pinch on a trackpad comes with Ctrl, and nobody does that by accident
     if (!controls.wheelZooms && !ctrlKey) return
-    if (camera.isFree) return camera.turnWheel(way, ctrlKey, landUnder(rested))
     // The finger that holds the wheel down turns it by accident
-    if (drags) return
+    if (drags && (controls.wheelMoves || !camera.isFree)) return
+    if (camera.isFree) return camera.turnWheel(way, ctrlKey, landUnder(rested))
     if (deltaY * wheel.way < 0 || (wheel.done && rested)) {
       wheel.way = 0
       wheel.done = false
@@ -848,7 +851,7 @@ export function createControls(
     buttons.clear()
     pressed = undefined
     globe = undefined
-    drags = turns = false
+    drags = isOurDrag = false
     shift.x = shift.y = waiting.length = 0
     betweenNames = false
   }
@@ -878,6 +881,7 @@ export function createControls(
     turnsFaster: false,
     doubleClick: true,
     wheelZooms: true,
+    wheelMoves: false,
     ownKeys,
     actions,
     get fingers() {
