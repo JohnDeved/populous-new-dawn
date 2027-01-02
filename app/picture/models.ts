@@ -490,7 +490,8 @@ export function models(stage: Stage): Layer {
         faces.flickers = false
         const from = sorted.size
         if (visible) faces.addTo(sorted, false, stage.hd?.lamps, at, screen)
-        if (!exact && !faces.flickers) still.keep(sorted, from, i, id, data, Boolean(faces.wind))
+        if (!exact && !faces.flickers && !faces.dirt)
+          still.keep(sorted, from, i, id, data, Boolean(faces.wind))
       }
       stage.hd?.digs.draw(moment)
     },

@@ -37,6 +37,7 @@ test('faces that are taken again are painted as if they were worked out again', 
   for (const one of [list, same]) one.lit = true
   const [still, data] = [new Still(), new Float32Array(2 * STRIDE)]
   data[STRIDE + 12] = 9
+  still.begin(1, 0)
   for (let now = 0; now < 90; now += 30) {
     for (const one of [list, same]) {
       one.clear()
@@ -62,13 +63,14 @@ test('they are only taken again while nothing has moved, and not for long', () =
   const [list, data] = [new Sorted(banks), new Float32Array(STRIDE)]
   /** Kept with these numbers in the record, and asked for with others. */
   const taken = (
-    { wind = false, view = 1, now = 50, id = 5 } = {},
+    { wind = false, view = 1, now = 50, id = 5, moved = false } = {},
     kept: Record<number, number> = {},
     later: Record<number, number> = {}
   ) => {
     const still = new Still()
     data.fill(0)
     for (const [i, value] of Object.entries(kept)) data[Number(i)] = value
+    still.begin(moved ? 0 : 1, 0)
     still.begin(1, 0)
     still.keep(list, 0, 0, 5, data, wind)
     for (const [i, value] of Object.entries(later)) data[Number(i)] = value
@@ -78,6 +80,8 @@ test('they are only taken again while nothing has moved, and not for long', () =
   assert.ok(taken())
   assert.ok(taken({}, { 0: 300, 19: 25, 27: 1 }))
   assert.ok(!taken({ view: 2 }), 'another camera')
+  assert.ok(!taken({ moved: true }), 'the camera was still on its way')
+  assert.ok(!taken({}, { 16: 1 }), 'it follows the ground')
   assert.ok(!taken({ now: 200 }), 'later')
   assert.ok(!taken({ id: 6 }), 'another thing')
   assert.ok(!taken({}, {}, { 19: 25 }), 'the pointer is on it')

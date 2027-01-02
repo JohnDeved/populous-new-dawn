@@ -1,4 +1,4 @@
-import { STRIDE } from './records.ts'
+import { FOLLOW, STRIDE } from './records.ts'
 import type { Kept, Sorted } from './sorted.ts'
 
 /**
@@ -11,8 +11,8 @@ const MOVES = [
   [4, 4],
   [22, 5],
 ] as const
-/** Its last number: 1 for leaves in the wind, and below 0 it is in the ground. */
-const SWAY = 27
+/** Its bits, such as that it follows the ground, and its last number: 1 for leaves in the wind, and below 0 it is in the ground. */
+const [BITS, SWAY] = [16, 27]
 
 interface One {
   id: number
@@ -29,11 +29,14 @@ export class Still {
   private readonly all: (One | undefined)[] = []
   private view = -1
   private now = 0
+  /** The camera stands. While it moves, nothing of this picture is of use for the next one. */
+  private stands = false
 
   /** A new picture. `view`: another number, and the camera or the screen is another one. */
   begin(view: number, now: number): void {
     this.now = now
-    if (view !== this.view) this.forget()
+    this.stands = view === this.view
+    if (!this.stands) this.forget()
     this.view = view
   }
   /** All models look different now. */
@@ -56,7 +59,7 @@ export class Still {
     const at = i * STRIDE
     const sway = data[at + SWAY]!
     this.all[i] = undefined
-    if (sway < 0 || (sway && wind)) return
+    if (!this.stands || sway < 0 || (sway && wind) || data[at + BITS]! & FOLLOW) return
     for (const [first, count] of MOVES)
       for (let k = first; k < first + count; k++) if (data[at + k]) return
     const ends = this.now + LASTS * (1 + (i % PARTS) / PARTS)
