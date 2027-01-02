@@ -44,6 +44,7 @@ The page records every mission while it is played. A recording holds what reache
 | `match-choice.ts` | Shows at once whom the player has chosen, though his order waits for its turn |
 | `match-deaths.ts` | Shows no Shaman dead before it is certain |
 | `match-drawn.ts` | What the original changes in the match while it draws, for the games that are not drawn |
+| `match-frames.ts` | The match after some of its turns, so that who watches it from a file goes back at once |
 | `match-glide.ts` | Where people are drawn after a correction, so that nobody jumps |
 | `match-watch.ts` | Somebody without a seat: his hands do nothing, and he sees through the eyes of a player |
 | `match-heard.ts` | Tells each sound and effect once, though its turn is played again |

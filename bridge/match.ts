@@ -24,6 +24,7 @@ import type { Game, Mod } from './game.ts'
 import { Choice, choiceOf, countChosen } from './match-choice.ts'
 import { holdDeaths } from './match-deaths.ts'
 import { drawing } from './match-drawn.ts'
+import { Frames } from './match-frames.ts'
 import { Glide } from './match-glide.ts'
 import { Heard, type Teller } from './match-heard.ts'
 import { MatchLog } from './match-log.ts'
@@ -203,8 +204,11 @@ export interface MatchTells {
   send(bytes: Uint8Array): void
   /** The player has won or lost. It is certain. */
   ended?(result: 'won' | 'lost'): void
-  /** The same for somebody who watches: these tribes have won, or nobody because all have left. */
-  over?(winners: readonly number[]): void
+  /**
+   * The same for somebody who watches: these tribes have won, or nobody because all have left. Nothing: he has gone back
+   * to a turn before that.
+   */
+  over?(winners?: readonly number[]): void
   /** This tribe is beaten, or its player has left. It is certain. */
   out?(seat: number): void
   /** Somebody has died. It is certain, and comes a moment after the picture has shown it. */
@@ -231,6 +235,10 @@ export class Match {
   readonly plan: MatchPlan
   /** What the player saw, for reports. */
   readonly log: MatchLog
+  /** For `goTo`, see `keepFrames`. */
+  private frames: Frames | undefined
+  /** It is on its way to a turn, and the picture waits for that. */
+  private seeks = false
   private readonly game: Game
   private readonly mod: Mod
   private readonly tells: MatchTells
@@ -281,7 +289,7 @@ export class Match {
   private turnNow = 0
   /** Of each turn on the screen: its first tick, and how many it had. */
   private readonly ticks = new Map<number, { frame: number; random: number; count: number }>()
-  private readonly heard = new Heard()
+  private heard = new Heard()
   /** Sounds of things and people in the turn that is played now. They are told at its end. */
   private sounds: (() => void)[] = []
   /** What is told now belongs to an order that waits, see `early`. */
@@ -508,6 +516,36 @@ export class Match {
     this.time0.shown += isFreeze ? TURN : gap * this.pace
     this.time0.real = real
     return this.time0.shown
+  }
+
+  /** Who watches a match from its file wants to go back in it. From the beginning on, because it needs all that was. */
+  keepFrames(): void {
+    this.frames = new Frames(this.game)
+    this.frames.keep(0, this.out)
+  }
+  /**
+   * To a turn whose orders are known, back or forward. False: no frame is nearer than where the match is, so it can play
+   * on to it as always.
+   */
+  goTo(turn: number): boolean {
+    const frame = this.frames?.before(turn)
+    if (!frame || (turn >= this.turn && frame.turn <= this.certainTurn)) return false
+    frame.image.forEach(({ content }, i) => this.copies.certain.image[i]!.content.set(content))
+    this.certainTurn = this.rightUntil = frame.turn
+    this.closed = turn
+    this.out.splice(0, this.out.length, ...frame.out)
+    if (this.winners) this.tells.over?.()
+    this.winners = this.took = undefined
+    this.redone = undefined
+    this.shown = new Guess()
+    this.shown.turn = frame.turn
+    this.shown.wrong = this.seeks = true
+    this.heard = new Heard()
+    this.ticks.clear()
+    this.starts.length = 0
+    this.heardAt = this.now()
+    while (this.seeks) this.work(Infinity, true)
+    return true
   }
 
   /** The match is over for this page. What starts next is no network game, and has the engine of the player. */
@@ -874,13 +912,13 @@ export class Match {
 
   /** The turn that should be on the screen: an order for the next one just comes in time. */
   private goal(now: number): number {
-    if (!this.starts.length) return this.turn
+    if (!this.starts.length) return this.seeks ? this.closed : this.turn
     const goal = Math.floor((now - this.origin) / TURN)
     if (this.watches) return Math.min(goal, this.closed)
     return Math.min(Math.max(goal, this.closed), this.closed + MOST_AHEAD)
   }
   private jumps(now: number): boolean {
-    if (this.watches) return this.behind > GAP
+    if (this.watches) return this.seeks || this.behind > GAP
     const late = this.goal(now) - this.turn
     return late > (this.turn ? GAP : LATE_AT_START) || late < -TOO_EARLY
   }
@@ -1065,7 +1103,10 @@ export class Match {
     this.screen.bringAlong(old)
     this.away = false
     if (this.watches) showOwn(this.game)
-    this.glide.correct(old, turn - this.rightUntil)
+    // Who goes back wants to see all where they were
+    if (this.seeks) this.glide.end()
+    else this.glide.correct(old, turn - this.rightUntil)
+    this.seeks = false
     this.log.corrected(old, before)
     this.plays = 'shown'
     for (const tell of this.shown.tells.splice(0)) tell()
@@ -1106,6 +1147,7 @@ export class Match {
     }
     if (!shown.wrong && shown.turn >= turn) this.rightUntil = turn
     this.settle(turn)
+    this.frames?.keep(turn, this.out)
     if (turn % SUMS) return
     this.heard.clean(turn)
     // A game that is about to be replaced says nothing

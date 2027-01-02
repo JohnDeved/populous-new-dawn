@@ -47,9 +47,11 @@ function begin(from?: number) {
   const replay = new Replay(FILE, from)
   const [rooms, orders]: [Told[], number[][]] = [[], []]
   let closed = 0
-  const room: { state: Room['state']; winners: Room['winners'] } = {
-    state: 'loads',
-    winners: undefined,
+  const went: number[] = []
+  const room = {
+    state: 'loads' as Room['state'],
+    winners: undefined as Room['winners'],
+    match: { goTo: (turn: number) => went.push(turn) > 0 },
   }
   const tells = {
     told: news => void rooms.push(news),
@@ -65,7 +67,7 @@ function begin(from?: number) {
   pass(1000)
   assert.equal(closed, 0, 'it waits for the match')
   room.state = 'plays'
-  return { replay, room, rooms, orders, line, closed: () => closed }
+  return { replay, room, rooms, orders, line, went, closed: () => closed }
 }
 
 test('a match comes from its file as from the server, each order once and in its turn', () => {
@@ -113,6 +115,29 @@ test('it stands in a pause and a hidden page, runs faster, and goes forward at o
   assert.ok(closed() >= 230)
   assert.equal(orders.length, 4)
   assert.ok(begin(200).replay)
+})
+
+test('it goes back without a new page, tells no order twice, and who had left is there again', () => {
+  const { replay, rooms, orders, went, closed } = begin()
+  const outs = () => rooms.at(-1)!.seats[1]!.out
+  replay.go(230)
+  pass(50)
+  assert.deepEqual(
+    [went, outs()],
+    [[], true],
+    'nobody has seen those turns, so it plays on to them'
+  )
+  // What is not seen yet does not come while the hand moves
+  replay.go(120)
+  replay.go(239, true)
+  assert.deepEqual([went, outs(), replay.closed], [[120], false, 120])
+  pass(1000)
+  assert.ok(closed() > 125 && closed() < 135, `${closed()}`)
+  assert.equal(orders.length, 4)
+  replay.go(210, true)
+  assert.deepEqual([went, outs()], [[120, 210], true])
+  pass(5000)
+  assert.deepEqual([closed(), orders.length], [240, 4])
 })
 
 test('a page that was hidden goes on where it was, and the menus always run', () => {

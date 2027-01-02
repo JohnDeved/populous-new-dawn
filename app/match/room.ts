@@ -579,6 +579,7 @@ export function createRoom(needs: Needs): MatchRoom {
         },
         over(seats) {
           winners = seats
+          if (!seats) decided = 0
           change()
         },
         out(seat) {
@@ -590,6 +591,7 @@ export function createRoom(needs: Needs): MatchRoom {
           change()
         },
       })
+      if (needs.isReplay) match.keepFrames()
       endPresses = notePresses(game, match.log)
       globals.session_flags &= ~LEAVES
       if (trip !== undefined) match.measured(trip)

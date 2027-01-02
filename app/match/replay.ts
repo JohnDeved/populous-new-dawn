@@ -4,6 +4,7 @@
  */
 import type { MatchFile } from '../../bridge/match-file.ts'
 import { ALLOWED } from '../../bridge/match-orders.ts'
+import type { Match } from '../../bridge/match.ts'
 import type { Room } from '../parts.ts'
 import { type Line, type LineTells, type openLine, SEATS, type Told } from './line.ts'
 
@@ -16,6 +17,9 @@ const [ORDER, RECORD, COMMAND, GONE] = [15, 20, 12, 0x1c]
 /** The room and the next one. They only have to look like codes. */
 export const ROOM = 'replayreplay'
 
+/** The room that shows it. */
+type Shown = Pick<Room, 'state' | 'winners'> & { match?: Pick<Match, 'goTo'> | undefined }
+
 /** Minutes and seconds. */
 const clock = (turn: number) => {
   const seconds = Math.floor(turn / 12)
@@ -26,7 +30,10 @@ export class Replay {
   readonly file: MatchFile
   private from: number
   private readonly sums: ReadonlyMap<number, number>
-  private room: (() => Pick<Room, 'state' | 'winners'>) | undefined
+  private room: (() => Shown) | undefined
+  private tells: LineTells | undefined
+  /** All orders up to this turn are told. After a way back they come no second time. */
+  private toldTo = 0
   isPaused = false
   private chosen = 1
   /** Time as the match has it: it stands in a pause, in a hidden page and at the end, and can run faster. */
@@ -34,8 +41,8 @@ export class Replay {
   /** When turn 0 was, in that time. Before the match is there: none. */
   private began: number | undefined
   closed = 0
-  /** So many sums were those of the players, and the first turn with another one. */
-  private same = 0
+  /** The turns whose sums were those of the players, and the first one with another. */
+  private readonly same = new Set<number>()
   private wrong: number | undefined
   private readonly out = [false, false, false, false]
 
@@ -84,11 +91,13 @@ export class Replay {
   }
 
   /** In place of the line to the server. */
-  line(room: () => Pick<Room, 'state' | 'winners'>): typeof openLine {
+  line(room: () => Shown): typeof openLine {
     this.room = room
     return (_, tells): Line => {
       this.began = this.wrong = undefined
-      this.closed = this.same = 0
+      this.closed = this.toldTo = 0
+      this.same.clear()
+      this.tells = tells
       this.isPaused = false
       this.out.fill(false)
       const looks = setInterval(() => this.look(tells), LOOK)
@@ -112,7 +121,9 @@ export class Replay {
     }
     const closed = Math.min(this.turnAt(now), this.file.turns)
     if (closed <= this.closed) return
-    const orders = this.file.orders.filter(([turn]) => turn! > this.closed && turn! <= closed)
+    const orders = this.file.orders.filter(([turn]) => turn! > this.toldTo && turn! <= closed)
+    this.toldTo = Math.max(this.toldTo, closed)
+    const hasGone = this.leave(this.closed, closed)
     this.closed = closed
     const message = new Uint8Array(4 + RECORD * orders.length)
     const view = new DataView(message.buffer)
@@ -120,11 +131,17 @@ export class Replay {
     for (const [i, [turn, ...order]] of orders.entries()) {
       view.setUint32(4 + RECORD * i, turn!, true)
       message.set(order, 8 + RECORD * i)
-      const [seat, ...packet] = order
-      if (packet[COMMAND] === GONE) this.out[seat!] = true
     }
     tells.bytes(message)
-    if (orders.some(order => order[2 + COMMAND] === GONE)) tells.told(this.told())
+    if (hasGone) tells.told(this.told())
+  }
+  /** Who has left after the first turn, until the other one. */
+  private leave(from: number, to: number): boolean {
+    const gone = this.file.orders.filter(
+      order => order[2 + COMMAND] === GONE && order[0]! > from && order[0]! <= to
+    )
+    for (const [, seat] of gone) this.out[seat!] = true
+    return gone.length > 0
   }
   /** The room as the server would tell it. */
   private told(): Told {
@@ -148,7 +165,7 @@ export class Replay {
     if (bytes.length !== 8) return
     const [turn, sum] = new Uint32Array(bytes.slice().buffer) as unknown as [number, number]
     if (!this.sums.has(turn)) return
-    if (this.sums.get(turn) === sum) this.same++
+    if (this.sums.get(turn) === sum) this.same.add(turn)
     else this.wrong ??= turn
   }
 
@@ -168,14 +185,26 @@ export class Replay {
     return [
       `${clock(turn)} of ${clock(file.turns)}, ${chosen}x${isOver ? ', over' : ''}`,
       wrong === undefined
-        ? `The same game as the players had, at ${same} checks`
+        ? `The same game as the players had, at ${same.size} checks`
         : `ANOTHER GAME than the players had, since ${clock(wrong)}`,
       ...(isOld ? ['They had another version of the game'] : []),
     ].join('\n')
   }
 
-  /** Forward at once. Back only from the start, so the page loads again. */
-  go(turn: number): void {
+  /**
+   * At once, or soon if nobody has seen the turns on the way there. Only after the end of the match the page has to load
+   * again. `slides`: the hand is still on its way, so nothing but what comes at once.
+   */
+  go(turn: number, slides = false): void {
+    const room = this.room?.()
+    if (room?.state === 'plays' && this.toldTo >= turn && room.match?.goTo(turn)) {
+      this.began = this.now() - turn * TURN
+      this.closed = turn
+      this.out.fill(false)
+      this.leave(0, turn)
+      return this.tells?.told(this.told())
+    }
+    if (slides) return
     if (turn >= this.closed) return void (this.began = this.now() - turn * TURN)
     const address = new URL(location.href)
     address.searchParams.delete('match')
