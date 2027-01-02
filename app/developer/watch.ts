@@ -80,6 +80,7 @@ export class Watch implements Controls {
   turnSpeed = 1
   turnsFaster = false
   doubleClick = false
+  wheelZooms = false
   readonly ownKeys = {
     list: () => [],
     change: () => false,

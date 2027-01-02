@@ -241,4 +241,7 @@ test('the double click is on at first, and stays off once it is switched off', (
   settings.set('double click', false)
   assert.equal(controls.doubleClick, false)
   assert.equal(open().controls.doubleClick, false)
+  assert.equal(controls.wheelZooms, true)
+  settings.set('wheel zoom', false)
+  assert.equal(open().controls.wheelZooms, false)
 })

@@ -358,7 +358,9 @@ if (runs('values')) {
     await press(page, '.pop-tabs button', tab, false)
     for (const { name, label, group, gone } of await shownOn(page, tab)) {
       if (gone) {
-        const grey = await partOf(page, group, label).locator(':disabled').count()
+        const part = partOf(page, group, label)
+        // A switch is the part itself, a list and a slider are in it
+        const grey = (await part.isDisabled()) ? 1 : await part.locator(':disabled').count()
         say(grey > 0, `${name} is grey:`, gone)
         continue
       }
@@ -550,7 +552,7 @@ if (runs('keys')) {
     force: true,
   })
   await page.keyboard.press('ArrowUp')
-  say((await row()) === 'Double click', 'from a grey one to the row before', await row())
+  say((await row()) === 'Zoom with the wheel', 'from a grey one to the row before', await row())
 
   // The scroll bar
   const top = () => page.evaluate(() => document.querySelector('.pop-list > div')!.scrollTop)

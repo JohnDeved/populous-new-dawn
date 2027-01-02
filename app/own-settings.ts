@@ -236,6 +236,7 @@ export interface Wishes {
     | 'turnSpeed'
     | 'turnsFaster'
     | 'doubleClick'
+    | 'wheelZooms'
   >
   sound: Pick<Sound, 'behind'>
   /** Of what fingers press, 1 for the usual size. */
@@ -395,6 +396,15 @@ export function addSettings(wishes: Wishes): Part {
     hint: 'On one of your people it selects all of his kind around him.',
     standard: true,
     set: (value: boolean) => void (controls.doubleClick = value),
+  })
+  settings.add({
+    name: 'wheel zoom',
+    page: 'Controls',
+    group: 'Mouse',
+    label: 'Zoom with the wheel',
+    hint: 'In the original the wheel does nothing. Holding it down still moves the view.',
+    standard: true,
+    set: (value: boolean) => void (controls.wheelZooms = value),
   })
   settings.add({
     name: 'touch size',

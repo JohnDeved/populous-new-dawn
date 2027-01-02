@@ -535,6 +535,20 @@ test('one swipe or quick turn of the wheel is one step', () => {
   assert.deepEqual(steps(), [])
 })
 
+test('the wheel does not zoom for a player who does not want that, but it scrolls', () => {
+  const { fire, tick, controls, book } = pretend()
+  controls.wheelZooms = false
+  fire('wheel', { deltaY: 100, timeStamp: 1000 })
+  assert.deepEqual(actions(tick()), [])
+  book.open = true
+  fire('wheel', { deltaY: 2, timeStamp: 2000 })
+  assert.ok(tick().includes('scroll 2 1'))
+  book.open = false
+  controls.wheelZooms = true
+  fire('wheel', { deltaY: 100, timeStamp: 3000 })
+  assert.deepEqual(actions(tick()), [HIGHER])
+})
+
 test('an open book takes the wheel, also while the engine takes no input', () => {
   const { fire, tick, globals, book } = pretend()
   book.open = true

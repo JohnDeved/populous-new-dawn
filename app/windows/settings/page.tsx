@@ -202,10 +202,16 @@ function Habit({ settings, sets }: { settings: Settings; sets: KeySets }) {
     const own = isOld === undefined ? sets.bringOwn(owns.placeOf(name), camera) : undefined
     const gone = own?.gone ?? sets.choose((isOld ? theirs : ours)!, camera)
     setSaid([
-      ...(isOld ? ['How much you see is View on the page Graphics: 150 % is 1280 x 720.'] : []),
+      ...(isOld
+        ? [
+            'How much you see is View on the page Graphics: 150 % is 1280 x 720.',
+            'The wheel no longer zooms. Below, under Mouse, you can switch that on again.',
+          ]
+        : []),
       ...(gone.length ? [`These keys are gone: ${gone.join(', ')}`] : []),
     ])
     settings.set('original camera', own?.camera ?? isOld)
+    if (isOld !== undefined) settings.set('wheel zoom', !isOld)
     // The last one draws the page with the new keys
     settings.set('original keys', sets.isOriginal)
   }

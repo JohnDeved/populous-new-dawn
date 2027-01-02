@@ -521,6 +521,8 @@ export interface Controls extends Part {
   turnsFaster: boolean
   /** A double click on an own person chooses all of his kind around him. */
   doubleClick: boolean
+  /** The wheel of the mouse zooms. Lists and pages always hear it. */
+  wheelZooms: boolean
   readonly ownKeys: OwnKeys
   /** Another window is in front: the game stands still, unless others play too. */
   readonly away: boolean

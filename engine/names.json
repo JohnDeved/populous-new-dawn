@@ -3232,7 +3232,7 @@
   "0089ce60": {"name": "attack_alert", "type": "u8", "confidence": "confirmed", "purpose": "Set once a turn when the player's people or buildings are attacked"},
   "0089ce61": {"name": "guard_post_smoke_interval", "type": "u8", "confidence": "confirmed", "purpose": "2, 4, 8 or 0"},
   "0089ce62": {"name": "frame_rate_limit", "type": "u8", "confidence": "confirmed", "purpose": "40 unless registry DrawFrameRateLimit says otherwise, 12 to 60"},
-  "0089ce68": {"name": "middle_drag_x", "type": "u16", "confidence": "confirmed", "purpose": "where the middle button went down"},
+  "0089ce68": {"name": "middle_drag_x", "type": "u16", "confidence": "confirmed", "purpose": "where the picture of the middle button is drawn: at the pointer, written in each frame"},
   "0089ce6a": {"name": "middle_drag_y", "type": "u16", "confidence": "confirmed"},
   "0089ce6c": {"name": "middle_drag", "type": "u8", "confidence": "confirmed", "purpose": "1 pan, 2 turn"},
   "0089ce6d": {"name": "voices", "type": "voice *", "confidence": "confirmed", "purpose": "list of playing sounds"},

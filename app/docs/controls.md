@@ -414,7 +414,7 @@ The community plays with its own version 1.5 and the Matchmaker. What we know of
 | Alt + click on an own building: take it down, or stop that | the same in improved gameplay, with nothing in hand. And **Shift+K** for the one under the pointer, always |
 | Any resolution | View, 100 % to 225 % (2.6) |
 | Mouse speed | Drag speed, and Moving speed for the keys and the edge |
-| All of it at once | "Play as in" at the top of the page Controls: camera and keys |
+| All of it at once | "Play as in" at the top of the page Controls: camera and keys, and whether the wheel zooms |
 | Two keys for one action | the small + on the page Controls |
 | One key for several actions | with the keys of a file exactly the same, see 5.3. On the page turning and taking down can share a key with anything, for each has its moment (`Bound.when`) |
 | Keys for all followers, all idle, and all of each kind | the page Controls, without keys at first |
@@ -456,7 +456,7 @@ W, A, S, D, Q and E move the camera from the start. What the original has on the
 
 | Extra | Rule |
 | --- | --- |
-| Wheel up, down | one step of `+` or `-` per 30 CSS pixels, a third of a notch of most mice (browser zoom makes notches smaller). Events less than 100 ms apart are one swipe and make one step. Until the running change is half done notches are thrown away. With Ctrl, and for a pinch on a trackpad, which arrives as the same event, the game does nothing: the browser zooms the page. In a menu with a list that has more entries than it shows, one notch moves the list by one entry, as its arrows do, but not while a name is typed. A notch is the first event after a rest or one of at least 50 pixels, for zoom and slow wheels make it small. Smaller events in a row are collected: 90 pixels are one entry |
+| Wheel up, down | with "Zoom with the wheel" on the page Controls, which is on at first and which "Play as in: Version 1.5" switches off, because the original does not know the wheel. What 1.5 itself does with it we do not know. Menus and the encyclopaedia scroll in any case. One step of `+` or `-` per 30 CSS pixels, a third of a notch of most mice (browser zoom makes notches smaller). Events less than 100 ms apart are one swipe and make one step. Until the running change is half done notches are thrown away. With Ctrl, and for a pinch on a trackpad, which arrives as the same event, the game does nothing: the browser zooms the page. In a menu with a list that has more entries than it shows, one notch moves the list by one entry, as its arrows do, but not while a name is typed. A notch is the first event after a rest or one of at least 50 pixels, for zoom and slow wheels make it small. Smaller events in a row are collected: 90 pixels are one entry |
 | F, or another key | the full screen, in and out (7.1), also in a film and in the Rolling Demo, which go on |
 | T, for "to them", or another key | fly to the first selected person, else home. In the original only a cheat is on it, as on 7 and 0 |
 | 7 8 9 0 | Firestorm, Earthquake, Tornado, Magical Shield. The player can change them, see "Keys for the panel" in 5 |

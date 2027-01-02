@@ -69,7 +69,7 @@ export function messages(layouts: Places<Layout>): void {
   - `at: { name, x, y, height }` is another point of the map. The name must stay the same while the point moves, or the sheet is painted anew each time. Two points need two names: a sheet stands where its first item says.
   - `keep: box` holds that box on the screen, and the items go with it, such as a tooltip at the edge.
   - `tests/original/lists.ts` adds the pointer and the points of the map.
-  - `at: 'pointer'`, and `at: 'drag'` for the place where the middle button went down.
+  - `at: 'pointer'`, also for the picture of the middle button: it goes with the mouse while the button is down.
 - **Which screen an element belongs to** follows from its group, see `SCREEN_OF` in `layouts.ts`: `menu` to the menus before a game, `starMap`, `credits`, all others to a mission. Only the elements of the screen that is on are asked. The group `loading` shows while files are on their way. `app/flow.ts` says how the screens follow each other, and what else belongs to one.
 - **Menus before a game** are one element that begins with the wall: `sprite(0, 0, 0, { file: 'febackg0' })`. `${WALL} left` and so on continue it, strip by strip. Then everything is painted with 256 colours as in chapter 8.1, on the whole screen. Shadows and glow have `blend: 'shade'`, boxes and slider bars `blend: 'mix'`.
 - **Rows of a menu:** `partsOf(game, number, fontOf)` in `menus/rows.ts` gives the place and the text of everything in a menu, and `under` what the pointer is on. The menus before a game, on the star map and over a game all use it, each with its own fonts and colours. Counted from `cornerOf(screen)` in `app/screen.ts`, where the original's screen begins if it stands in the middle of ours.

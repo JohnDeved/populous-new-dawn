@@ -73,11 +73,10 @@ export class ScreenView implements View {
   screen!: Screen
   moment!: Moment
   pointer: View['pointer']
-  drag: View['drag']
   private view!: View
   private zoom = 1
   private wide = 1
-  private readonly points = { pointer: { x: 0, y: 0 }, drag: { x: 0, y: 0 } }
+  private readonly point = { x: 0, y: 0 }
 
   of(view: View, screen: Screen): View {
     const zoom = screen.scale / view.screen.scale
@@ -89,18 +88,12 @@ export class ScreenView implements View {
     this.wide = zoom * screen.across
     this.game = game
     this.moment = moment
-    this.pointer = this.point('pointer')
-    this.drag = this.point('drag')
+    this.pointer = view.pointer && this.point
+    if (view.pointer) {
+      this.point.x = view.pointer.x / this.wide
+      this.point.y = view.pointer.y / this.zoom
+    }
     return this
-  }
-
-  private point(which: 'pointer' | 'drag'): View['pointer'] {
-    const from = this.view[which]
-    if (!from) return undefined
-    const point = this.points[which]
-    point.x = from.x / this.wide
-    point.y = from.y / this.zoom
-    return point
   }
 
   readonly project: View['project'] = (x, y, height, given) => {
