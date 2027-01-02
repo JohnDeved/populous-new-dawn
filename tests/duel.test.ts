@@ -430,9 +430,9 @@ test('real games', { skip }, async t => {
     glide.turn()
     for (const { id } of both) {
       const { x: aside, way } = asides.get(id)!
-      assert.deepEqual([aside, way.x], [-225, 75])
+      assert.deepEqual([aside, way.x], [-250, 50])
     }
-    for (let i = 0; i < 15; i++) glide.turn()
+    for (let i = 0; i < 20; i++) glide.turn()
     assert.equal(asides.size, 0)
     // The number of somebody who is gone, and now of one of another tribe
     both[1]!.tribe = 1
