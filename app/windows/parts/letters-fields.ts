@@ -15,6 +15,8 @@ export const FIELD_STYLE = `
 :has(> ${FIELD}) { position: relative }
 ${FIELD} { position: absolute; box-sizing: border-box; overflow: hidden; pointer-events: none; border: 0 solid transparent }
 ${FIELD} > div { display: flex; flex-direction: column; justify-content: center; min-height: 100%; white-space: pre; position: relative }
+/* Chrome would break there, whatever white-space says */
+${FIELD}:not(.lines) wbr { display: none }
 ${FIELD}.lines > div { display: block; white-space: pre-wrap; overflow-wrap: anywhere }
 ${FIELD}.empty { opacity: 0.5 }
 ${CURSOR} { display: inline-block; width: 0; height: 0; position: relative }
@@ -331,5 +333,8 @@ function spotAt(
   if (!near) return { letter: text.length, place: text.length }
   // Nothing of this line comes behind its end
   const isBehind = x > middle(near.box) && text[near.at] !== '\n'
-  return { letter: near.at, place: near.at + Number(isBehind) }
+  const place = near.at + Number(isBehind)
+  // Never into an emoji, which is two in the text
+  const isInside = /^[\ud800-\udbff][\udc00-\udfff]/.test(text.slice(place - 1, place + 1))
+  return { letter: near.at, place: place + Number(place > 0 && isInside) }
 }
