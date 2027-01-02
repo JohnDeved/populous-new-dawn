@@ -57,6 +57,13 @@ extern "C" {
   void leave_marching_formation(Object *person);
   /** Whether he is on his way to somebody whom he has chosen to attack. That one counts him. */
   u32 has_attack_reservation(const Object *person);
+  // health.cpp
+
+  /** Whether somebody on the ground is on water that cannot carry him. */
+  u8 person_is_drowning(const Object *person);
+  /** Let him drown, die or burn when it is time for that, and heal every eighth turn. */
+  void update_person_health(Object *person);
+
   /** Draw a speed and show the animation of walking. */
   void start_walking(Object *person);
   void stop_person_movement(Object *person);
