@@ -17,10 +17,18 @@ const PLACES =
   NumpadSubtract Numpad4 Numpad5 Numpad6 NumpadAdd Numpad1 Numpad2 Numpad3 Numpad0`.split(/\s+/)
 
 /**
- * The buttons at the side of a mouse, see app/mouse-keys.ts. The original knows neither, and has nothing there. And
- * Tab, which only a key file brings: in the original it is for cheats.
+ * What the original does not know, and has nothing there: the buttons at the side of a mouse, see app/mouse-keys.ts,
+ * the key beside Shift that an American keyboard does not have, and two of the keypad. And Tab, which only a key file
+ * brings: in the original it is for cheats.
  */
-export const BUTTONS: Record<string, number> = { Mouse4: 0xf3, Mouse5: 0xf4, Tab: 0xf5 }
+export const BUTTONS: Record<string, number> = {
+  Mouse4: 0xf3,
+  Mouse5: 0xf4,
+  Tab: 0xf5,
+  IntlBackslash: 0xf6,
+  NumpadDivide: 0xf7,
+  NumpadDecimal: 0xf8,
+}
 
 const codes = new Map(PLACES.map((place, i) => [place, i + 1]))
 for (const [place, code] of Object.entries({
@@ -103,6 +111,8 @@ const [BY_LETTER, CHEAT] = [0x10, 2]
 const CTRL_OR_ALT = 6
 /** Actions of the original: a step nearer or higher. */
 export const [NEARER, HIGHER] = [0x2a, 0x2b]
+/** On from the result of a game: the space bar, whatever is held. In a game it does nothing. */
+export const ON_FROM_RESULT = 91
 /** Into the world view and back, with a change of the view and at once. */
 const LEAPS = [0x15, 0xc5]
 /** To pick the first and the last numbered group. */
@@ -128,8 +138,8 @@ export class Keys {
   readonly moves = new MoveKeys()
   /** Keys that are down, by place, and for each the codes of the camera that it is for the engine now, mostly none. */
   private readonly steering = new Map<string, readonly number[]>()
-  /** The player has chosen the key below Escape for something else. */
-  private noCheats = false
+  /** Keys for cheats that the player has chosen for something else, by place. */
+  private noCheats: readonly string[] = []
   /** Keys of the original for a step nearer or higher, and for the world view. */
   private zooms: { code: number; modifiers: number; action: number }[] = []
   /** Something of the game is on Tab. */
@@ -168,9 +178,7 @@ export class Keys {
         .map(({ key }) => String.fromCharCode(key).toLowerCase())
         .filter(key => key >= 'a' && key <= 'z')
     )
-    this.noCheats = rows.some(
-      row => row.key && !(row.gate & CHEAT) && this.codeOf(row) === codeOf('Backquote')
-    )
+    this.noCheats = [...CHEATS].filter(place => this.hasRow(codeOf(place)))
     this.hasTab = rows.some(row => row.key && this.codeOf(row) === BUTTONS.Tab)
     this.zooms = rows
       .filter(({ action, key }) => key && [NEARER, HIGHER, ...LEAPS].includes(action))
@@ -292,7 +300,7 @@ export class Keys {
         row.key &&
         !(row.gate & CHEAT) &&
         this.codeOf(row) === code &&
-        (held === undefined || hears(row, held))
+        (held === undefined || (hears(row, held) && !(held && row.action === ON_FROM_RESULT)))
     )
   }
 
@@ -353,7 +361,7 @@ export class Keys {
     return [CHEAT_WINDOW, ...CHEATS].some(place => this.isCheat(place) && this.down.has(place))
   }
   private isCheat(place: string): boolean {
-    return place === CHEAT_WINDOW || (CHEATS.has(place) && !this.noCheats)
+    return place === CHEAT_WINDOW || (CHEATS.has(place) && !this.noCheats.includes(place))
   }
   private cheat(place: string): number | undefined {
     if (!inMission(this.game) || this.types) return undefined

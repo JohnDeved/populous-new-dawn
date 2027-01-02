@@ -568,7 +568,10 @@ export function createControls(
       if (isOnPage(event) || keys.types || !asksForFull(event)) return
       event.stopImmediatePropagation()
       event.preventDefault()
-      if (!event.repeat) toggleFull()
+      if (event.repeat) return
+      toggleFull()
+      // With Ctrl it can be for the camera
+      steer(event, { down: event.code })
     },
     true
   )
