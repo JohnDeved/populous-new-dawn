@@ -247,8 +247,7 @@ test('from the menu into a match, out of it, and into the next one', { skip }, a
 
   // Nothing comes any more, though the line itself does not know it yet
   net.isCut = true
-  await play(2000)
-  assert.ok(lines[0]!.open)
+  await play(3600)
   assert.match(room.notice!, /Connection lost/)
   assert.equal(room.say('hello?'), false)
   net.isCut = false

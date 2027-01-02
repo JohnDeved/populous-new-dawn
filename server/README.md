@@ -70,7 +70,7 @@ In place of a line a page can also get 403, 429 or 503: a strange address, too m
 
 **Only a closed turn counts.** An order is sent at once and written at the same time. The end of its turn is only told when it is safe. If the object ends suddenly, an order can be lost, but only one that counted for nobody. So a page that loses its line has to forget the orders of open turns before it comes back.
 
-A turn comes every 83 ms. A page that has heard none for some seconds in a match should open a new line, also when the old one looks open.
+A turn comes every 83 ms. A page that has heard none for two to three seconds in a match should open a new line, also when the old one looks open.
 
 **The clock stands** when no player who is still in has a line, or none has been heard for 15 seconds, for example because the net of one house is gone. It goes on when one of them is back, and until then nobody is out. Once only one team is left the match is decided. Then it runs to its end, as long as a player has a line.
 

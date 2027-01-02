@@ -134,13 +134,13 @@ test('an order that never comes back vanishes', { skip }, async t => {
 })
 
 test(
-  'a new line tells again what is not closed, and what it does not tell is gone',
+  'a new line tells again what is not closed, and what it does not tell goes out once more',
   { skip },
   async t => {
     const it = await table(t)
     const { match, order, orders, other, place, plans, server, turn } = it
     play(it, 20)
-    // The other player's comes again, the first own one never does, and the second one later
+    // The other player's comes again, and the own one has never come there
     const theirs = other(match.turn + 3, 1, BUILD, 1, place(1))
     server(match.closed, theirs)
     turn(() => order(BUILD, 1, place()))
@@ -148,11 +148,15 @@ test(
     assert.equal(plans(), 1)
     match.reconnected()
     server(match.closed)
+    assert.deepEqual(orders()[1], orders()[0])
     play(it, 1)
-    assert.equal(plans(), 0)
-    turn(() => order(BUILD, 1, place()))
+    assert.equal(plans(), 1)
+    // It counts later, and only once. Another new line knows it, so it does not go out again
+    server(match.closed, theirs, record(match.turn, 0, orders()[1]!))
+    match.reconnected()
     server(match.closed, theirs, record(match.turn, 0, orders()[1]!))
     play(it, 8)
+    assert.equal(orders().length, 2)
     assert.deepEqual([plans(0), plans(1)], [1, 1])
   }
 )
@@ -162,28 +166,47 @@ test('without news the game runs on for a while, and stands still', { skip }, as
   const { game, match, server, turn } = it
   play(it, 10)
   const { closed } = match
-  for (let i = 0; i < 40; i++) turn()
-  assert.equal(match.turn, closed + 20)
+  for (let i = 0; i < 60; i++) turn()
+  assert.equal(match.turn, closed + 40)
   assert.ok(match.waits)
   const before = sumOf(game.engine)
   turn()
   assert.equal(sumOf(game.engine), before)
   // All at once, and no picture between the last one and now
-  server(closed + 44)
+  server(closed + 64)
   assert.ok(match.behind > GAP - 5)
   const seen = [match.turn]
   for (let i = 0; i < 20; i++) {
     turn()
     match.work()
-    server(closed + 45 + i)
+    server(closed + 65 + i)
     if (match.turn !== seen.at(-1)) seen.push(match.turn)
   }
   assert.equal(match.behind, 0)
-  assert.ok(seen[1]! > closed + 40, `${seen}`)
+  assert.ok(seen[1]! > closed + 60, `${seen}`)
   assert.ok(
     seen.slice(2).every((one, i) => one === seen[i + 1]! + 1),
     `${seen}`
   )
+})
+
+test('a hole of two seconds in the line stops nobody', { skip }, async t => {
+  const it = await table(t)
+  const { match, other, place, plans, server, turn } = it
+  play(it, 20)
+  const { closed } = match
+  const next = () => {
+    const before = match.turn
+    turn()
+    assert.equal(match.turn, before + 1)
+  }
+  for (let i = 0; i < 25; i++) next()
+  // All at once, and the other one has built meanwhile
+  server(closed + 25, other(closed + 10, 1, BUILD, 1, place(1)))
+  next()
+  next()
+  assert.equal(plans(1), 1)
+  assert.ok(!match.waits)
 })
 
 test('what the others do is told once, also when nobody foresaw it', { skip }, async t => {
@@ -679,7 +702,7 @@ test(
       [0, 3],
       [2, 9],
       [9, 12],
-      [30, 20],
+      [30, 25],
     ] as const) {
       match['shown'].wrong = true
       match['redone'] = undefined

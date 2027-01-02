@@ -48,8 +48,13 @@ import {
 
 /** Milliseconds of a turn: at the server, and what the clock of the engine counts for it. */
 const [TURN, COUNTED] = [1000 / 12, 84]
-/** So many turns the game runs on without news. A way of 300 ms needs five or six. */
-const MOST_AHEAD = 20
+/**
+ * So many turns the game runs on without news. A way of 300 ms needs five or six. The rest is for holes in the line: on
+ * a long way a lost packet, and then the same one again, takes two seconds. If the picture stands meanwhile,
+ * everybody is suddenly elsewhere afterwards. What it guesses in that time is mostly right. Who watches sees no
+ * guesses, and is told after so many turns that nothing comes.
+ */
+const [MOST_AHEAD, NO_NEWS] = [40, 26]
 /**
  * So many turns late, and behind the server, it does not run faster to be in time, but jumps. So many turns too
  * early it does not run slower, but goes back.
@@ -129,7 +134,7 @@ const [VOICE, LAST_VOICE, TO_OTHERS] = [0x76, 0x87, 0x16]
 const forAll = (cue: number): number =>
   cue >= VOICE && cue <= LAST_VOICE ? cue + TO_OTHERS : (OWN_CUES.get(cue) ?? cue)
 /** Turns whose ticks are remembered, and how many ticks a turn has. Sometimes it is one more. */
-const [REMEMBERED, TICKS] = [48, 3]
+const [REMEMBERED, TICKS] = [64, 3]
 
 /**
  * A sound that is so many turns from the picture or from the last closed turn is not to be heard. After a hole in the
@@ -327,7 +332,7 @@ export class Match {
   get waits(): boolean {
     if (!this.watches) return this.turn >= this.closed + MOST_AHEAD
     // Not by `origin`: the server stands still while no player is there
-    return (this.now() - this.heardAt) / TURN > MOST_AHEAD + WATCHES_BEHIND
+    return (this.now() - this.heardAt) / TURN > NO_NEWS
   }
   /** How much of the closed turns has been played, 0 to 1. While somebody catches up. */
   get progress(): number {
@@ -406,8 +411,12 @@ export class Match {
       this.closed = closed
       this.heardAt = now
     }
-    // A new line begins with all that the server knows. What is not in it never came there
-    this.forget(({ old }) => old)
+    // A new line begins with all that the server knows. What is not in it never came there, and goes out once more
+    for (const one of this.given) {
+      if (!one.old) continue
+      Object.assign(one, { old: false, at: now })
+      this.tells.send(one.packet)
+    }
     this.log.hears()
   }
 

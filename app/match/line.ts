@@ -15,9 +15,13 @@ const SEAT = 'match place'
 /** The letters of a code: none that look like another one. */
 const [LETTERS, LENGTH] = ['abcdefghjkmnpqrstuvwxyz23456789', 12]
 /** Milliseconds from one look at the line to the next, and between pings in a match and in a room. */
-const [LOOK, SOON, SELDOM] = [1000, 900, 9500]
-/** So long nothing may come, in a match and otherwise, before a second look says that the line is dead. */
-const [QUIET, QUIET_ROOM] = [3000, 7000]
+const [LOOK, SOON, SELDOM] = [500, 900, 9500]
+/**
+ * So long nothing may come, in a match and otherwise, before a second look says that the line is dead. In a match a new
+ * one should be there before the picture stands still, see `MOST_AHEAD` in bridge/match.ts. A line on which only two
+ * packets in a row were lost is back before.
+ */
+const [QUIET, QUIET_ROOM] = [2000, 7000]
 /**
  * Milliseconds before each new try, the last one again and again, and how much they differ by chance. After a
  * minute it is a longer hole, so then there is more time.
