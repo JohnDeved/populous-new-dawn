@@ -2,7 +2,7 @@
  * Where the player types, in a browser that does not use the fonts of a page, see letters.ts. The field keeps what he
  * types, but nobody sees it: over it lie the letters of the game, with a cursor and a mark of their own.
  */
-import { LETTER, WORDS } from './letters-names.ts'
+import { LETTER, WHOLE, WORD, WORDS } from './letters-names.ts'
 
 const FIELDS = ':is(.pop-field, .pop-words, .pop-select)'
 /** What lies over a field, and in it the cursor and what is marked. */
@@ -21,6 +21,8 @@ ${CURSOR} { display: inline-block; width: 0; height: 0; position: relative }
 ${CURSOR}::before { content: ''; position: absolute; left: 0; bottom: -0.15em; width: max(1px, 0.06em); height: 1em; background: currentColor; animation: game-cursor 1s steps(2, jump-none) infinite }
 @keyframes game-cursor { to { opacity: 0 } }
 ${MARK} { background: rgb(255 200 90 / 0.35) }
+${FIELD}.lines ${WHOLE}:not(.long) { display: inline-block; white-space: nowrap }
+${WHOLE} ${WORD} { display: inline !important; white-space: inherit !important }
 ${FIELDS}.game-hidden { color: transparent !important; caret-color: transparent !important }
 ${FIELDS}.game-hidden:is(input) { font-size: 60% !important }
 ${FIELDS}.game-hidden::placeholder { color: transparent !important }
@@ -125,13 +127,62 @@ function paint(field: Field, over: HTMLElement, state: ReturnType<typeof stateOf
   const inner = over.firstElementChild as HTMLElement
   const row = document.createElement('span')
   if (from === undefined || to === undefined) row.append(words)
-  else {
-    const mark = document.createElement(MARK)
-    mark.append(words.slice(from, to))
-    const cursor = document.createElement(CURSOR)
-    row.append(words.slice(0, from), mark, cursor, words.slice(to))
-  }
+  else row.append(...withCursor(words, from, to))
   inner.replaceChildren(row)
+  // Once it has its letters: one that is longer than a line breaks like any other
+  queueMicrotask(() => {
+    for (const whole of row.querySelectorAll<HTMLElement>(WHOLE))
+      whole.classList.toggle('long', whole.offsetWidth > inner.clientWidth)
+  })
+}
+/** A line can end there. */
+const isSpace = (one: string) => /[^\S\xa0]/.test(one)
+/** So much of the text around this place has to stay on one line, see `partsOf`. Nothing before a space. */
+export function wholeAround(text: string, at: number): [from: number, to: number] {
+  const canEnd = (i: number) => {
+    const [before, behind] = [text[i - 1], text[i]]
+    if (before === undefined || behind === undefined) return true
+    return isSpace(before) || isSpace(behind) || (before === '-' && behind !== '-')
+  }
+  let [from, to] = [at, at]
+  while (!canEnd(from)) from--
+  // Before a word it goes with that word, or the cursor would stay on the line above
+  if (at < text.length && !isSpace(text[at]!)) to++
+  while (!canEnd(to)) to++
+  return [from, to]
+}
+/** The text with what is marked and the cursor. A word that they cut stays one, or a half of it could go to another line. */
+function withCursor(words: string, from: number, to: number): (Node | string)[] {
+  const wholes = [from, to].map(place => wholeAround(words, place))
+  const cuts = [0, from, to, words.length, ...wholes.flat()].toSorted((a, b) => a - b)
+  const row: (Node | string)[] = []
+  let whole: HTMLElement | undefined
+  let end = 0
+  for (const [i, at] of cuts.entries()) {
+    if (at === cuts[i - 1]) continue
+    if (at >= end) whole = undefined
+    // As in `partsOf`: behind a hyphen a line can end
+    if (!whole && words[at - 1] === '-') row.push(document.createElement('wbr'))
+    const around = wholes.find(([first, last]) => first === at && first < last)
+    if (around && !whole) {
+      ;[, end] = around
+      row.push((whole = document.createElement(WHOLE)))
+    }
+    const put = (one: Node | string) => (whole ? whole.append(one) : row.push(one))
+    if (at === to) put(document.createElement(CURSOR))
+    const text = words.slice(
+      at,
+      cuts.find(next => next > at)
+    )
+    if (!text || at === words.length) continue
+    if (at < from || at >= to) put(text)
+    else {
+      const mark = document.createElement(MARK)
+      mark.append(text)
+      put(mark)
+    }
+  }
+  return row
 }
 /** The cursor stays in sight. A picture later, because by then the letters are there. */
 function reach(over: HTMLElement) {
@@ -216,6 +267,18 @@ function hearMouse(field: HTMLInputElement | HTMLTextAreaElement, over: HTMLElem
   })
 }
 const middle = ({ left, right }: DOMRect) => (left + right) / 2
+const halfway = ({ top, bottom }: DOMRect) => (top + bottom) / 2
+/** A letter, a space or a line break, and which of the text it is. */
+interface Spot {
+  box: DOMRect
+  at: number
+}
+/** `middle` and `bottom` of the letters that the browser would have there. */
+interface Line {
+  middle: number
+  bottom: number
+  own: Spot[]
+}
 /** The letter at this point of the screen, and the place before or behind it that is nearer. */
 function spotAt(
   over: HTMLElement,
@@ -223,7 +286,7 @@ function spotAt(
   x: number,
   y: number
 ): { letter: number; place: number } {
-  const spots: { box: DOMRect; at: number }[] = []
+  const spots: Spot[] = []
   let at = 0
   const range = document.createRange()
   const visit = (node: Node) => {
@@ -239,22 +302,33 @@ function spotAt(
       for (const child of node.childNodes) visit(child)
   }
   visit(over)
-  // The browser says of each line where letters of its own would be. Ours have the same middle. They are higher than a
-  // line, and where two lines meet the lower one counts
   const row = over.firstElementChild!.firstElementChild!
   const style = getComputedStyle(row)
-  const [high, line] = [lineOf(style) ?? 0, parseFloat(style.lineHeight) || 0]
-  const lines = Array.from(row.getClientRects(), ({ top, bottom }) => {
-    // A letter has no height, and stands on its line
-    const own = spots.filter(({ box }) => box.bottom > top && box.bottom < bottom + 1)
-    const isEmpty = own.every(({ at: one }) => text[one] === '\n')
-    return { own, top: (top + bottom - (isEmpty ? line : Math.max(high, line))) / 2 }
-  })
-  const { own = spots } = lines.findLast(({ top }) => y >= top) ?? lines[0] ?? {}
-  const [near] = own.toSorted(
+  // The browser says of each line where letters of its own would be. Ours have the same middle
+  const lines: Line[] = []
+  for (const box of row.getClientRects())
+    // Chrome names a line once for each part of it
+    if (halfway(box) > (lines.at(-1)?.bottom ?? -Infinity))
+      lines.push({ middle: halfway(box), bottom: box.bottom, own: [] })
+  let of = 0
+  for (const spot of spots) {
+    // A letter has no height, and stands on its line. A space can reach into the next line, but its middle does not
+    while (lines[of + 1] && halfway(spot.box) > lines[of]!.bottom) of++
+    lines[of]?.own.push(spot)
+  }
+  const line = parseFloat(style.lineHeight) || 0
+  const last = lines.at(-1)
+  // Behind a line break at the end is one more, which the browser only makes for the cursor
+  if (last?.own.length && text.endsWith('\n'))
+    lines.push({ middle: last.middle + line, bottom: last.bottom + line, own: [] })
+  // Our letters are higher than a line, and where two lines meet the lower one counts
+  const high = Math.max(lineOf(style) ?? 0, line)
+  const isEmpty = ({ own }: Line) => own.every(one => text[one.at] === '\n')
+  const found = lines.findLast(one => y >= one.middle - (isEmpty(one) ? line : high) / 2)
+  const [near] = ((found ?? lines[0])?.own ?? []).toSorted(
     (one, other) => Math.abs(middle(one.box) - x) - Math.abs(middle(other.box) - x)
   )
-  if (!near) return { letter: 0, place: 0 }
+  if (!near) return { letter: text.length, place: text.length }
   // Nothing of this line comes behind its end
   const isBehind = x > middle(near.box) && text[near.at] !== '\n'
   return { letter: near.at, place: near.at + Number(isBehind) }
