@@ -40,6 +40,8 @@ export class Band implements Player {
   private ready: Answer['sides'] | undefined
   private droneEnd = 0
   private droneOut!: GainNode
+  /** Nothing of it was played yet. */
+  private isSilent = false
   /** Used again and again, so that a long drone needs little memory. */
   private readonly pieces: AudioBuffer[] = []
   private piece = 0
@@ -76,9 +78,7 @@ export class Band implements Player {
       this.droneEnd = this.drumsEnd = context.currentTime + AHEAD
       this.droneOut = new GainNode(context, { gain: 0 })
       this.droneOut.connect(out)
-      this.droneOut.gain
-        .setValueAtTime(0, this.droneEnd)
-        .linearRampToValueAtTime(1, this.droneEnd + FADE)
+      this.isSilent = true
     }
     const fails = (error: unknown) => this.game.complain(error, 'music')
     this.files.later(...packs).then(begin, fails)
@@ -138,6 +138,12 @@ export class Band implements Player {
     }))
     if (this.droneEnd - (PIECES - 1) * piece.duration > time) return
     ready.forEach((side, channel) => piece.copyToChannel(side, channel))
+    if (this.isSilent) {
+      this.isSilent = false
+      // The first piece can come late, and it comes in from silence then too
+      const start = Math.max(this.droneEnd, time + SOON)
+      this.droneOut.gain.setValueAtTime(0, start).linearRampToValueAtTime(1, start + FADE)
+    }
     this.piece++
     this.droneEnd = this.play(piece, this.droneOut, this.droneEnd)
     this.ready = undefined
