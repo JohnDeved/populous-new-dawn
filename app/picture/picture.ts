@@ -705,15 +705,14 @@ export async function createPicture(
       return Boolean(stage) && !stale && failures < MANY_FAILURES
     },
     get dresses() {
-      return halfDressed
+      return halfDressed || Boolean(final?.isCompiling)
     },
     get changes() {
       return changes
     },
     renew: () => void (stale && renew()),
     draw(moment) {
-      if (!stage || !final || stale) return
-      if ((halfDressed || final.isCompiling) && !moment.loads) return
+      if (!stage || !final || stale || (picture.dresses && !moment.loads)) return
       try {
         show(moment, stage, final)
         failures = 0

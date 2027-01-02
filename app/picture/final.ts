@@ -174,8 +174,8 @@ export class Final {
   private fitted: Parameters<Final['fit']> = [1, 1, true, 1]
   private factor = 1
   /**
-   * Shaders are being built, and the page can only draw that it loads: the scene also shows what has nothing to draw
-   * yet. The targets stay as they are until then: a shader whose target is gone, or has another size, is lost.
+   * Shaders are being built. Until then the world cannot be drawn, because the scene also shows what has nothing to
+   * draw yet. And the targets stay as they are: a shader whose target is gone, or has another size, is lost.
    */
   isCompiling = false
 

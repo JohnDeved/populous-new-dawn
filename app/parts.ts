@@ -222,7 +222,7 @@ export interface Picture extends Part {
    * tries it now. Nothing should happen meanwhile, because nobody sees it.
    */
   readonly works: boolean
-  /** Shaders of 2D-HD are being built, and nothing new is drawn. The game waits for it too. */
+  /** Shaders are being built, and nothing new is drawn. The game waits for it too. */
   readonly dresses: boolean
   /** The player has chosen another look, and it takes a while. Something should cover the picture. */
   readonly changes: boolean
