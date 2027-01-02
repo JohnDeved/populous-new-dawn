@@ -82,6 +82,11 @@ export class Glide {
     }
   }
 
+  /** All are where they are. */
+  end(): void {
+    this.asides.clear()
+  }
+
   private put(id: number, x: number, y: number, height: number): Aside | undefined {
     const far = Math.hypot(x, y, height)
     if (far < SMALL) return void this.asides.delete(id)

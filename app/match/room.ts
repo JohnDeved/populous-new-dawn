@@ -579,6 +579,7 @@ export function createRoom(needs: Needs): MatchRoom {
         },
         over(seats) {
           winners = seats
+          if (!seats) decided = 0
           change()
         },
         out(seat) {
@@ -586,10 +587,13 @@ export function createRoom(needs: Needs): MatchRoom {
           if (!player || player.out || seat === plan.seat) return
           // Old news for somebody who has just come
           if (watches && match!.behind > GAP) return
-          tell(`${player.name} is beaten`)
+          // Who goes back in a match from a file comes past it again
+          const words = `${player.name} is beaten`
+          if (!needs.isReplay || !talk.some(one => one.text === words)) tell(words)
           change()
         },
       })
+      if (needs.isReplay) match.keepFrames()
       endPresses = notePresses(game, match.log)
       globals.session_flags &= ~LEAVES
       if (trip !== undefined) match.measured(trip)

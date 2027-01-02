@@ -341,7 +341,7 @@ test('with other eyes he sees what that player sees, from the same place', { ski
   const match = new Match(
     game,
     { map: 133, seat: -1, empty: [0, 3] },
-    { now: () => now, send() {}, over: winners => over.push(...winners) }
+    { now: () => now, send() {}, over: (winners = []) => over.push(...winners) }
   )
   t.after(() => match.end())
   const ticks = (count: number) => {
@@ -445,4 +445,81 @@ test('with other eyes he sees what that player sees, from the same place', { ski
   assert.deepEqual([over, match.winners, match.eyes, globals.player_tribe], [[1], [1], 1, 1])
   assert.deepEqual(camera(), before)
   assert.equal(globals.session_flags & (WON | LOST), 0)
+})
+
+test('who watches a match from its file goes back and forward in it at once', { skip }, async t => {
+  const { plan, orders, sums } = await (playing ??= play())
+  const game = await booted(plan.map)
+  const last = sums.length - 1
+  let now = 5000
+  const won: string[] = []
+  const match = new Match(
+    game,
+    { ...plan, seat: -1 },
+    { now: () => now, send() {}, over: winners => void won.push(`${winners}`) }
+  )
+  t.after(() => match.end())
+  match.keepFrames()
+  stage(game, STAGED)
+  const certain = match['playCertain'].bind(match)
+  let played = 0
+  match['playCertain'] = () => {
+    played++
+    certain()
+    assert.equal(sumOf(game.engine), sums[match.certainTurn], `certain turn ${match.certainTurn}`)
+  }
+  const clock = new Clock()
+  const hear = (closed: number, after: number) =>
+    match.hear(
+      Uint8Array.of(
+        ...bytesOf(closed),
+        ...[...orders]
+          .filter(([turn]) => turn > after && turn <= closed)
+          .flatMap(([turn, all]) => all.flatMap(one => [...bytesOf(turn), one.seat, ...one.packet]))
+      )
+    )
+  /** So many turns go on, and each is that of the match. */
+  function goOn(turns: number) {
+    const from = match.closed
+    for (let i = 0; i < 4 * turns; i++, now += TICK) {
+      const closed = Math.min(from + Math.floor(i / 3.33), last)
+      if (closed > match.closed) hear(closed, closed)
+      for (const due of clock.advance(match.time(now), () => game.tickLength)) {
+        if (due === SHOW_TURN) continue
+        const { turn } = match
+        game.tick({ ...due, controls: () => {} })
+        assert.ok(match.turn - turn <= 1 && match.turn >= turn, `from ${turn} to ${match.turn}`)
+        if (match.turn === match.certainTurn)
+          assert.equal(sumOf(game.engine), sums[match.turn], `turn ${match.turn}`)
+      }
+    }
+  }
+  hear(last, 0)
+  for (let i = 0; i < 100 && match.behind; i++, now += TICK) {
+    match.work(1000)
+    for (const due of clock.advance(match.time(now), () => game.tickLength))
+      if (due !== SHOW_TURN) game.tick({ ...due, controls: () => {} })
+  }
+  assert.deepEqual([match.turn, won.length], [last, 1])
+  for (const turn of [450, 130, 131, 320, 60, 0, 500, 12]) {
+    const { camera_x: x, camera_y: y } = Object.assign(game.player, { camera_x: 9000 + turn })
+    played = 0
+    assert.ok(match.goTo(turn))
+    assert.deepEqual([match.turn, match.behind], [turn, 0])
+    assert.ok(played < 60, `${played} turns to get to ${turn}`)
+    assert.equal(sumOf(game.engine), sums[turn])
+    assert.equal(game.asides!.size, 0)
+    // Only an Armageddon takes it
+    if (turn < STAGED.armageddon!)
+      assert.deepEqual([game.player.camera_x, game.player.camera_y], [x, y], 'his camera stays')
+    assert.equal(match.out[0], turn >= 330, `${match.out} in turn ${turn}`)
+    assert.equal(match.winners, undefined)
+    goOn(40)
+  }
+  // The winner is not one any more, and then he is again
+  assert.deepEqual(won.slice(1), ['undefined'])
+  goOn(700)
+  assert.deepEqual([match.turn, won.length], [last, 3])
+  // Where he is already he only has to play on
+  assert.ok(!match.goTo(last))
 })

@@ -9,6 +9,8 @@ import { addButton, addText, createBox } from './box.ts'
 import { gunzip, readReport } from './recording.ts'
 
 const SPEEDS = [1, 2, 4, 8]
+/** Ten seconds. */
+const STEP = 120
 
 /** The match in a file, if there is one. */
 export async function readMatch(
@@ -38,7 +40,8 @@ interface Plays {
   /** Or goes on. */
   pause(): void
   run(speed: number): void
-  go(turn: number): void
+  /** `slides`: the hand is still moving, so only what takes no time. */
+  go(turn: number, slides?: boolean): void
   words(turn?: number): string
 }
 
@@ -46,11 +49,19 @@ export function showReplay(replay: Plays): void {
   const box = createBox()
   const pause = addButton(box, 'Pause', () => replay.pause())
   for (const speed of SPEEDS) addButton(box, `${speed}x`, () => replay.run(speed))
+  for (const [name, turns] of [
+    ['-10 s', -STEP],
+    ['+10 s', STEP],
+  ] as const)
+    addButton(box, name, () => replay.go(Math.max(replay.closed + turns, 0)))
   const way = document.createElement('input')
   Object.assign(way, { type: 'range', max: String(replay.file.turns), value: '0' })
   way.style.cssText = 'pointer-events: auto; width: 100%'
   let holds = false
-  way.addEventListener('input', () => (holds = true))
+  way.addEventListener('input', () => {
+    holds = true
+    replay.go(Number(way.value), true)
+  })
   way.addEventListener('change', () => {
     holds = false
     way.blur()
