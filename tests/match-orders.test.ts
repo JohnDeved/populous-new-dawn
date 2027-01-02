@@ -604,6 +604,24 @@ test(
   }
 )
 
+test('the clock does not run fast while nothing can be made good', { skip }, async t => {
+  const it = await table(t)
+  const { match, server, turn, wait } = it
+  // The files took long. Nobody has seen anything, so the match begins where it is
+  wait(1500)
+  server(15)
+  turn()
+  assert.ok(match.turn >= 15, `${match.turn}`)
+  play(it, 20)
+  // Without news the picture stands, and gets later and later
+  for (let i = 0; i < 90; i++) turn()
+  assert.ok(match.waits && match['pace'] < 1.2, `${match['pace']}`)
+  // A computer that needs a quarter of a second for each picture gets all of the time
+  const from = match.time(0)
+  for (let i = 1; i <= 8; i++) match.time(250 * i)
+  assert.ok(match.time(2000) - from > 1750)
+})
+
 test('a guard post that the player takes away stays away', { skip }, async t => {
   const it = await table(t)
   const { game, goBack, match, order, orders, posts, server, turn } = it

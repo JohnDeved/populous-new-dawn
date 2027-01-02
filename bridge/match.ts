@@ -55,8 +55,11 @@ const [TURN, COUNTED] = [1000 / 12, 84]
  * guesses, and is told after so many turns that nothing comes.
  */
 const [MOST_AHEAD, NO_NEWS] = [40, 26]
-/** So many turns too early it does not run slower, but goes back. Too late it jumps only after a long gap, see `GAP`. */
-const TOO_EARLY = 6
+/**
+ * So many turns too early it does not run slower, but goes back. Too late it jumps only after a long gap, see `GAP`, or
+ * after so many turns when a match begins: nobody has seen anything yet.
+ */
+const [TOO_EARLY, LATE_AT_START] = [6, 3]
 /**
  * Milliseconds that the page is ahead of what the line needs, and that an order has to spare at the server. The
  * first is more, because a turn can come on the screen almost a tick late.
@@ -302,6 +305,8 @@ export class Match {
   private measuredAt = -Infinity
   private pace = 1
   private time0: { real: number; shown: number } | undefined
+  /** Milliseconds between the last two pictures. */
+  private lastGap = 0
 
   constructor(game: Game, plan: MatchPlan, tells: MatchTells) {
     this.game = game
@@ -495,7 +500,10 @@ export class Match {
   time(real: number): number {
     this.time0 ??= { real, shown: real }
     const gap = real - this.time0.real
-    this.time0.shown += (gap > LATE ? TURN : gap) * this.pace
+    // Where all pictures take so long it is no freeze, and who watches may fall behind
+    const isFreeze = !this.watches && gap > LATE && this.lastGap <= LATE
+    this.lastGap = gap
+    this.time0.shown += (isFreeze ? TURN : gap) * this.pace
     this.time0.real = real
     return this.time0.shown
   }
@@ -872,7 +880,7 @@ export class Match {
   private jumps(now: number): boolean {
     if (this.watches) return this.behind > GAP
     const late = this.goal(now) - this.turn
-    return late > GAP || late < -TOO_EARLY
+    return late > (this.turn ? GAP : LATE_AT_START) || late < -TOO_EARLY
   }
   /** When turn 0 had to be on the screen. */
   private get origin(): number {
@@ -893,7 +901,9 @@ export class Match {
     const { behind } = this
     // The camera runs as fast as the turns. So who watches hurries only if there are some
     const hurries = behind > WATCHES_BEHIND && behind <= GAP ? HURRIES : 0
-    const rush = Math.min(Math.max((late - LATE) / RUSHES, 0), RUSH)
+    // While it stands still there is nothing to make good yet
+    const stands = this.watches || this.waits || this.jumps(now)
+    const rush = stands ? 0 : Math.min(Math.max((late - LATE) / RUSHES, 0), RUSH)
     const most = this.watches ? hurries : FASTER + rush
     this.pace = 1 + Math.min(Math.max(late / 1500 + rush, -SLOWER), most)
   }
