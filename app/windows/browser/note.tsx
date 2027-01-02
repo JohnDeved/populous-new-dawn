@@ -35,14 +35,15 @@ const SLOW_WAY =
   'Look for it in the security settings of the browser, often as JIT or V8, and allow it for this site. Or play in another browser.'
 
 function Slow({ name }: Pick<Browser, 'name'>) {
+  const isEdge = name === 'Edge'
   return (
-    <>
+    <div className="pop-slow">
       <Text>
-        {`${name === 'Edge' ? 'Edge' : 'Your browser'} runs this page in a slow mode, for more security. On many computers the game stutters then.`}
+        {`${isEdge ? 'Edge' : 'Your browser'} runs this page in a slow mode, for more security. On many computers the game stutters then.`}
       </Text>
-      <Text>{name === 'Edge' ? WAY : SLOW_WAY}</Text>
-      {name === 'Edge' && <img className="pop-guide" src={guide} alt={WORDS} />}
-    </>
+      <Text>{isEdge ? WAY : SLOW_WAY}</Text>
+      {isEdge && <img src={guide} alt={WORDS} />}
+    </div>
   )
 }
 

@@ -1,7 +1,22 @@
-/* What Edge shows, so it is no part of the wood around it. Small enough that the buttons stay in a low window */
-.pop-guide {
-  display: block;
-  width: min(100%, calc(290 * var(--u)));
-  margin: calc(2 * var(--u)) auto;
-  border-radius: calc(3 * var(--u));
+/* In a low window it scrolls, and the buttons below stay */
+.pop-slow {
+  min-height: 0;
+  overflow: hidden auto;
+  touch-action: pan-y;
+
+  > * + * {
+    margin-top: calc(6 * var(--u));
+  }
+
+  /* What Edge shows, so it is no part of the wood around it */
+  img {
+    display: block;
+    /* Its letters have to be read, also where all others are small */
+    width: min(100%, max(290 * var(--u), 300px));
+    margin: calc(6 * var(--u)) auto 0;
+    border-radius: calc(3 * var(--u));
+  }
+}
+.pop-short .pop-window:has(.pop-slow) {
+  max-height: 100%;
 }
