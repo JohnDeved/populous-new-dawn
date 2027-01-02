@@ -156,7 +156,8 @@ export function fontOf(name: string, { height, letters }: { height: number; lett
   letters.forEach((letter, i) => {
     const steps = stepsOf(letter)
     const rank = new Map(steps.map((colour, step) => [colour, step]))
-    bases!.push(...u16(i + 1, layerCount, steps.length))
+    // Windows refuses the whole font for a letter without colours, such as the space
+    if (steps.length) bases!.push(...u16(i + 1, layerCount, steps.length))
     steps.forEach((colour, step) => {
       const has = (x: number, y: number) => (rank.get(colourAt(letter, x, y)) ?? -1) >= step
       const shape = glyph(outline(letter.width, letter.height, has), height)
@@ -192,7 +193,7 @@ export function fontOf(name: string, { height, letters }: { height: number; lett
   const [COLR, CPAL] = [14, 12 + 2 * TINTS.length]
   return assemble({
     COLR: [
-      ...u16(0, letters.length),
+      ...u16(0, bases!.length / 6),
       ...u32(COLR, COLR + bases!.length),
       ...u16(layerCount),
       ...bases!,

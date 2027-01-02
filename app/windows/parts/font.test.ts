@@ -53,6 +53,14 @@ test('the tables of a font lie in order, one behind the other', () => {
   assert.equal(end, font.byteLength)
   assert.deepEqual(names, names.toSorted())
   assert.ok(names.includes('COLR') && names.includes('glyf'))
+  // The letter has two colours. The empty one is not in the list of colours, or Windows refuses the font
+  const colours = font.getUint32(12 + 16 * names.indexOf('COLR') + 8)
+  assert.equal(font.getUint16(colours + 2), 1)
+  const row = colours + font.getUint32(colours + 4)
+  assert.deepEqual(
+    [0, 2, 4].map(at => font.getUint16(row + at)),
+    [2, 0, 2]
+  )
 })
 
 test('the sheet of letters has each in its own field, in the colours of its palette', () => {
