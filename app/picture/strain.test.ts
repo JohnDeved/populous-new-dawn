@@ -235,8 +235,8 @@ test('if such tries fail they become rare', () => {
     strain.look(now, 1000 / 60, 9, steps < 3 ? exactly(19) : { least: 6, most: 16 })
     if (strain.steps < steps) tries.push(Math.round(now / 1000))
   }
-  assert.ok(tries.length >= 5 && tries.length <= 9, `${tries}`)
-  assert.ok(tries.at(-1)! - tries.at(-2)! > 600, `${tries}`)
+  assert.ok(tries.length >= 9 && tries.length <= 14, `${tries}`)
+  assert.ok(tries.at(-1)! - tries.at(-2)! > 290, `${tries}`)
 })
 
 test('a slow processor loses no pixels that can be seen, also if others disturb', () => {

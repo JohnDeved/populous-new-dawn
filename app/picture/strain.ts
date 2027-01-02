@@ -113,7 +113,7 @@ export class Strain {
     if (steps === 1) return calm
     const more = FIXED + ((1 - FIXED) * pixelsAt(steps - 1)) / pixelsAt(steps)
     if (card.most * more <= free) return calm
-    return card.least * more <= free ? UNSURE * calm : SELDOM
+    return card.least * more <= free ? Math.min(UNSURE * calm, SELDOM) : SELDOM
   }
 
   /** From the first step on a card has to be known to be too slow. `part`: of the time of a picture that it needs. */
