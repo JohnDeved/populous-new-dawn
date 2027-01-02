@@ -32,6 +32,7 @@ import { createReports, reportStart } from './developer/report.ts'
 import { SpeedTest } from './developer/speedtest.ts'
 import { chosen } from './developer/stations.ts'
 import { createState } from './developer/state.ts'
+import { loadKept } from './developer/kept.ts'
 import { loadWatched, Watch } from './developer/watch.ts'
 import { createFiles } from './files/files.ts'
 import { createLine, NotLoaded, readAll, readJson } from './files/line.ts'
@@ -39,12 +40,14 @@ import { createFlow } from './flow.ts'
 import { besideBars, placeFrame, setFrame } from './frame.ts'
 import { offer } from './full-screen.ts'
 import { createFilms, type Films } from './interface/film/films.ts'
+import { skipHint } from './interface/film/hint.ts'
 import { createInterface } from './interface/interface.ts'
 import { absent } from './late.ts'
 import { createMods, dropMods } from './mods/mods.ts'
 import { createNotes, RESTARTS } from './notes.ts'
 import { addSettings, takeOver } from './own-settings.ts'
 import { knows } from './match/line.ts'
+import { ghostOf } from './match/ghost.ts'
 import { Replay, ROOM } from './match/replay.ts'
 import { createRoom } from './match/room.ts'
 import type { Controls, Moment, Part } from './parts.ts'
@@ -127,7 +130,10 @@ async function start() {
   const scene = address.get('scene')
   const watched = address.get('watch')
   const content = watched ? await loadWatched(watched) : undefined
-  const match = content && (await readMatch(watched!, content))
+  const kept = address.get('replay')
+  const match = kept ? await loadKept(kept) : content && (await readMatch(watched!, content))
+  // Another page comes that has the version of that match
+  if (kept && !match) return
   const replay = match && new Replay(match, Number(address.get('from')))
   const recording = content && !match ? await unpack(content) : undefined
   /** So many more people, see `createCrowd`. */
@@ -147,7 +153,8 @@ async function start() {
   if (!scene) files.load('core', first && !onMap ? `mission ${first}` : 'menu').catch(() => {})
 
   const folder = new Folder()
-  const game = new Game(await notes.lasting(loadProgram), {
+  const program = await notes.lasting(loadProgram)
+  const game = new Game(program, {
     readFile: path => folder.files.get(path) ?? files.read(path),
     writeFile: folder.write,
     complain,
@@ -198,7 +205,8 @@ async function start() {
       const packs = new URL(`${import.meta.env.BASE_URL}packs/`, document.baseURI)
       return (await files.film(name)).map(file => new URL(file, packs).href)
     },
-    name => name === LOGO && line.speed < LOGO_NEEDS
+    name => name === LOGO && line.speed < LOGO_NEEDS,
+    () => skipHint(game)
   ))
   const needed = Object.entries({ picture, interface: interfaces, controls })
   const parts = needed.map(([name, part]) => careful(part, name, complain, true))
@@ -236,7 +244,8 @@ async function start() {
     set(known ? known[0] : range ? Number(wanted[name]) : wanted[name] === 'true')
   }
   const forMods = address.get('mods')
-  const plain = Boolean(scene ?? watched) || ['exact', 'speedtest'].some(one => address.has(one))
+  const plain =
+    Boolean(scene ?? watched ?? kept) || ['exact', 'speedtest'].some(one => address.has(one))
   /** Code of the room for a match, or `new` for a new one. */
   const link = replay ? ROOM : (address.get('match') ?? '')
   const mods = createMods({
@@ -334,7 +343,14 @@ async function start() {
     computer: computerOf(picture),
     ...(replay && { now: replay.now, line: replay.line(() => room), isReplay: true }),
   })
-  if (replay) showReplay(replay)
+  if (replay)
+    showReplay(replay, seat => {
+      picture.ghost =
+        seat === undefined
+          ? undefined
+          : ghostOf(program, files, replay.file, seat, () => room.match)
+      return Boolean(picture.ghost)
+    })
   add('room', room)
   failed = room.failed
   add(

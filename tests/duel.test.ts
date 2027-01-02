@@ -33,6 +33,7 @@ import {
 import { Copy } from '../bridge/copy.ts'
 import type { Game } from '../bridge/game.ts'
 import { Match } from '../bridge/match.ts'
+import { leftOf } from '../bridge/match-glide.ts'
 import { Chooser } from './duel-hands.ts'
 import { type DuelPlan, playDuels, skip } from './duel-play.ts'
 import { dice } from './match-bot.ts'
@@ -423,32 +424,46 @@ test('real games', { skip }, async t => {
     old.take()
     const both = [game.view('object', boat), game.view('object', shaman)]
     for (const one of both) one.x += 300
+    // On this way a sixth of it goes in a turn
+    const [GUESSED, TRIP] = [5, 180]
     const glide = match['glide']
     const asides = game.asides!
-    glide.correct(old.image[0]!.content)
+    glide.correct(old.image[0]!.content, GUESSED)
     for (const { id } of both) assert.deepEqual([asides.get(id)!.x, asides.get(id)!.y], [-300, 0])
-    glide.turn()
+    glide.turn(TRIP)
     for (const { id } of both) {
       const { x: aside, way } = asides.get(id)!
       assert.deepEqual([aside, way.x], [-250, 50])
     }
-    for (let i = 0; i < 20; i++) glide.turn()
+    for (let i = 0; i < 20; i++) glide.turn(TRIP)
     assert.equal(asides.size, 0)
     // The number of somebody who is gone, and now of one of another tribe
     both[1]!.tribe = 1
-    glide.correct(old.image[0]!.content)
+    glide.correct(old.image[0]!.content, GUESSED)
     assert.deepEqual([...asides.keys()], [both[0]!.id])
     // He is gone in the next turn, and an effect gets his number
     both[0]!.class = EFFECT
-    glide.turn()
+    glide.turn(TRIP)
     assert.equal(asides.size, 0)
     both[0]!.class = VEHICLE
     // Nobody glides across the land
-    both[0]!.x += 4000
-    glide.correct(old.image[0]!.content)
+    both[0]!.x += 3700
+    glide.correct(old.image[0]!.content, GUESSED)
     assert.equal(asides.size, 0)
+    // But after a hole in the line he can have walked so far, and nobody glides faster than most of a cell in a turn
+    glide.correct(old.image[0]!.content, 30)
+    const { id } = both[0]!
+    for (let last = 4000, far = last; far > 400; last = far) {
+      glide.turn(TRIP)
+      far = -asides.get(id)!.x
+      assert.ok(last - far > 0 && last - far <= 401, `${last} ${far}`)
+    }
     match.end()
     assert.equal(game.asides, undefined)
+  })
+  await t.test('on a longer way to the server people glide for longer', () => {
+    const turns = [0, 40, 180, 300, 450, 2000].map(trip => Math.round(1 / (1 - leftOf(trip))))
+    assert.deepEqual(turns, [6, 6, 6, 9, 10, 10])
   })
   await t.test(
     'a guess holds the Shaman, also when the tribe takes her ghost for her',

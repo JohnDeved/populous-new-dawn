@@ -3,6 +3,7 @@ import { type Game, offsets } from '../../bridge/game.ts'
 import type { Moment, Part } from '../parts.ts'
 import { type Banks, EFFECTS, PEOPLE } from './banks.ts'
 import { GHOST, LAYER } from './finished.ts'
+import { Ghosts } from './ghosts.ts'
 import { LAMP, shineOf } from './hd/effects.ts'
 import { HEAVY, HEAVY_CARD, LIGHT_CARD, plumeCode, plumeOf, PUFF } from './hd/plumes.ts'
 import { TORNADO, EFFECT, PERSON, type Things } from './objects.ts'
@@ -104,7 +105,11 @@ export class Sprites {
   /** The numbers are writing, so they do not get smaller with the world. */
   private written = 1
 
-  constructor(stage: Painted) {
+  /** Only people, as ghosts: how much of this one shows, by his number in `Things`. */
+  private readonly ghost: ((i: number) => number) | undefined
+
+  constructor(stage: Painted, ghost?: (i: number) => number) {
+    this.ghost = ghost
     const { game, banks, view, exact, things, sorted } = stage
     this.stage = stage
     this.game = game
@@ -135,6 +140,7 @@ export class Sprites {
     this.me = player_tribe
     this.clock = frame_counter
     this.showsLives = (render_state_flags & LIVES) !== 0
+    if (this.ghost) return this.ghosts(this.ghost)
     this.spotted = FOOT.opacity * (1 - things.crowd)
     // In a crowd the card places those who are only their picture, and here are all others
     const isCrowd = things.crowd === 1 && sorted.finished && !this.showsLives
@@ -150,6 +156,18 @@ export class Sprites {
     walkers.show({ turnPart, share, texel, near, scaled, width, height, scale })
     things.owe(this.frames)
     for (let i = 0; i < this.others; i++) this.one(this.other[i]!)
+  }
+
+  private ghosts(ghost: (i: number) => number): void {
+    const { things, sorted, share } = this
+    this.showsLives = false
+    sorted.isGhost = true
+    for (let i = 0; i < things.count; i++) {
+      if (things.kind[i] !== PERSON) continue
+      this.share = share * ghost(i)
+      if (this.share > 0) this.one(i)
+    }
+    sorted.isGhost = false
   }
 
   /** Whether it shows more or less of the world than the last picture, for example with the zoom. Notes it for the next. */
@@ -301,11 +319,12 @@ export class Sprites {
     let bias = own ? data.getInt8(address + at.morph) * 16 : BIAS
     if (kind === TORNADO) bias = TORNADO_BIAS
     if (!this.stands(bias)) return
-    if (kind === PERSON && !this.showsLives && plain.has(things.id[i]!, address, this.facing))
-      return this.again(i, height)
+    const isPlain = kind === PERSON && !this.showsLives && !this.ghost
+    if (isPlain && plain.has(things.id[i]!, address, this.facing)) return this.again(i, height)
     sorted.begin(this.bucket, things.cell[i]!, STEP.sprite, i)
     sorted.share = share
-    sorted.light(kind === PERSON ? STANDS : LIES, things.shownX, things.shownY, height)
+    const lit = this.ghost ? AS_IT_IS : kind === PERSON ? STANDS : LIES
+    sorted.light(lit, things.shownX, things.shownY, height)
     this.number = i
     if (kind === PERSON) this.person(address, things.type[i]!)
     else this.effect(address, things.type[i]!, kind === TORNADO)
@@ -455,8 +474,9 @@ export class Sprites {
       if (!(flags3 & WEAK || flags4 & GONE)) this.life(address, height)
     }
     this.isSoul = this.sorted.lit && group === 10 && (flags & SEE_THROUGH) !== 0
-    if (this.sorted.lit) this.spot(size.of(animations.width[frame]!), flags)
+    if (this.sorted.lit && !this.ghost) this.spot(size.of(animations.width[frame]!), flags)
     this.layers(frame, animations.mirrored[animation] !== 0, flags, coloured ? tribe : -1, type)
+    if (this.ghost) return
 
     // Lights around him, in the original's order
     const width = size.of(animations.width[frame]!)
@@ -730,6 +750,11 @@ const outfitOf = (clothes: number, variant: number, tribe: number, flies: number
 
 /** People, effects and everything half transparent, sorted. */
 export function sprites(stage: Stage): Part {
-  const list = new Sprites(stage)
-  return { draw: moment => list.draw(moment) }
+  const [list, ghosts] = [new Sprites(stage), new Ghosts(stage)]
+  return {
+    draw(moment) {
+      list.draw(moment)
+      ghosts.draw(moment)
+    },
+  }
 }

@@ -76,7 +76,7 @@ const [ENEMY_VIEW, PREACHES] = [0x400, 0x500]
 /** The ring around a spell pulses about twice a second, 2048 is once around. */
 const PULSE = 4000
 
-/** The picture of a building over it, see `Marks.icon`. */
+/** The picture of a building on it, see `Marks.icon`. */
 interface Icon {
   id: number
   picture: number
@@ -542,8 +542,8 @@ export class Marks {
   }
 
   /**
-   * On the ball of 2D-HD a picture stands over what it means, in its own size and with an edge in the colour of the
-   * tribe. Where several would lie on each other they move aside, or the most important one stays.
+   * On the ball of 2D-HD a picture stands in the middle of what it means, in its own size and with an edge in the
+   * colour of the tribe. Where several would lie on each other they move aside, or the most important one stays.
    */
   private icon(object: number, picture: number, isBuilding: boolean): void {
     const { game, at, disc, icons, banks } = this

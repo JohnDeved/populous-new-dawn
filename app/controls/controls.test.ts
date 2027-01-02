@@ -14,6 +14,7 @@ import type { Interface, Moment, Picture } from '../parts.ts'
 import type { CameraMan } from './camera.ts'
 import { createControls } from './controls.ts'
 import { Field, pretendFull, pretendPage } from './pretend.ts'
+import { DRAG_END, DRAG_START } from './touch.ts'
 
 const [END, NEARER, HIGHER, HOME] = [0x9a, 0x2a, 0x2b, 0x96]
 const [LEFT, MIDDLE, RIGHT] = [0, 1, 2]
@@ -79,7 +80,7 @@ function pretend(size = { width: 640, height: 480 }, refuses = false) {
       last = pointed
       heard.push([pointed.screen.x, pointed.screen.y])
     },
-    action: (number: number) => heard.push(`action ${number}`),
+    action: (...given: number[]) => heard.push(`action ${given.join(' ')}`),
     key: (code: number, down: boolean) =>
       heard.push(`${code.toString(16)} ${down ? 'down' : 'up'}`),
     mouse(code: number, down: boolean) {
@@ -146,7 +147,7 @@ function pretend(size = { width: 640, height: 480 }, refuses = false) {
 const actions = (heard: unknown[]) =>
   heard
     .filter(one => typeof one === 'string' && one.startsWith('action '))
-    .map(one => Number((one as string).slice(7)))
+    .map(one => parseInt((one as string).slice(7)))
 
 test('clicks keep their order and their places, one place in a tick', () => {
   const { fire, at, tick } = pretend()
@@ -499,6 +500,33 @@ test('the way of a drag waits until the engine knows which one it is', () => {
   assert.deepEqual(moves().slice(1), [1, 1, 0])
   tick()
   assert.deepEqual(moves().slice(1), [0, 0, 0])
+})
+
+test('with the free zoom the middle button turns the view, or moves it as in the original', () => {
+  const { fire, at, tick, camera, controls } = pretend()
+  const zooms: number[] = []
+  Object.assign(camera, { isFree: true, turnWheel: (way: number) => void zooms.push(way) })
+  /** Where the engine is told that the button goes down, for a place of the pointer. */
+  const drag = (y: number) => {
+    at(300, y)
+    fire('mousedown', { button: MIDDLE })
+    const heard = tick()
+    fire('wheel', { deltaY: 100 })
+    fire('mouseup', { button: MIDDLE })
+    assert.deepEqual(actions(tick()), [DRAG_END])
+    return heard.at(-1)
+  }
+  assert.equal(drag(200), `action ${DRAG_START} 1 478`)
+  assert.equal(zooms.length, 1)
+  controls.wheelMoves = true
+  assert.equal(drag(200), `action ${DRAG_START} 1 100`)
+  assert.equal(drag(390), `action ${DRAG_START} 1 100`)
+  // Near the lower edge it turns the view, as in the original
+  assert.equal(drag(391), `action ${DRAG_START} 1 478`)
+  // The finger that holds the wheel turns it by accident
+  assert.equal(zooms.length, 1)
+  fire('wheel', { deltaY: 100 })
+  assert.equal(zooms.length, 2)
 })
 
 test('the right button never turns the view, however far it moves', () => {

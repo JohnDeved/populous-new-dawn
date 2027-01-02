@@ -44,6 +44,7 @@ The page records every mission while it is played. A recording holds what reache
 | `match-choice.ts` | Shows at once whom the player has chosen, though his order waits for its turn |
 | `match-deaths.ts` | Shows no Shaman dead before it is certain |
 | `match-drawn.ts` | What the original changes in the match while it draws, for the games that are not drawn |
+| `match-frames.ts` | The match after some of its turns, so that who watches it from a file goes back at once |
 | `match-glide.ts` | Where people are drawn after a correction, so that nobody jumps |
 | `match-watch.ts` | Somebody without a seat: his hands do nothing, and he sees through the eyes of a player |
 | `match-heard.ts` | Tells each sound and effect once, though its turn is played again |
@@ -96,7 +97,7 @@ What a player can rely on, above all in a duel of Shamans:
 - **Hits and pushes show at once.** Nothing is held back there, so the flight of another Shaman can still change.
 - **No Shaman is shown dead who then lives.** In a guess she keeps a life of 1, floats, walks through Swamp, and stands still after Lightning. Her death shows when it is certain: 85 ms later at a ping of 30, 165 at 60, 250 at 150 and 335 at 250.
 - **A late order changes only whom it is about.** `play` sets the random number of each turn, and the engine gives each object its own numbers from that, see `own_random` in `engine/objects/turn.cpp`. With one row of numbers for all, as in the original, one more draw changed what a third of all people near a fight did next.
-- **Nobody jumps after a correction.** They are drawn where they were seen, and glide to their place, half of the way in four turns. A click takes whoever is seen there. Only somebody who is about five cells off or more, as after a wrong flight on a very bad line, is put there at once.
+- **Nobody jumps after a correction.** They are drawn where they were seen, and glide to their place, half of the way in four turns, and with a high ping in six or seven. A click takes whoever is seen there. Only somebody who is farther away than he can have walked in the turns that were a guess, at least five cells, is put there at once: something has moved him, such as a Teleport.
 - **A server that stands still costs only that time.** Half a second after it goes on, the match goes back to the turn that is due, and orders do not wait for long. The page is not sure before, because after a hole in the line news can come in parts. For up to a second and a half they can wait for those that he has given meanwhile.
 
 `tests/duel.test.ts` proves this with duels over bad lines. `MATCHES=long` adds two that take longer. `node tests/duels.ts` makes long tables of how a duel feels.

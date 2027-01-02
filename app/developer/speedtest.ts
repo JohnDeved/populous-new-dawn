@@ -108,6 +108,7 @@ export class SpeedTest implements Controls {
   turnsFaster = false
   doubleClick = false
   wheelZooms = false
+  wheelMoves = false
   readonly ownKeys = {
     list: () => [],
     change: () => false,
