@@ -41,8 +41,8 @@ const ENOUGH = 10
 const PATIENCE = 10
 /** After so many seconds without a new picture something else should move. */
 const LATE = 0.7
-/** The intro is black for its first 11 seconds. After so many of them the page says how to go on. */
-const TELLS = 1
+/** The intro is black for its first 11 seconds. After so many milliseconds the page says how to go on. */
+const TELLS = 1000
 /** A picture with a brighter colour than this can be seen, of 255. */
 const DARK = 24
 /** The film goes on so many seconds after its next sound has come at last. */
@@ -123,7 +123,18 @@ async function show(files: Promise<string[]>, news: News): Promise<void> {
   news.loads = news.waits = true
   const film = document.createElement('div')
   film.style.cssText = STYLE.film
+  const hint = document.createElement('div')
+  hint.style.cssText = STYLE.hint
+  hint.textContent = matchMedia('(pointer: coarse)').matches
+    ? 'Tap to skip the film'
+    : 'Press any key to skip the film'
+  film.append(hint)
   document.body.append(film)
+  const tells = setTimeout(() => (hint.style.opacity = '1'), TELLS)
+  const seen = () => {
+    clearTimeout(tells)
+    hint.style.opacity = '0'
+  }
   const ended = Promise.withResolvers<void>()
   const forget = listen(ended.resolve)
   let context: AudioContext | undefined
@@ -143,12 +154,13 @@ async function show(files: Promise<string[]>, news: News): Promise<void> {
     if (await Promise.race([arrived(WORKER.href), ended.promise.then(() => true)])) return
     worker = new Worker(WORKER, { type: 'module' })
     worker.addEventListener('error', ({ message }) => ended.reject(new Error(message)))
-    run = new Run(film, context, worker, ended, news)
+    run = new Run(film, context, worker, ended, news, seen)
     settle()
     files.then(run.load, ended.reject)
     await ended.promise
   } finally {
     if (run) run.over = true
+    clearTimeout(tells)
     news.loads = news.waits = false
     forget()
     forgetFront()
@@ -193,9 +205,8 @@ class Run {
   over = false
   readonly volume: GainNode
   private readonly canvas = document.createElement('canvas')
-  private readonly hint = document.createElement('div')
-  /** Nothing of the film can be seen yet, for so many seconds. Then undefined. */
-  private dark: number | undefined = 0
+  /** Called with the first picture that is not dark. Then undefined. */
+  private seen: (() => void) | undefined
   private readonly paper: CanvasRenderingContext2D
   private readonly context: AudioContext
   private readonly worker: Worker
@@ -222,14 +233,13 @@ class Run {
     context: AudioContext,
     worker: Worker,
     ended: PromiseWithResolvers<void>,
-    news: News
+    news: News,
+    seen: () => void
   ) {
+    this.seen = seen
     this.canvas.style.cssText = STYLE.canvas
-    this.hint.style.cssText = STYLE.hint
-    this.hint.textContent = matchMedia('(pointer: coarse)').matches
-      ? 'Tap to skip the film'
-      : 'Press any key to skip the film'
-    film.append(this.canvas, this.hint)
+    // Under the words
+    film.prepend(this.canvas)
     this.paper = this.canvas.getContext('2d', { alpha: false })!
     this.context = context
     this.volume = new GainNode(context)
@@ -267,7 +277,6 @@ class Run {
   /** Once per picture of the display, `passed` seconds after the last one. */
   private step(passed: number): void {
     const { context, pictures, count } = this
-    if (this.dark !== undefined && (this.dark += passed) > TELLS) this.hint.style.opacity = '1'
     if (this.started) this.move(passed)
     else {
       this.waited += passed
@@ -335,9 +344,9 @@ class Run {
       canvas.style.aspectRatio = `640 / ${height > 240 ? height : 2 * height}`
     }
     paper.putImageData(new ImageData(pixels, width, height), 0, 0)
-    if (this.dark === undefined || !isSeen(pixels)) return
-    this.dark = undefined
-    this.hint.style.opacity = '0'
+    if (!this.seen || !isSeen(pixels)) return
+    this.seen()
+    this.seen = undefined
   }
 
   private order(order: Order): void {

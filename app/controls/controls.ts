@@ -904,7 +904,11 @@ export function createControls(
       }
       if (touch.move(dt)) return
       const free = !locked()
-      if (globe?.moved && free) return hold.move(dt, pointer)
+      if (globe?.moved && free) {
+        // The middle button may be down too, and would make all of this way at once later
+        pointer.wayX = pointer.wayY = 0
+        return hold.move(dt, pointer)
+      }
       const bits = free ? merge(movement(), isBookOpen(game) ? 0 : edges()) : 0
       // The engine says in the next tick whether it is a drag, and which one
       const moves = free && (drags || pointer.wayX || pointer.wayY)
