@@ -25,7 +25,8 @@
   }
   /* What is yellow or orange. The letters of the game have a dark edge there */
   #windows :is(.pop-button, .pop-key, .pop-tabs button),
-  #windows .pop-options button:is(:hover, :focus-visible, :active) {
+  #windows .pop-options button:focus:where(:hover, :focus-visible),
+  #windows .pop-options button:active {
     color: #2b1602;
   }
 }
