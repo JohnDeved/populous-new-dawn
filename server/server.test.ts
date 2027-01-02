@@ -406,11 +406,14 @@ test('after a long stop the clock goes on from where it was', () => {
 })
 
 test('who opens a new line while the server stands still was never away', () => {
-  const { place, a } = playing()
-  pass(5000)
-  stands(4900, () => place.join('bob'))
-  pass(1000)
-  assert.ok(a.said.every(({ seats }) => seats?.every(one => !one || one.here) ?? true))
+  const { place, a, b } = playing()
+  pass(4000)
+  for (const one of [a, b]) one.say('here')
+  stands(4900, () => (a.say('here'), place.join('bob')))
+  pass(400)
+  const rooms = a.said.flatMap(({ seats }) => (seats ? [seats.map(one => one?.here)] : []))
+  assert.ok(rooms.length > 1)
+  assert.ok(rooms.every(all => !all.includes(false)))
 })
 
 test('after a restart no order is overtaken that was given in a stop before it', () => {
