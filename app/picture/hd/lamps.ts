@@ -44,7 +44,7 @@ import {
 import { way } from '../view.ts'
 import type { Lamp } from './effects.ts'
 import { both, compile } from './light.ts'
-import type { Region } from './region.ts'
+import type { Land } from './region.ts'
 
 /** Numbers of a light: place from the camera, how far it reaches, colour. */
 const STRIDE = 8
@@ -266,7 +266,7 @@ export class Lamps {
   }
 
   /** `x` and `y`: the camera in camera units. The map lies on whole texels of the land. */
-  look({ middleX, middleZ, reach }: Region, x: number, y: number): void {
+  look({ middleX, middleZ, reach }: Land, x: number, y: number): void {
     const step = (2 * reach) / SIDE
     this.region.value.set(
       Math.round((middleX + x) / step) * step - x,

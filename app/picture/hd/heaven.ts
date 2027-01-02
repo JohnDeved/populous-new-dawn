@@ -513,10 +513,11 @@ export class Heaven {
     return compile(this.renderer, this.painting, camera, this.target)
   }
 
-  draw(camera: OrthographicCamera): void {
+  /** `counts`: this is one of the pictures that `Level.rests` counts. */
+  draw(camera: OrthographicCamera, counts: boolean): void {
     const { renderer, target, used, from, shown } = this
-    const isDue = ++this.age >= this.own.rests[this.stands ? 1 : 0]
-    if (isDue && this.out.value < 1) {
+    if (counts) this.age++
+    if (this.age >= this.own.rests[this.stands ? 1 : 0] && this.out.value < 1) {
       this.age = 0
       target.scissorTest = true
       target.scissor.copy(used)

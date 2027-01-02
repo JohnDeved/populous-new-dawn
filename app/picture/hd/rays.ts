@@ -78,6 +78,8 @@ const OUT = [0.8, 1.6] as const
 
 /** Once around the map, as the camera counts. */
 const MAP = 65536
+/** What the disc has seen is enough until so much is asked for beside it, as a part of its picture. */
+const LACKS = 0.03
 /** Weaker than this nobody sees them, and they are not drawn. */
 const LEAST = 0.01
 
@@ -261,9 +263,11 @@ export class Rays {
     this.left.setSize(Math.min(FOR_EACH * wide, most), Math.min(FOR_EACH * high, tallest))
     this.pixel.value.set(1 / wide, 1 / high)
     this.wide.value = Math.max(Math.log2(wide * AROUND), 0)
+    this.isNew = true
   }
 
-  look({ horizon }: Region, view: View): void {
+  /** `isDue`: what the disc sees comes anew. Else it stays while it has all places that are asked for. */
+  look({ horizon }: Region, view: View, isDue: boolean): void {
     const { rise, night, light, closed, overcast } = this.air
     const { value: back } = view.back
     const { r, g, b } = light.value
@@ -282,14 +286,39 @@ export class Rays {
       (1 + 1.5 * cover) *
       (1 - ramp(OUT, back))
     this.horizon.value = Math.max(horizon / back, CLEAR + 0.01)
-    if (this.strength.value >= LEAST) this.frame(view)
+    if (this.strength.value < LEAST) return
+    this.isNew ||= isDue || !this.goes(view)
+    if (this.isNew) this.frame(view)
   }
 
-  /** Looks from the disc at all places that are asked for: they lie between eight corners. */
-  private frame({ right, up, ahead, zoom, middle, back, raise, radius, camera }: View): void {
-    const { across, above, part, deep, place, disc, went } = this
-    across.value.set(-disc.value.z, 0, disc.value.x).normalize()
-    above.value.crossVectors(across.value, disc.value)
+  /** What the disc sees stays where it is in the world while the camera goes over it. False if that is no longer enough. */
+  private goes(view: View): boolean {
+    const { across, above, part, deep, disc, seen } = this
+    const [east, south] = this.way(view)
+    const along = ({ value: { x, z } }: { value: Vector3 }) => (east * x + south * z) / 2
+    part.value.x = seen[0]! - along(across)
+    part.value.y = seen[1]! - along(above)
+    deep.value.x = seen[2]! - along(disc)
+    const { left, low, last, high } = this.corners(view)
+    const { x, y, z: wide, w: tall } = part.value
+    return (
+      x - left < LACKS * wide &&
+      y - low < LACKS * tall &&
+      last - x - wide < LACKS * wide &&
+      high - y - tall < LACKS * tall
+    )
+  }
+
+  /** So far the camera is from where it was when the disc last looked, in units of the map. */
+  private way({ camera }: View): [east: number, south: number] {
+    const { went } = this
+    const short = (way: number) => way - MAP * Math.round(way / MAP)
+    return [short(camera.value.x - went.x), short(camera.value.y - went.y)]
+  }
+
+  /** All places that are asked for lie between eight corners: where these are as the disc sees them. */
+  private corners({ right, up, ahead, zoom, middle, back, raise, radius }: View) {
+    const { across, above, disc, place } = this
     let [left, low, last, high] = [Infinity, Infinity, -Infinity, -Infinity]
     let [first, end] = [Infinity, -Infinity]
     for (const far of [CLEAR, this.horizon.value * BEHIND]) {
@@ -313,19 +342,34 @@ export class Rays {
         }
       }
     }
+    return { left, low, last, high, first, end }
+  }
+
+  /** The disc looks anew at all places that are asked for. */
+  private frame(view: View): void {
+    const { across, above, part, deep, disc, went, seen } = this
+    across.value.set(-disc.value.z, 0, disc.value.x).normalize()
+    above.value.crossVectors(across.value, disc.value)
+    const { left, low, last, high, first, end } = this.corners(view)
     part.value.set(left, low, last - left, high - low)
     // The depths stay where they are in the world while the camera goes over it, or the shade would tremble
     const apart = (end - first) / (DEPTHS - 2)
-    const [east, south] = [camera.value.x - went.x, camera.value.y - went.y].map(
-      way => way - MAP * Math.round(way / MAP)
-    ) as [number, number]
+    const [east, south] = this.way(view)
     const here = went.z + (east * disc.value.x + south * disc.value.z) / 2
     // Less than one step of it is enough, and does not swing when the disc turns
-    went.set(camera.value.x, camera.value.y, here - Math.floor(here / apart) * apart)
+    const { x, y } = view.camera.value
+    went.set(x, y, here - Math.floor(here / apart) * apart)
     deep.value.set(Math.floor((first + went.z) / apart) * apart - went.z, apart)
+    seen[0] = left
+    seen[1] = low
+    seen[2] = deep.value.x
   }
-  /** Where the camera was in the last picture with rays, and how far it has gone toward the disc since a depth was there. */
+  /** Where the camera was when the disc last looked, and how far it has gone toward the disc since a depth was there. */
   private readonly went = new Vector3()
+  /** `part` and `deep` as they were then. */
+  private readonly seen = new Float64Array(3)
+  /** The disc has to look anew. */
+  private isNew = true
   private readonly place = new Vector3()
 
   async prepare(camera: OrthographicCamera): Promise<void> {
@@ -337,16 +381,18 @@ export class Rays {
     return this.strength.value > LEAST
   }
 
-  /** Nothing is seen up to `left`, a part of the picture. */
-  draw(camera: OrthographicCamera, left: number): void {
-    const { renderer, quads, targets } = this
-    if (!this.areSeen) return
+  /** Nothing is seen up to `left`, a part of the picture. `moves`: the camera does, and the rays go with it in each picture. */
+  draw(camera: OrthographicCamera, left: number, moves: boolean): void {
+    const { renderer, quads, targets, isNew } = this
+    if (!this.areSeen || !(moves || isNew)) return
     for (const [i, quad] of quads.entries()) {
       // The first is what the sun sees
       if (i) cut(targets[i]!, left)
+      else if (!isNew) continue
       renderer.setRenderTarget(targets[i]!)
       renderer.render(quad, camera)
     }
+    this.isNew = false
   }
 
   /**

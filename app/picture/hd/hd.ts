@@ -59,7 +59,8 @@ import { Mirror } from './mirror.ts'
 import { Mist } from './mist.ts'
 import { Air, PLAIN } from './moods.ts'
 import { Rays } from './rays.ts'
-import { Region } from './region.ts'
+import { type Land, Region } from './region.ts'
+import { Rests } from './rests.ts'
 import { Sight } from './sight.ts'
 import { Smoke } from './smoke.ts'
 import { SunShadow } from './sun.ts'
@@ -124,6 +125,8 @@ const SHADY = 0.72
 const OPENS = [0.4, 1.3] as const
 /** On this way the water stops to mirror. */
 const MIRRORS = [0.1, 0.7] as const
+/** The maps of the land stay until the camera has gone so far, as a part of what they show. */
+const LEAVES = 0.02
 /** On this way the sea becomes one surface, without waves that one sees one by one. */
 const SMOOTH = [0.1, 1] as const
 /** Haze begins so many cells behind the point that the camera looks at, and is full at the last. */
@@ -200,13 +203,10 @@ export class Hd {
   private readonly day = new Daytime()
   /** Pictures since the camera or the size has changed. */
   private still = 0
-  /**
-   * While the camera stands every second picture has the shadows, and the others the rays, so that no picture takes much
-   * longer than the one before. All of these are slow, and nobody sees it.
-   */
-  private get hasShadows(): boolean {
-    return this.still < 3 || this.still % 2 === 1
-  }
+  private readonly rests = new Rests()
+  /** The land in the maps of shadows and lamps: its middle on the map, in camera units, and from the camera. */
+  private readonly mapped = { x: 0, y: 0 }
+  private readonly land: Land = { middleX: 0, middleZ: 0, reach: 0 }
   private pixels = 0
   private readonly region = new Region()
   private readonly clouds: Clouds
@@ -286,7 +286,7 @@ export class Hd {
    * so the hour stays.
    */
   async mission(goesOn = false): Promise<void> {
-    this.still = 0
+    this.still = this.land.reach = 0
     this.heaven.mission(this.stage.game.globals.level_number)
     this.digs.mission()
     this.trails?.mission()
@@ -410,22 +410,23 @@ export class Hd {
     const { view, game } = stage
     const { frame_counter: tick } = game.globals
     const seconds = (tick + moment.tickPart) / 40
-    const { weather } = this
-    // A map of shadows that rests must meet the same sun as before
-    const rests = this.still > 2 && this.hasShadows
+    const { weather, rests, land } = this
+    region.look(view)
+    const { x, y } = view.camera.value
+    this.find(x / 2, y / 2, dt)
     const { shownTurn, stands } = stage.things
     // The clock runs on in a pause
     const turns = shownTurn + (stands ? 1 : turnPart)
     const match = game.globals.session_flags & NETWORK ? turns / 12 : undefined
-    const isNew = !rests && this.day.look(seconds, game.state.turn, stage.sky, air, heaven, match)
+    // A map of shadows that stays must meet the same sun as before
+    const isNew =
+      rests.hasShadows && this.day.look(seconds, game.state.turn, stage.sky, air, heaven, match)
     if (isNew) weather.takes(air)
     weather.strength = stage.sky.wind
     this.digs.look(turnPart)
-    region.look(view)
     this.mirror?.look(screen.panel / screen.width, screen.width * screen.scale, turns)
-    const { x, y } = view.camera.value
-    shadow.look(region, x / 2, y / 2, view.right.value)
-    lamps.look(region, x / 2, y / 2)
+    shadow.look(land, x / 2, y / 2, view.right.value)
+    lamps.look(land, x / 2, y / 2)
     lamps.begin(x, y, tick)
     // Seen from far above a closed layer would hide the land
     const open = ramp(OPENS, view.out)
@@ -442,7 +443,7 @@ export class Hd {
     this.clouds.look(view.camera.value, dt)
     heaven.look(camera, dt, (view.zoom.value.y * screen.height * screen.scale) / 5)
     this.still = heaven.stands ? this.still + 1 : 0
-    this.rays?.look(region, view)
+    this.rays?.look(region, view, rests.hasRays)
     const { value: sun } = air.toSun
     const [right, up] = [view.right.value, view.up.value]
     this.front.value = sun.x * right.z - sun.z * right.x
@@ -489,29 +490,52 @@ export class Hd {
     await this.film?.prepare(this.camera)
   }
 
-  /** While the camera stands each picture has a part of the clouds, the one of this number. But a flash is not slow. */
-  private get turn(): number | undefined {
-    return this.still < 2 || this.air.strike.value.y > 0 ? undefined : this.still
+  /**
+   * The land in the maps of shadows and lamps stays while nearly all that is seen is in it, and only what has changed
+   * needs them anew. `x` and `y`: the camera, in camera units.
+   */
+  private find(x: number, y: number, dt: number): void {
+    const { region, rests, land, mapped } = this
+    const [middleX, middleY] = [x + region.middleX, y + region.middleZ]
+    const gone = Math.hypot(middleX - mapped.x, middleY - mapped.y)
+    rests.begin(dt, land.reach === region.reach && gone < LEAVES * region.reach)
+    if (rests.hasShadows) {
+      mapped.x = middleX
+      mapped.y = middleY
+      land.reach = region.reach
+    }
+    land.middleX = mapped.x - x
+    land.middleZ = mapped.y - y
+  }
+
+  /** While the camera stands a picture has a part of the clouds, the one of this number. But a flash is not slow. */
+  private get part(): number | undefined {
+    return this.still < 2 || this.air.strike.value.y > 0 ? undefined : this.rests.count
   }
 
   /** What the world needs before it is drawn. After the layers. */
   before(): void {
-    this.trails?.draw(this.camera)
-    this.forces?.draw(this.camera)
-    if (this.hasShadows) this.shadow.draw(this.camera)
-    this.lamps.draw(this.camera)
-    this.heaven.draw(this.camera)
-    this.flock?.find(this.camera, this.turn)
+    const { camera, rests, part } = this
+    const { isDue, hasShadows } = rests
+    if (isDue) {
+      this.trails?.draw(camera)
+      this.forces?.draw(camera)
+    }
+    if (hasShadows) this.shadow.draw(camera)
+    if (isDue || hasShadows) this.lamps.draw(camera)
+    this.heaven.draw(camera, isDue)
+    if (isDue || part === undefined) this.flock?.find(camera, part)
   }
 
   /** What is worked out from the world. */
   after(): void {
-    const { camera } = this
+    const { camera, rests, part } = this
     const { left } = this.film!
     const mirrors = this.water.mirrors.value > 0
-    this.flock?.draw(camera, left, mirrors, this.turn)
-    if (this.still < 2 || !this.hasShadows) this.rays?.draw(camera, left)
+    if (rests.isDue || part === undefined) this.flock?.draw(camera, left, mirrors, part)
+    this.rays?.draw(camera, left, this.still < 2)
     this.film!.draw(camera)
+    rests.end()
   }
 
   /** From the eye to a flat place, see `View.toward`. */
