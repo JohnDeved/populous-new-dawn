@@ -412,7 +412,7 @@ export function addSettings(wishes: Wishes): Part {
     page: 'Controls',
     group: 'Mouse',
     label: 'Hold the wheel to',
-    hint: 'Move is as in the original: near the lower edge of the screen it turns the view.',
+    hint: 'Move is as in the original. Near the lower edge it still turns.',
     choices: [
       [false, 'Turn'],
       [true, 'Move'],
