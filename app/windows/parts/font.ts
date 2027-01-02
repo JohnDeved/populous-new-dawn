@@ -12,9 +12,9 @@ import type { Drawn } from '../../parts.ts'
 const PIXEL = 64
 const EM = 16 * PIXEL
 /** Character of the first letter. */
-const FIRST = 32
+export const FIRST = 32
 /** The palettes: the colours multiplied by these. As they are, golden for headings, and those of the tribes. */
-const TINTS = Object.entries({
+export const TINTS = Object.entries({
   plain: [255, 255, 255],
   gold: [255, 200, 90],
   blue: [120, 185, 340],
@@ -114,6 +114,39 @@ const colourAt = ({ pixels, width }: Drawn, x: number, y: number) => {
   return pixels[at + 3] ? (pixels[at]! << 16) | (pixels[at + 1]! << 8) | pixels[at + 2]! : -1
 }
 
+/** From dark to bright. */
+function stepsOf(letter: Drawn): number[] {
+  const own = new Set<number>()
+  for (let y = 0; y < letter.height; y++)
+    for (let x = 0; x < letter.width; x++) own.add(colourAt(letter, x, y))
+  own.delete(-1)
+  return [...own].toSorted((a, b) => brightness(a) - brightness(b))
+}
+/** Red, green and blue of a colour in a palette. */
+const tintedBy = (colour: number, [, tint]: (typeof TINTS)[number]) =>
+  [colour >> 16, colour >> 8, colour].map((part, i) =>
+    Math.min(((part & 255) * tint[i]!) / 255, 255)
+  )
+
+/** All letters as one picture, with the same shapes as in the font: so many in a row, each in a field of this size. */
+export function sheetOf(letters: Drawn[], tint: number, row: number, wide: number, high: number) {
+  const shapes = letters.flatMap((letter, i) => {
+    const steps = stepsOf(letter)
+    const rank = new Map(steps.map((colour, step) => [colour, step]))
+    const [left, top] = [(i % row) * wide, Math.floor(i / row) * high]
+    return steps.map((colour, step) => {
+      const has = (x: number, y: number) => (rank.get(colourAt(letter, x, y)) ?? -1) >= step
+      const lines = outline(letter.width, letter.height, has).map(
+        points => `M${points.map(([x, y]) => `${left + x} ${top + y}`).join('L')}Z`
+      )
+      return `<path fill="rgb(${tintedBy(colour, TINTS[tint]!).map(Math.round)})" d="${lines.join('')}"/>`
+    })
+  })
+  const size = `${row * wide} ${Math.ceil(letters.length / row) * high}`
+  const [width, height] = size.split(' ')
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${size}">${shapes.join('')}</svg>`
+}
+
 export function fontOf(name: string, { height, letters }: { height: number; letters: Drawn[] }) {
   const colours: number[] = []
   /** Glyph 0 stands for what the font does not have, then come the letters, then their colours. */
@@ -121,11 +154,7 @@ export function fontOf(name: string, { height, letters }: { height: number; lett
   const [bases, layers]: Bytes[] = [[], []]
   let layerCount = 0
   letters.forEach((letter, i) => {
-    const own = new Set<number>()
-    for (let y = 0; y < letter.height; y++)
-      for (let x = 0; x < letter.width; x++) own.add(colourAt(letter, x, y))
-    own.delete(-1)
-    const steps = [...own].toSorted((a, b) => brightness(a) - brightness(b))
+    const steps = stepsOf(letter)
     const rank = new Map(steps.map((colour, step) => [colour, step]))
     bases!.push(...u16(i + 1, layerCount, steps.length))
     steps.forEach((colour, step) => {

@@ -16,21 +16,6 @@
   text-rendering: geometricPrecision;
 }
 
-/* The browser does not use the fonts of the page, see art.ts. Its own letters are wider, and have one colour */
-.plain-letters {
-  --small: 0.65;
-
-  #windows :is(.pop-heading, .pop-current, .pop-match h2) {
-    color: #ffc85a;
-  }
-  /* What is yellow or orange. The letters of the game have a dark edge there */
-  #windows :is(.pop-button, .pop-key, .pop-tabs button),
-  #windows .pop-options button:focus:where(:hover, :focus-visible),
-  #windows .pop-options button:active {
-    color: #2b1602;
-  }
-}
-
 /* Beside the windows all belongs to the game */
 #windows > * {
   pointer-events: auto;
@@ -139,7 +124,7 @@
 .pop-row small {
   display: block;
   font:
-    calc(16 * var(--u) * var(--small, 1)) / calc(11 * var(--u)) 'Populous Small',
+    calc(16 * var(--u)) / 0.6875 'Populous Small',
     sans-serif;
   opacity: 0.8;
 }

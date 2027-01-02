@@ -5,6 +5,7 @@
 import type { Art, Drawn } from '../../parts.ts'
 import { HEIGHT, WIDTH } from '../../screen.ts'
 import { fontOf, palettesOf } from './font.ts'
+import { drawLetters } from './letters.ts'
 
 /** Name of each font in CSS. */
 const FONTS = { small: 'Populous Small', plain: 'Populous', large: 'Populous Large' } as const
@@ -59,20 +60,22 @@ export interface Dress {
   renew(): boolean
 }
 
-/** Class of the page while the browser does not use its fonts: a setting, or an add-on that guards the player. */
-const PLAIN = 'plain-letters'
-export const hasPlainLetters = (): boolean => document.documentElement.classList.contains(PLAIN)
 /**
  * A font that is used makes words as wide, whatever stands behind it. One can be loaded and still not be used. An
  * add-on may change what is measured a little, and without the font it is half as much again.
  */
-function isUsed(font: string): boolean {
+export function isUsed(font: string): boolean {
   const context = document.createElement('canvas').getContext('2d')!
   const [one, other] = ['monospace', 'serif'].map(next => {
     context.font = `32px '${font}', ${next}`
     return context.measureText('Will it fit').width
   })
-  return Math.abs(one! - other!) < 5
+  // An add-on can put another font in its place everywhere
+  const word = document.body.appendChild(document.createElement('span'))
+  word.style.fontFamily = `'${font}'`
+  const isLeft = getComputedStyle(word).fontFamily.includes(font)
+  word.remove()
+  return isLeft && Math.abs(one! - other!) < 5
 }
 
 let made: Dress | undefined
@@ -87,17 +90,18 @@ function make(place: HTMLElement, art: Art): Dress {
 
   function letters() {
     for (const font of fonts) document.fonts.delete(font)
-    fonts = Object.entries(FONTS).map(([font, name]) => {
-      const face = new FontFace(name, fontOf(name, art.letters(font as keyof typeof FONTS)))
+    const all = Object.fromEntries(
+      Object.entries(FONTS).map(([font, name]) => [name, art.letters(font as keyof typeof FONTS)])
+    )
+    fonts = Object.entries(all).map(([name, own]) => {
+      const face = new FontFace(name, fontOf(name, own))
       document.fonts.add(face)
       return face
     })
-    const look = () => place.classList.toggle(PLAIN, !isUsed(FONTS.plain))
-    // Not before, or it would flash where a browser needs a moment for them
-    Promise.all(fonts.map(font => font.loaded)).then(look, error => {
-      look()
-      console.error('The letters:', error)
-    })
+    // A setting of the browser or an add-on can refuse them. Then they are drawn
+    Promise.all(fonts.map(font => font.loaded))
+      .catch(error => console.error('The letters:', error))
+      .then(() => (isUsed(FONTS.plain) ? undefined : drawLetters(all)))
   }
   /** `pictures`: they are new. */
   function fit(pictures?: ReturnType<Art['pictures']>) {

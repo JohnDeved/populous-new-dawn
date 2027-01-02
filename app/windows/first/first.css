@@ -26,7 +26,7 @@
   small {
     display: block;
     font:
-      calc(16 * var(--u) * var(--small, 1)) / calc(12 * var(--u)) 'Populous Small',
+      calc(16 * var(--u)) / 0.75 'Populous Small',
       sans-serif;
     opacity: 0.8;
   }
@@ -147,14 +147,5 @@
   .first * {
     animation: none !important;
     transition: none !important;
-  }
-}
-/* The painted shadows have the letters of the game, see parts.css */
-.plain-letters {
-  canvas.first-words {
-    visibility: hidden;
-  }
-  .first {
-    text-shadow: 0 calc(1 * var(--u)) calc(2 * var(--u)) #000;
   }
 }
