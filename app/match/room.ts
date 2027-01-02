@@ -555,6 +555,8 @@ export function createRoom(needs: Needs): MatchRoom {
     teller = new CameraTeller()
     if (!needs.isReplay) keepBegun(code)
     if (!watches) wake('Your match begins', BEGINS)
+    // The first question can keep the page busy for a moment, and in the match everybody would see that
+    if (!watches) computer()
     const you = watches ? -1 : told!.you
     const plan = planOf({ ...told!, you }, options, mapOf()!.players)
     ;[isBroken, decided] = [false, 0]
