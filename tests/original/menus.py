@@ -4,9 +4,10 @@ python tests/original/menus.py .tools/game [--ticks 1500] [--seed 1] [--show]
 
 Both begin with the title page at the start of the program. The original finds by itself what the
 pointer is on, ours with its own layout (app/interface/menus). Left out are the options: we have settings of
-our own there. After every tick the open menu, all rows
-with their values, the lists, the options, the text that is typed and what the menus ask for must agree.
-When they leave for another screen, both go back to the main menu. Build first with engine/build.py wasm.
+our own there. In the menu Multiplayer our window for matches lies over the rows (`ownMenus` in rows.ts), so
+only the keys use them, not the mouse. After every tick the open menu, all rows with their values, the lists,
+the options, the text that is typed and what the menus ask for must agree. When they leave for another screen,
+both go back to the main menu. Build first with engine/build.py wasm.
 """
 import argparse
 import json
@@ -36,6 +37,7 @@ POINTER_SHOWN = 0x40  # bit of menu_flags: Windows draws the arrow
 CAMPAIGN = address('campaign_record'), 5016
 # Rows that the hands leave alone: Options, Rolling Demo, which demo.py compares, and the service of the network
 OTHERS = {0: (5, 6), 4: (4,)}
+MULTIPLAYER = 4  # our window lies there
 # Lists of saved games belong to app/saves
 VALUES = {3: (1, 2), 14: (1,)}
 TYPES = {KEYS[letter]: letter for letter in 'abcdefghijklmnopqrstuvwxyz0123456789'} | {KEYS['space']: ' '}
@@ -188,8 +190,10 @@ class Hands:
     def on_other(self):
         """The pointer has come to a row that is left alone."""
         x, y = self.pair.pointer
-        for row in OTHERS.get(self.menu, ()):
-            _, at = self.pair.theirs.rows(self.menu)[row]
+        for row, (kind, at) in enumerate(self.pair.theirs.rows(self.menu)):
+            ours = self.menu == MULTIPLAYER and kind in (OPENS, BUTTON, LIST)
+            if not ours and row not in OTHERS.get(self.menu, ()):
+                continue
             left, right, top, bottom = struct.unpack('<4h', self.pair.theirs.read(at + 4, 8))
             if left - 3 <= x <= right + 3 and top - 3 <= y <= bottom + 3:
                 return True
