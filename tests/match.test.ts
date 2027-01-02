@@ -64,6 +64,19 @@ const SHORT: Plan[] = [
     ],
   },
   {
+    name: 'a server that stands still three times',
+    map: 133,
+    players: 4,
+    seconds: 45,
+    delay: far,
+    jitter: 15,
+    troubles: [
+      { at: 12, what: 'freeze', seconds: 1.5 },
+      { at: 22, what: 'freeze', seconds: 3 },
+      { at: 34, what: 'freeze', seconds: 4 },
+    ],
+  },
+  {
     name: 'a broken game is found, and healed',
     map: 80,
     players: 2,
@@ -130,6 +143,8 @@ if (!serve(import.meta.url, playMatch)) {
           const first = Number(result.differs.split(' ').at(-1))
           if (broken) assert.ok(first > broken.at * 11, result.differs)
           if (!troubles.length) assert.equal(result.stood, 0)
+          // The pages play on meanwhile, and nobody goes back. One begins later than the others, and that counts
+          if (troubles.every(({ what }) => what === 'freeze')) assert.ok(result.jumps < 2)
         })
       )
     )

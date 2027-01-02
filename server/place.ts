@@ -141,6 +141,25 @@ export class Place {
     this.match = new Match(this.state([...this.sockets]), this.env)
   }
 
+  /** The object does nothing for so long. What comes meanwhile waits, also behind a timer that was due. */
+  freeze(ms: number) {
+    const { match } = this
+    const waiting: (() => void)[] = []
+    const later =
+      <Given extends unknown[]>(what: (...given: Given) => void) =>
+      (...given: Given) =>
+        void waiting.push(() => what(...given))
+    const own = {
+      webSocketMessage: later(match.webSocketMessage.bind(match)),
+      close: later(match['close'].bind(match)),
+    }
+    Object.assign(match, own)
+    setTimeout(() => {
+      for (const name of Object.keys(own)) Reflect.deleteProperty(match, name)
+      for (const one of waiting) one()
+    }, ms)
+  }
+
   /** What one object has. Once the next one is there it does nothing any more. */
   private state(sockets: Socket[] = []): State {
     this.sockets = sockets

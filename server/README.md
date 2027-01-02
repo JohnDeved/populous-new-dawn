@@ -21,6 +21,7 @@ It opens `wss://match.stonehead.app/match/CODE?id=&name=&version=&time=`.
 - `new=1` makes the room. `near=` with it says where: `wnam enam sam weur eeur apac apac-ne apac-se oc afr me`. Without it the room is near the player who makes it. A room never moves.
 - `version` is a hash of what changes the game: the engine, `bridge/` and the map files. Not of the whole page, or each small change of its looks would part the players.
 - `time` is when that version was released, in seconds: the time of its commit. It says which of two versions is the newer one. One that lies more than a day ahead counts as none.
+- `page=` and `try=` are a name that the page has made up for itself, and the number of its try. A try that it has given up can arrive after the next one. Then it does not take the place of the good line.
 - `have=` is the last closed turn that the page has. It gets all orders after it.
 - `played=1` says that this page had a seat in the room before its line broke, see [Spectators](#spectators).
 - `seat=`, `team=` and `watch=1` say where he would like to be in the waiting room. A page says it when its line comes back, after a reload, and on the way from one match to the next. There `team=` is 0 to 3, the place of the team in the order of the last match.
@@ -71,6 +72,8 @@ In place of a line a page can also get 403, 429 or 503: a strange address, too m
 **Only a closed turn counts.** An order is sent at once and written at the same time. The end of its turn is only told when it is safe. If the object ends suddenly, an order can be lost, but only one that counted for nobody. So a page that loses its line has to forget the orders of open turns before it comes back.
 
 A turn comes every 83 ms. A page that has heard none for two to three seconds in a match should open a new line, also when the old one looks open.
+
+**If the server itself stands still** for up to five seconds, all orders that have waited get the turns that they ask for, and then the turns that are missing come at once. For the pages that is a hole in the line, and they play on meanwhile. After a longer stop the clock goes on from where it was, and the pages go back.
 
 **The clock stands** when no player who is still in has a line, or none has been heard for 15 seconds, for example because the net of one house is gone. It goes on when one of them is back, and until then nobody is out. Once only one team is left the match is decided. Then it runs to its end, as long as a player has a line.
 

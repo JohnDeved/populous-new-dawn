@@ -9,7 +9,7 @@
 import type { Drawn } from '../../parts.ts'
 import { FIRST, sheetOf, TINTS } from './font.ts'
 import { FIELD_STYLE, findFields } from './letters-fields.ts'
-import { LETTER, LETTERS, OTHERS, WORD, WORDS } from './letters-names.ts'
+import { LETTER, LETTERS, OTHERS, WHOLE, WORD, WORDS } from './letters-names.ts'
 
 /** Pixels of a letter in its `font-size`, and letters in a row of a sheet. */
 const [EM, ROW] = [16, 16]
@@ -256,7 +256,8 @@ function draw(places: ReadonlySet<Element>) {
 /** Of what the lines of this element lie in. */
 function widthAround(place: Element): number {
   let at: Element | null = place
-  while (at && getComputedStyle(at).display === 'inline') at = at.parentElement
+  while (at && (at.localName === WHOLE || getComputedStyle(at).display === 'inline'))
+    at = at.parentElement
   return at?.clientWidth || Infinity
 }
 

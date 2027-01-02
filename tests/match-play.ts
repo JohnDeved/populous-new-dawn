@@ -189,6 +189,8 @@ function plainly(game: Game, plan: MatchPlan) {
 
 export type Trouble =
   | { at: number; what: 'restart' }
+  /** The server does nothing for so long. */
+  | { at: number; what: 'freeze'; seconds: number }
   | { at: number; who: number; what: 'cut' | 'reload' | 'leave' | 'break' }
   | { at: number; who: number; what: 'stall' | 'hide'; seconds: number }
 /** Who sits at a page. Without one a player is a bot, and a spectator does nothing. */
@@ -586,6 +588,7 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
       for (; rest[0] && rest[0].at <= second; rest.shift()) {
         const [trouble] = rest
         if (trouble!.what === 'restart') place.restart()
+        else if (trouble!.what === 'freeze') place.freeze(trouble!.seconds * 1000)
         else pages[trouble!.who]!.meets(trouble!)
       }
       pass(1000)
