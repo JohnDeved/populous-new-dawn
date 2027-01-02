@@ -236,7 +236,9 @@ export class View {
     this.note(
       x, y, ...right, ...up, ...ahead, camera.curvature, this.scale,
       this.centre.x, this.centre.y, this.out, this.back.value, over, Number(this.isRound),
-      screen.width, screen.height, screen.panel
+      screen.width, screen.height, screen.panel,
+      // Cells are counted from this one, and it can change within any tolerance
+      this.cell.value.x, this.cell.value.y
     )
   }
 

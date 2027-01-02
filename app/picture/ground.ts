@@ -44,6 +44,10 @@ export class Ground {
   private readonly corners = table()
   /** Bits, height of the map without waves, now and one turn ago, and the shade of what stands there. */
   private readonly cells = table()
+  /** Another number after each turn that has changed the land. The sea always moves, and does not count. */
+  version = 0
+  /** Some of the land is on its way in the shown turn. */
+  moves = false
   /** Two samples of it make a wave. */
   private waves: Uint8Array = new Uint8Array()
 
@@ -75,6 +79,7 @@ export class Ground {
     const turn = (game.state.turn & 255) * 257
     const corners = this.corners.image.data as Float32Array
     const cells = this.cells.image.data as Float32Array
+    let [isOld, moves] = [true, false]
     for (let i = 0; i < CELLS; i++) {
       const cell = start + CELL * i
       const flags = data.getUint32(cell, true)
@@ -102,7 +107,8 @@ export class Ground {
         cells[at + 3] = shade
         cells[at + 2] = cells[at + 1]!
         cells[at + 1] = height
-        this.cells.needsUpdate = true
+        isOld = false
+        moves ||= cells[at + 2] !== height
       }
       let light = (data.getUint16(cell + BUILDING, true) >> 10) + 32
       if (!land) {
@@ -114,6 +120,11 @@ export class Ground {
       }
       corners[at] = height
       corners[at + 1] = light
+    }
+    this.moves = moves
+    if (!isOld) {
+      this.cells.needsUpdate = true
+      this.version++
     }
     this.corners.needsUpdate = true
   }
@@ -133,6 +144,17 @@ export class Ground {
     const at = 4 * ((row & (MAP - 1)) * MAP + (column & (MAP - 1)))
     const before = corners[at + 2]!
     return before + (corners[at]! - before) * this.part.value
+  }
+
+  /** The waves move this corner. */
+  isSea(column: number, row: number): boolean {
+    const { game } = this
+    const { bytes } = game.engine
+    const cell = game.state.cells + (CELL / 4) * placeOf(column, row)
+    const category =
+      game.engine.address('terrain_categories') + (bytes[cell + CATEGORY]! & 15) * CATEGORY_SIZE
+    const [kind, last] = [bytes[category]!, bytes[category + CATEGORY_SIZE - 1]!]
+    return !(kind & ALL_LAND || (kind & COAST && last & CORNER_IS_LAND))
   }
 
   /** This mission hides what nobody has seen. */

@@ -328,7 +328,7 @@ mood 2:               part 3; every fourth time part 4, if the set has four
 
 - **Stop:** straight fade over the same 1.74 s. Every screen stops the music when it ends (00457a60, 004a4960), and that of the next one begins when the fade is over. `start_single_level` still asks for music while the menu ends: nothing starts then. Restart Level lets the music go on. Opening the world view with the animation pauses the music and lets it go on afterwards. **Pausing the game does not stop the music,** only the effects.
 - Loudness `music_volume / 127`. Defaults: sound 127, music 55. All settings are globals that the options of the original change: `sound_on`, `sound_volume`, `music_mode` (0 off), `music_volume`, and bit 0x4000000 of `level_flags` for the sound quality: without it no layers of the ambience and no fades.
-- **Browsers cannot decode the drones** (Chrome refuses layer II [T]). `app/sound/layer2.ts` does it, 200 lines. Its window is the one of the original's own decoder, in the tables of the program (`mpeg_window`). It differs from FFmpeg by at most 0.00004 [T]. The drone is decoded about two seconds ahead, one frame of 52 ms per picture, into three buffers that go round.
+- **Browsers cannot decode the drones** (Chrome refuses layer II [T]). `app/sound/layer2.ts` does it, 200 lines. Its window is the one of the original's own decoder, in the tables of the program (`mpeg_window`). It differs from FFmpeg by at most 0.00004 [T]. `drone-worker.ts` decodes it about three seconds ahead, in pieces of a second and in a thread of its own, so no picture waits for it. Three buffers go round.
 - **Where music plays:** in missions and in the menus. The star map has only its ambience (wind of space and single sounds), the title page the music of the menus, the statistics that of their mission, the credits nothing.
 - There is **no speech** apart from short calls of the people and the Shaman, which are ordinary cues. Texts are never read aloud. The intro film has its own sound.
 - Echo in Volcano, Earthquake and the world view went only to sound cards with EAX. It is a possible modern option, off by default. The engine still asks for it with four events that nobody hears, `reset_music_settings`, `set_music_value`, `choose_music_section` and `set_effect_music`; it has nothing to do with the music.
@@ -348,7 +348,7 @@ mood 2:               part 3; every fourth time part 4, if the set has four
 | `desk.ts` | the events, the ambience, weak people |
 | `music.ts` | which drone and which drums |
 | `mixer.ts`, `room.ts` | voices in Web Audio, the filters |
-| `band.ts`, `layer2.ts` | music in Web Audio, the decoder |
+| `band.ts`, `layer2.ts`, `drone-worker.ts` | music in Web Audio, the decoder, and the thread in which that works |
 | `sound.ts`, `first.ts` | puts all together; waits for the first click |
 | `cues.ts`, `samples.ts` | what a cue plays, the original's files |
 

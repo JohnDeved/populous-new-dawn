@@ -29,6 +29,7 @@ import {
   play,
   record,
   table,
+  TURN,
   VEHICLE,
 } from './match-table.ts'
 
@@ -607,6 +608,42 @@ test(
     assert.ok(match.behind < 3 && game.state.turn > 700)
   }
 )
+
+test('soon after a short freeze of the page an order happens at once again', { skip }, async t => {
+  for (const [stands, least, most] of [
+    [150, 0, 0],
+    [300, 50, 400],
+    [700, 300, 1000],
+  ] as const) {
+    const { game, match, server, wait } = await table(t)
+    let [real, closed, played] = [0, 0, 0]
+    /** Milliseconds in which an order would have to wait for its turn. */
+    let waits = 0
+    const begins = match.time(0)
+    const pass = (time: number, isSeen: boolean) => {
+      for (let i = 0; i < time; i++) {
+        wait(1)
+        real++
+        if ((closed + 1) * TURN <= real) server(++closed)
+        // A picture every 8 ms
+        if (!isSeen || real % 8) continue
+        for (const shown = match.time(real) - begins; (played + 1) * TURN <= shown; played++)
+          game.tick({ turn: true })
+        if ((match['now']() - match['latest']) / TURN > match.turn + 1) waits += 8
+      }
+    }
+    pass(5000, true)
+    waits = 0
+    pass(1000, true)
+    assert.equal(waits, 0)
+    pass(stands, false)
+    pass(3000, true)
+    assert.ok(waits >= least && waits <= most, `${waits} ms after ${stands}`)
+    // Then it runs as always
+    assert.ok(match['pace'] < 1.1)
+    match.end()
+  }
+})
 
 test(
   'who turns around in a hole of the line glides to his place, and only a Teleport goes at once',

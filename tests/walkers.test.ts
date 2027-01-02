@@ -286,7 +286,7 @@ test(
     }
     assert.equal(things.crowd, 1)
     assert.ok(walkers.count > 1000, `${walkers.count} walkers`)
-    const ground = { cornerAt: () => 0, bitsAt: () => 0 }
+    const ground = { cornerAt: () => 0, bitsAt: () => 0, isSea: () => false }
     const pointer = new Pointer({ ...stage, ground, records: { count: 0 } } as unknown as Pointable)
     pointer.look(moment)
     const foundAt = (i: number) => {
