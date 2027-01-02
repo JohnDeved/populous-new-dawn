@@ -2,6 +2,7 @@
 // engine. Needs the built engine and the packs.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import type { KeyPress } from '../app/parts.ts'
 import { firstFile, keysOf, readFile, setKeys, writeFile } from '../app/controls/key-file.ts'
 import { isBuilt, isPacked } from '../bridge/built.ts'
 import { STATISTICS_OPEN } from '../bridge/situation.ts'
@@ -531,3 +532,18 @@ test(
     assert.equal(does(), '')
   }
 )
+
+test('the page names the one who had a key, by the event of a browser', { skip }, async () => {
+  const { ownKeys, shown } = await mission()
+  /** Nothing of it is its own, so a copy of it is empty. */
+  const typed = (code: string, more = {}) => Object.create(event(code, more)) as KeyPress
+  assert.deepEqual({ ...typed('KeyP') }, {})
+  assert.equal(ownKeys.userOf(typed('KeyF', { shiftKey: true }), 'deselect one'), undefined)
+  assert.equal(ownKeys.userOf(typed('KeyY', CTRL), 'deselect one'), undefined)
+  assert.equal(ownKeys.userOf(typed('KeyP'), 'deselect one'), 'Pause')
+  assert.equal(ownKeys.userOf(typed('KeyD', CTRL), 'deselect one'), 'Right')
+  assert.ok(ownKeys.change('turn right', typed('KeyD', CTRL)))
+  assert.deepEqual(shown('Turn right'), ['Ctrl+D', ''])
+  assert.equal(ownKeys.userOf(typed('KeyD', CTRL), 'deselect one'), 'Turn right')
+  assert.equal(ownKeys.userOf(typed('KeyD', CTRL), 'turn left'), 'Turn right')
+})

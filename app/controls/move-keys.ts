@@ -139,8 +139,8 @@ export class MoveKeys {
   /** One of them has just this key. */
   isOn = (place: string, held: number): boolean => this.byPlace.has(withHeld(place, held))
   /** Which one has just this key, as the first of its two. */
-  userOf = (event: KeyPress): string | undefined => {
-    const name = names.find(one => this.keyOf(one)[0] === placeWith(event))
+  userOf = (place: string, held = 0): string | undefined => {
+    const name = names.find(one => this.keyOf(one)[0] === withHeld(place, held))
     return name && firstOf(name)
   }
 
