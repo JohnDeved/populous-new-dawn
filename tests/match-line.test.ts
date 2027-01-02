@@ -142,13 +142,13 @@ test('a dead line is given up before the picture stands still, and a slow one ha
   net.isCut = true
   pass(1900)
   assert.equal(bob.heard.broken, 0)
+  // The next one needs almost four seconds until it is open
+  net.delay = 1900
   for (let time = 1900; !bob.heard.broken; time += 20) {
     assert.ok(time < 3100)
     pass(20)
   }
-  // The next one needs almost four seconds until it is open
   net.isCut = false
-  net.delay = 1900
   pass(50)
   const { turn } = bob.heard
   pass(9000)

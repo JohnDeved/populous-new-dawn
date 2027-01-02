@@ -3,8 +3,8 @@
  *
  *   node server/matches.ts              what goes on now, and the last matches
  *                                       Of the player who had it worst: `moved` people who had to be elsewhere in a
- *                                       minute, `stood` the longest time the picture stood, `hole` the longest in
- *                                       which nothing came to him, in milliseconds
+ *                                       minute, `stood` the longest time the picture stood (about 90 is a good
+ *                                       match), `hole` the longest in which nothing came, in milliseconds
  *   node server/matches.ts days         how many matches, players and minutes on each day, by the clock of Greenwich
  *   node server/matches.ts errors       which errors there were, and on what
  *   node server/matches.ts minutes ID   how each minute was for each player: his line, corrections, his computer

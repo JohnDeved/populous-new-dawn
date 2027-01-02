@@ -70,8 +70,9 @@ export class MinuteLog {
   private came: number | undefined
   private ticked: number | undefined
   private wrongSince: number | undefined
-  /** The turn on the screen and since when. None: the page has to catch up first. */
+  /** The turn on the screen and since when. None: the page has to hear how far the match is, and to catch up. */
   private shown: { turn: number; at: number } | undefined
+  private hasNews = false
 
   constructor(now: () => number) {
     this.now = now
@@ -115,6 +116,7 @@ export class MinuteLog {
   heard(): void {
     const { came, one } = this
     const now = (this.came = this.now())
+    this.hasNews = true
     const second = Math.floor((now - this.began) / 1000)
     if (came === undefined || second >= SECONDS) return
     while (one.quiet.length <= second) one.quiet.push(0)
@@ -127,6 +129,7 @@ export class MinuteLog {
       one.away += Math.round(now - ticked)
       // Nobody has seen it meanwhile
       this.wrongSince = this.shown = undefined
+      this.hasNews = false
     }
     this.goesOn(turn, closed, now)
     if (waits) one.stood++
@@ -137,14 +140,17 @@ export class MinuteLog {
   }
   private goesOn(turn: number, closed: number, now: number): void {
     const { shown } = this
-    if (shown?.turn === turn || (!shown && turn < closed)) return
+    if (shown?.turn === turn || (!shown && (turn < closed || !this.hasNews))) return
     this.shown = { turn, at: now }
     if (!shown) return
+    this.stood(now - shown.at)
     const { still } = this.one
-    const time = Math.round(now - shown.at)
-    if (time > STILL) still[0]!++
-    still[1] = Math.max(still[1]!, time)
     still[2] = Math.max(still[2]!, Math.abs(turn - shown.turn))
+  }
+  private stood(time: number): void {
+    const { still } = this.one
+    if (time > STILL) still[0]!++
+    still[1] = Math.max(still[1]!, Math.round(time))
   }
   /** Whether the page knows something better than what is on the screen. It asks in each tick. */
   isWrong(on: boolean): void {
@@ -191,6 +197,12 @@ export class MinuteLog {
     if (this.wrongSince !== undefined) {
       this.addWrong(now - this.wrongSince)
       this.wrongSince = now
+    }
+    // It still stands, and that can be why he leaves
+    const { shown, ticked } = this
+    if (shown && now - shown.at > STILL && now - ticked! < STANDS) {
+      this.stood(now - shown.at)
+      shown.at = now
     }
     this.begin()
     if (one.turn < 0) return undefined

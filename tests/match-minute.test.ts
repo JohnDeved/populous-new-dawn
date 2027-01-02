@@ -68,7 +68,7 @@ test(
   { skip },
   async t => {
     const one = await table(t)
-    const { match, order, server, turn } = one
+    const { match, order, server, turn, wait } = one
     const { minute } = match.log
     play(one, 30)
     minute.take()
@@ -86,6 +86,20 @@ test(
       tellMinute(seen),
       /1 times the picture stood, up to \d{4} ms \| it went \d+ turns at once/
     )
+    // He leaves while it stands
+    for (let i = 0; i < 60; i++) turn()
+    const last = minute.take()!.still
+    assert.ok(last[0] === 1 && last[1]! > 1000, `${last}`)
+    // After a sleep the first tick comes before the news
+    server(match.turn)
+    play(one, 20)
+    minute.take()
+    wait(60_000)
+    turn()
+    server(match.closed + 700)
+    for (let i = 0; i < 20; i++) turn()
+    const { still } = minute.take()!
+    assert.ok(still[2]! < 3, `${still}`)
     // One of an older page
     const { still: _, broke: __, again: ___, ...old } = seen
     assert.ok(isMinute(old) && !tellMinute(old as typeof seen).includes('stood,'))
