@@ -111,8 +111,13 @@ ${FIELD_STYLE}`,
   )
   watcher = new MutationObserver(all => {
     const places = new Set<Element>()
-    for (const { target, addedNodes } of all) {
+    for (const { type, target, addedNodes } of all) {
       if (target === document.head) tint()
+      // Another class can bring another of our fonts, such as the lit one under the pointer
+      if (type === 'attributes') {
+        for (const place of placesIn(target as Element)) places.add(place)
+        continue
+      }
       // All that we write ourselves is taken out below. So React has written this
       if (target instanceof Text) {
         said.delete(target)
@@ -126,7 +131,7 @@ ${FIELD_STYLE}`,
     }
     draw(places)
   })
-  const wanted = { childList: true, subtree: true, characterData: true }
+  const wanted = { childList: true, subtree: true, characterData: true, attributeFilter: ['class'] }
   watcher.observe(document.body, wanted)
   watcher.observe(document.head, { childList: true })
 }
