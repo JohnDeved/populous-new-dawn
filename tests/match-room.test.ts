@@ -245,7 +245,7 @@ test('from the menu into a match, out of it, and into the next one', { skip }, a
   await play(300)
   assert.ok(bob.heard.orders > 0)
 
-  // Nothing comes any more, though the line itself does not know it yet
+  // Nothing comes any more, and after a while the picture stands still
   net.isCut = true
   await play(3600)
   assert.match(room.notice!, /Connection lost/)

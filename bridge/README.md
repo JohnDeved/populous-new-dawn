@@ -117,7 +117,7 @@ The packs `core` and those of the map must be there before. Of a name count 15 l
 | Bytes from the server | `match.hear(bytes)`, also those that come before the first tick |
 | `pong` | `match.measured(ms)`: the way there and back. Orders that come back measure it too |
 | `{differs}` | `match.again(differs)`. It plays everything again behind the picture. Until that is done, about 2 seconds for each minute of the match, the match goes on as it is |
-| The line is broken | `match.reconnected()` before the next one opens, and there `have=` with `match.closed`. Own orders that have never come there go out once more with its first message |
+| The line is broken | `match.reconnected()` before the next one opens, and there `have=` with `match.closed`. Own orders that have never come there go out with its first message, but none that is four seconds old, and none after a long gap |
 | The page was loaded again | A new `Match` and `have=0`. The server tells everything from the start |
 | The page is hidden, or a curtain is up | `match.work(20)` again and again: so many milliseconds of catching up. A tick alone does 3, and 6 after a long gap |
 | The match is over for this page | `match.end()` before another mission starts. That one is no network game any more, and has the gameplay that the player has chosen |

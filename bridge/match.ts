@@ -172,8 +172,10 @@ interface Given extends Order {
   /** The turn in which the player saw it, and when that was. */
   turn: number
   at: number
-  /** Sent over a line that is gone. */
+  /** Sent over a line that is gone, or given while there was none. */
   old?: boolean
+  /** It has gone out at least once. */
+  sent?: boolean
 }
 /** What is told, and who or what tells it. */
 type Sign = [what: string, teller?: Teller | undefined]
@@ -244,6 +246,8 @@ export class Match {
   readonly orders = new Map<number, Order[]>()
   /** Orders of the player that the server has not announced yet. */
   private given: Given[] = []
+  /** The line is gone, and the next one has not told anything yet. */
+  private isCut = false
   /** The one that he has just given, if it happens now. */
   private fresh: Order | undefined
   /** The turn that the server has given to the last one that it has announced. */
@@ -411,21 +415,30 @@ export class Match {
       this.closed = closed
       this.heardAt = now
     }
-    // A new line begins with all that the server knows. What is not in it never came there, and goes out once more
+    if (this.isCut) this.sendAgain(now)
+    this.log.hears()
+  }
+
+  /**
+   * A new line begins with all that the server knows. Own orders that are not in it never came there, and go out once
+   * more, but no old ones: nobody wants to see them happen after a long time.
+   */
+  private sendAgain(now: number): void {
+    this.isCut = false
+    this.forget(({ old, at }) => old && (this.behind > GAP || now - at >= LOST_AFTER))
     for (const one of this.given) {
       if (!one.old) continue
-      Object.assign(one, { old: false, at: now })
+      Object.assign(one, { old: false, sent: true, at: now })
       this.tells.send(one.packet)
       this.log.minute.count('again')
     }
-    this.log.hears()
   }
 
   /** These orders do not come back any more. */
   private forget(isGone: (one: Given) => boolean | undefined): void {
     this.given = this.given.filter(one => {
       if (!isGone(one)) return true
-      this.log.lost(one.turn, one.packet)
+      this.log.lost(one.turn, one.packet, one.sent)
       return false
     })
   }
@@ -457,6 +470,7 @@ export class Match {
   reconnected(): void {
     for (const turn of this.orders.keys()) if (turn > this.closed) this.orders.delete(turn)
     for (const one of this.given) one.old = true
+    this.isCut = true
     this.log.breaks()
   }
 
@@ -516,10 +530,11 @@ export class Match {
     const most = this.closed + MOST_AHEAD + 1
     const turn = Math.max(next, this.closed + 1, Math.min(inTime, most), this.lastOwn)
     new DataView(packet.buffer).setUint32(0, turn, true)
-    this.tells.send(packet)
+    // Without a line it waits for the next one, so that none overtakes an older one
+    if (!this.isCut) this.tells.send(packet)
     this.log.given(turn, command, turn - next)
     const waits = turn > next
-    const order = { seat, packet, turn, at }
+    const order = { seat, packet, turn, at, old: this.isCut, sent: !this.isCut }
     this.given.push(order)
     if (waits && command === CAST) this.announceCast(packet[SPELL]! >> 3, turn)
     if (waits || this.choice.isEarly) this.showChoice(turn, packet)

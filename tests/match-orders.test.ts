@@ -161,6 +161,39 @@ test(
   }
 )
 
+test(
+  'orders without a line go out in their order, but not after a long time',
+  { skip },
+  async t => {
+    const it = await table(t)
+    const { braves, match, order, orders, server, turn, wait } = it
+    play(it, 20)
+    const people = braves().map(({ id }) => id)
+    const give = (who: number) => turn(() => order(PICK_MORE, 0, people[who]!))
+    const sent = () => orders().map(packet => people.indexOf(packet[8]! | (packet[9]! << 8)))
+    give(0)
+    match.reconnected()
+    give(1)
+    // The first try for a new line was none
+    match.reconnected()
+    give(2)
+    assert.deepEqual(sent(), [0])
+    server(match.closed)
+    give(3)
+    assert.deepEqual(sent(), [0, 0, 1, 2, 3])
+    for (const [time, later] of [
+      [10_000, 0],
+      [0, GAP + 60],
+    ] as const) {
+      match.reconnected()
+      give(4)
+      wait(time)
+      server(match.closed + later)
+      assert.ok(!sent().includes(4), `${time} ms, ${later} turns`)
+    }
+  }
+)
+
 test('without news the game runs on for a while, and stands still', { skip }, async t => {
   const it = await table(t)
   const { game, match, server, turn } = it
