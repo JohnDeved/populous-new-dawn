@@ -570,13 +570,6 @@ for (const { net, page } of seats) {
     given.select!.push(await click(await shaman()))
     given.send!.push(await click([300 + 40 * i, 400]))
   }
-  // Two clicks before the page gets round to them, and his people stay selected
-  if (await page.evaluate(() => settings.get('stay selected'))) {
-    await click(await shaman())
-    const { mouse } = page
-    const hand = () => [300, 420].flatMap(x => [mouse.move(x, 400), mouse.down(), mouse.up()])
-    await whileItStands(page, 700, () => Promise.all(hand()))
-  }
   await click(HUTS)
   await click(HUT)
   const place = await free()
@@ -588,6 +581,14 @@ for (const { net, page } of seats) {
     const good = all.every(one => one.length === 1 && one[0]![1] === 1)
     const milliseconds = all.map(one => one.map(([time]) => Math.round(time)))
     report(good, `${net.name}: ${what} is in the first picture, after milliseconds`, milliseconds)
+  }
+  // Two clicks before the page gets round to them, and his people stay selected. Last, because after that the picture is
+  // late for a moment, and an order waits for its turn
+  if (await page.evaluate(() => settings.get('stay selected'))) {
+    await click(await shaman())
+    const { mouse } = page
+    const hand = () => [300, 420].flatMap(x => [mouse.move(x, 400), mouse.down(), mouse.up()])
+    await whileItStands(page, 700, () => Promise.all(hand()))
   }
 }
 
