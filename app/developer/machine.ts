@@ -10,15 +10,18 @@ const SOFTWARE = /swiftshader|llvmpipe|basic render/i
 const whole = (number: number) => Math.round(number).toLocaleString('en')
 const megabytes = (bytes: number) => `${whole(bytes / 1e6)} MB`
 
-/** In few words what a player has, for the records of a match. The card is asked only once. */
-export function computerOf(picture: Picture): () => string {
+/**
+ * In few words what a player has, for the records of a match. The card is asked only once. `isSlow`: the browser has no
+ * compiler.
+ */
+export function computerOf(picture: Picture, isSlow: () => boolean): () => string {
   let card: string | undefined
   return () => {
     card ??= cardOf(picture)
       .card.replace(/^ANGLE \(|\)$/g, '')
       .slice(0, 80)
     const size = `${innerWidth} x ${innerHeight} at ${Number(devicePixelRatio.toFixed(2))}`
-    return `${card}; ${navigator.hardwareConcurrency} cores; ${size}; ${picture.about()}`
+    return `${card}; ${navigator.hardwareConcurrency} cores; ${size}; ${picture.about()}${isSlow() ? '; no JIT' : ''}`
   }
 }
 

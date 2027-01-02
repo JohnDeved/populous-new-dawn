@@ -68,6 +68,7 @@ import { setPreset } from './windows/settings/presets.ts'
 import { createSettingsWindow } from './windows/settings/settings.ts'
 import { createCheats } from './windows/cheats/cheats.ts'
 import { tellBrowser } from './windows/browser/browser.ts'
+import { isSlow } from './windows/browser/slow.ts'
 import { createMatchWindow } from './windows/match/match.ts'
 import { createWindows } from './windows/place.tsx'
 import { createUpdate } from './windows/update/update.ts'
@@ -126,6 +127,10 @@ async function loadScene(name: string) {
 }
 
 async function start() {
+  if (!('WebAssembly' in globalThis))
+    throw new Error(
+      'This browser does not run the game here. Look in its security settings, often under JIT, V8 or Lockdown Mode, and allow it for this site'
+    )
   const files = createFiles((name, wish) => line.fetched(`packs/${name}`, wish))
   const scene = address.get('scene')
   const watched = address.get('watch')
@@ -340,7 +345,7 @@ async function start() {
     stands: () => flow.ready && picture.isSettled,
     look: () => camera.look,
     opens: () => camera.opens,
-    computer: computerOf(picture),
+    computer: computerOf(picture, isSlow),
     ...(replay && { now: replay.now, line: replay.line(() => room), isReplay: true }),
   })
   if (replay)
@@ -377,7 +382,7 @@ async function start() {
   // A program that drives the page only sees it with ?browser
   const tells =
     address.has('browser') || !(plain || isProgram)
-      ? tellBrowser(windows, address.has('browser'), complain)
+      ? tellBrowser(windows, address.get('browser'), complain)
       : undefined
   const flow = createFlow({
     game,
@@ -643,7 +648,9 @@ if (address.has('viewer')) {
 } else
   start().catch((error: unknown) => {
     notes.fail(error, RESTARTS)
-    // Without a line, or in a browser that cannot draw, there is nothing to repair
-    if (error instanceof NotLoaded || !document.createElement('canvas').getContext('webgl2')) return
+    // Without a line, or in a browser that cannot run it or draw, there is nothing to repair
+    const canRun =
+      'WebAssembly' in globalThis && document.createElement('canvas').getContext('webgl2')
+    if (error instanceof NotLoaded || !canRun) return
     reportStart(error, lines)
   })

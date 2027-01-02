@@ -71,8 +71,14 @@ function remove(name: string, Content: React.ComponentType): void {
   if (shown.get(name)?.Content === Content && shown.delete(name)) draw()
 }
 
+const FIRST_READ = 'browser'
 const draw = () =>
-  root.render([...shown].map(([name, one]) => <Guard key={name} {...{ name }} {...one} />))
+  root.render(
+    [...shown]
+      // Only the last one is seen. This is opened before the room of a match, and has to be read first
+      .toSorted(([a], [b]) => Number(a === FIRST_READ) - Number(b === FIRST_READ))
+      .map(([name, one]) => <Guard key={name} {...{ name }} {...one} />)
+  )
 
 /** An error in a window takes this window away, and nothing else. */
 class Guard extends React.Component<Shown & { name: string }> {
