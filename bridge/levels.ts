@@ -210,6 +210,8 @@ export function offerLevels(game: Game): void {
     },
   })
   // After a level it goes back to its list (0046e6be). After the credits or a demo the main menu comes as ever
+  // No level begins when a game that was saved on the star map is loaded
+  hooks.add('open_star_map', { before: () => void (others.plays = false) })
   hooks.add('open_front_menu', {
     after() {
       if (others.plays && globals.startup_page_seen) engine.call('open_menu', LEVELS)
