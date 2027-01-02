@@ -53,14 +53,11 @@ import { brightness, type Hues, ROWS } from './hues.ts'
 import { compile, covering, STARLESS } from './light.ts'
 import { type Air, PLAIN } from './moods.ts'
 import { FACE, faceOfMoon } from './moon.ts'
-import type { Pictures } from './pictures-worker.ts'
+import type { Pictures } from './painted.ts'
 import type { Region } from './region.ts'
 import { Stars } from './stars.ts'
 
-/**
- * Size of the picture. A new one comes with every so many
- * pictures of the world: while the camera moves, and while it stands.
- */
+/** Size of the picture. A new one comes with so many of the pictures that are due: while the camera moves, and while it stands. */
 const LEVELS = {
   high: {
     wide: 1024,

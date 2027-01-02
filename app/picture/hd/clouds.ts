@@ -30,7 +30,7 @@ import {
 } from 'three/webgpu'
 import { around, DEEPEST, dice, half, HEAPS, LEVELS, SIDE, SPAN } from './heaps.ts'
 import type { Air } from './moods.ts'
-import type { Pictures } from './pictures-worker.ts'
+import type { Pictures } from './painted.ts'
 
 /** Heights that no cloud reaches over or under: the lowest, between the levels, and the highest. */
 export const BOUNDS = [1500, 2520, 4100, 7300] as const

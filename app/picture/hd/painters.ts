@@ -2,6 +2,7 @@
 import { arrived } from '../../late.ts'
 import type { Painter } from '../bake.ts'
 import { MAP } from '../ground.ts'
+import { patience } from '../thread.ts'
 import type { Tiles } from '../tiles.ts'
 import type { Materials } from './ground.ts'
 import type { Order, Row } from './rows.ts'
@@ -10,8 +11,8 @@ const WORKER = new URL('./rows-worker.ts', import.meta.url)
 export const rowsFile = (): Promise<void> => arrived(WORKER.href)
 /** At the most so many threads. So many of the computer are left for the page and the card. */
 const [THREADS, OTHERS] = [4, 2]
-/** After so many milliseconds without a row nobody waits any more, and the page paints it all. */
-const STALLS = 5000
+/** After so many seconds without a row the page paints it all. */
+const SILENT = 15
 
 export class Painters {
   private readonly materials: Materials
@@ -61,18 +62,13 @@ export class Painters {
     const each = Math.min(Math.max((navigator.hardwareConcurrency || 1) - OTHERS, 1), THREADS)
     let left = MAP
     this.end = resolve
-    let stalls: ReturnType<typeof setTimeout> | undefined
-    const wait = () => {
-      clearTimeout(stalls)
-      stalls = setTimeout(() => reject(new Error('No thread paints the land')), STALLS)
-    }
-    wait()
+    const waits = patience(SILENT, reject)
     this.workers = Array.from({ length: each }, (_, first) => {
       const worker = new Worker(WORKER, { type: 'module' })
       worker.addEventListener('message', ({ data }: MessageEvent<Row>) => {
         if (this.end !== resolve) return
         act(data)
-        wait()
+        waits.heard()
         if (!--left) resolve(true)
       })
       // There is no message if the file could not be loaded
@@ -85,7 +81,7 @@ export class Painters {
     try {
       return await promise
     } finally {
-      clearTimeout(stalls)
+      waits.end()
       if (this.end === resolve) this.stop()
     }
   }

@@ -67,7 +67,7 @@ const FINER = [0.3, 0.4] as const
  * the levels is short, and the smallest clouds would lose corners.
  */
 const BLOCK = 8
-/** While the camera stands each picture draws one of so many parts, from above to below. */
+/** While the camera stands each picture that is due draws one of so many parts, from above to below, see rests.ts. */
 const PARTS = 4
 /** Something so much nearer than a cloud hides it. */
 const DEPTH = 120

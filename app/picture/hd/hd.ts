@@ -59,6 +59,7 @@ import { Mirror } from './mirror.ts'
 import { Mist } from './mist.ts'
 import { Air, PLAIN } from './moods.ts'
 import { Painters } from './painters.ts'
+import { paintPictures } from './painted.ts'
 import { pictures } from './pictures.ts'
 import { Rays } from './rays.ts'
 import { type Land, Region } from './region.ts'
@@ -286,13 +287,16 @@ export class Hd {
       this.grass = new Grass(stage, this, air, materials, trails, forces, own.grass)
     }
     const { clouds, heaven, water, materials } = this
+    const paint = (error: unknown) => {
+      game.complain(error, '2D-HD')
+      return paintPictures()
+    }
     this.others.push(
-      pictures().then(
-        painted => {
+      pictures()
+        .catch(paint)
+        .then(painted => {
           for (const one of [clouds, heaven, water, materials]) one.fill(painted)
-        },
-        (error: unknown) => game.complain(error, '2D-HD')
-      )
+        })
     )
     this.normal = game.view('view_settings', game.engine.address('vconfig_dat_mem'))
     this.air.show(PLAIN)

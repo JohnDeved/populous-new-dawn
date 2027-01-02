@@ -25,12 +25,13 @@ test('a usual screen has lamps and clouds in each picture, and shadows and rays 
   }
 })
 
-test('a fast screen has them no more often, and never both of the slowest in one picture', () => {
-  for (const rate of [120, 144, 165, 240, 600]) {
+test('a fast screen has them as often, and never both of the slowest in one picture', () => {
+  for (const rate of [80, 90, 100, 120, 144, 165, 240, 600]) {
     const all = picturesOf(rate)
-    for (const what of 'dsr') {
-      assert.ok(count(all, what) <= 80, `${rate}: ${what} ${count(all, what)}`)
-      assert.ok(count(all, what) >= 54, `${rate}: ${what} ${count(all, what)}`)
+    // On a usual screen the shadows come 30 times a second
+    for (const [what, least] of Object.entries({ d: 55, s: 29, r: 29 })) {
+      const found = count(all, what)
+      assert.ok(found <= 80 && found >= least, `${rate}: ${what} ${found}`)
     }
     assert.ok(!all.some(one => one.includes('s') && one.includes('r')))
   }

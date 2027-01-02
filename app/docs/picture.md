@@ -59,9 +59,10 @@ The picture **only reads** the state. It never writes to it. Two kinds of drawin
 | --- | --- |
 | `view.ts` | camera matrix, projection on CPU and as TSL functions, paint depth |
 | `ground.ts` | tables of all corners and cells, copied once per turn, and how shaders read them |
-| `land.ts`, `bake.ts`, `tiles.ts`, `cells.ts`, `footprints.ts` | land mesh and water; painting of a cell; the texture of all cells on the card; where people have walked |
+| `land.ts`, `bake.ts`, `tiles.ts`, `cells.ts`, `copies.ts`, `footprints.ts` | land mesh and water; painting of a cell; the texture of all cells on the card, and its smaller copies; where people have walked |
 | `looks.ts`, `settings.ts` | the player's choices for the picture, their standard values, names and hints (chapter 12) |
 | `relief.ts`, `finer.ts`, `finer-worker.ts`, `crisp.ts` | land finer than its files; tables and tiles enlarged once, in a thread of its own; texels as clean squares |
+| `thread.ts` | a question to another thread, and what happens if no answer comes |
 | `hd/` | the look 2D-HD, only loaded for it: `2d-hd.md` |
 | `final.ts`, `tube.ts` | what lies between the world and the window: another number of pixels, smoothed edges, a tube |
 | `colours.ts`, `png.ts` | palette of the landscape, light; PNG without the browser's decoder |
