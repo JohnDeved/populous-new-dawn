@@ -402,7 +402,7 @@ export function addSettings(wishes: Wishes): Part {
     name: 'wheel zoom',
     page: 'Controls',
     group: 'Mouse',
-    label: 'Zoom with the wheel',
+    label: 'Zoom with the mouse wheel',
     hint: 'In the original the wheel does nothing. Holding it down works all the same.',
     standard: true,
     set: (value: boolean) => void (controls.wheelZooms = value),
@@ -411,7 +411,7 @@ export function addSettings(wishes: Wishes): Part {
     name: 'wheel moves',
     page: 'Controls',
     group: 'Mouse',
-    label: 'Hold the wheel to',
+    label: 'Hold the mouse wheel to',
     hint: 'Move is as in the original. Near the lower edge it still turns.',
     choices: [
       [false, 'Turn'],
