@@ -199,7 +199,7 @@ await Promise.all([
         !site.missing.length && !errors(says).length,
         `an old page finds all: ${site.missing} ${errors(says)}`
       )
-      const given = ['page', 'hd', 'SMAANode', 'finer-worker', 'details-worker']
+      const given = ['page', 'hd', 'SMAANode', 'finer-worker', 'pictures-worker', 'rows-worker']
       const absent = given.filter(file => !site.given.some(path => path.includes(`/${file}-`)))
       check(!absent.length, `all kinds of files were asked for, but ${absent}`)
     })

@@ -204,8 +204,14 @@ export interface Picture extends Part {
   readonly automatic: Exclude<Smooth, 'automatic'>
   /** The same for `sharpness` in this window. */
   readonly autoSharpness: number
-  /** The card has too much to do: `sharpness` comes to a bit less while it is left to us. */
-  isEased: boolean
+  /** The card has too much to do: `sharpness` comes to so many steps less while it is left to us. */
+  eased: number
+  /** Whether it is left to us, and so `eased` changes something. */
+  readonly canEase: boolean
+  /** So many pixels the world has after so many steps. */
+  pixelsAt(steps: number): number
+  /** The time of the card, see app/picture/card.ts. */
+  readonly card: CardClock
   /** Whether this card can do it. */
   offers(smooth: Smooth): boolean
   /** What is chosen, in few words. */
@@ -431,6 +437,15 @@ export interface Settings {
   /** Tells of every change. */
   on(change: (name: string) => void): () => void
   readonly all: readonly Setting[]
+}
+
+/** Milliseconds that the card takes for a picture of 2D-HD at the least and at the most, 0 if the browser does not tell. */
+export interface CardClock {
+  readonly least: number
+  readonly most: number
+  /** Around all work of the page for a picture. */
+  begin(): void
+  end(): void
 }
 
 /** What the performance display looks at. */

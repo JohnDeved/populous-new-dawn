@@ -247,6 +247,8 @@ export class Film {
   private readonly aspect = uniform(1)
   /** One row of the picture, as a part of it. */
   private readonly pixel = uniform(1)
+  /** Width and height of the world while the window has more pixels. Else the width is 0. */
+  private readonly texels = uniform(new Vector2(0, 1))
   private readonly fitted = new Vector2()
   private readonly behind = new Color()
 
@@ -355,8 +357,9 @@ export class Film {
     }
   }
 
-  setSize(width: number, height: number): void {
+  setSize(width: number, height: number, isEnlarged: boolean): void {
     const { fitted } = this
+    this.texels.value.set(isEnlarged ? width : 0, height)
     if (fitted.x === width && fitted.y === height) return
     fitted.set(width, height)
     for (const { to, pixel, by, from } of this.passes) {
@@ -436,6 +439,13 @@ export class Film {
   private colour = (place: Node<'vec2'>) => texture(this.world.textures[0]!, place).level(float(0))
   /** Distance from the eye, 1 where the camera looks, and how much a pixel shines. See `isSky`. */
   private second = (place: Node<'vec2'>) => texture(this.world.textures[1]!, place).level(float(0))
+
+  /** In a window with more pixels the middle of the nearest texel: the numbers of two things mixed would say something else. */
+  private texelAt(place: Node<'vec2'>): Node<'vec2'> {
+    const { texels } = this
+    const middle = floor(place.mul(texels)).add(0.5).div(texels.max(1))
+    return select(texels.x.greaterThan(0), middle, place)
+  }
 
   /**
    * How large the disc is that a lens makes of a point, 0 to 1: nothing at what the camera looks at, and
@@ -809,7 +819,7 @@ export class Film {
     const rays = hasRays ? this.rays : undefined
     const blurred = far ? this.blurred : undefined
     const at = this.shimmering(here(), far && wild).toVar()
-    const second = this.second(at).toVar()
+    const second = this.second(this.texelAt(at)).toVar()
     if (water === 'only') Discard(second.y.greaterThanEqual(-MIRRORS))
     const colour = vec3(0).toVar()
     const clouds = this.flock.at(at)

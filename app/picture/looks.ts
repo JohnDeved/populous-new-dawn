@@ -23,17 +23,17 @@ export const STANDARD: Looks = {
 
 export const percent = (value: number) => `${Math.round(value * 100)} %`
 
-/** The world of 2D-HD gets as many pixels by itself, and so many while the card has too much to do. */
-const [USUAL, FEWER] = [2560 * 1440, 1920 * 1080]
-/** What 'auto' comes to in a window of so many pixels. The other looks are cheap and keep all. */
+/** The world of 2D-HD gets as many pixels by itself, and then the next ones while the card has too much to do. */
+export const PIXELS = [2560 * 1440, 1920 * 1080, 1600 * 900, 1280 * 720] as const
+/** What 'auto' comes to in a window of so many pixels, after so many steps. The other looks are cheap and keep all. */
 export function sharpnessFor(
   { hd }: Pick<Looks, 'hd'>,
   width: number,
   height: number,
-  isEased = false
+  steps = 0
 ): number {
   if (hd === 'off') return 1
-  return Math.min(Math.sqrt((isEased ? FEWER : USUAL) / (width * height)), 1)
+  return Math.min(Math.sqrt(PIXELS[Math.min(steps, PIXELS.length - 1)]! / (width * height)), 1)
 }
 
 export const EDGE_NAMES: Record<Exclude<Smooth, 'automatic'>, string> = {

@@ -417,10 +417,11 @@ export class Hd {
   /** The land that water can come to, as the world has it. The last step finds the pixels there that mirror. */
   shores: { geometry: BufferGeometry; vertexNode: Node<'vec4'> } | undefined
 
-  setSize(width: number, height: number): void {
+  /** `isEnlarged`: the window has more pixels, and the last step reads between those of the world. */
+  setSize(width: number, height: number, isEnlarged: boolean): void {
     if (this.pixels !== width * height) this.still = 0
     this.pixels = width * height
-    this.film?.setSize(width, height)
+    this.film?.setSize(width, height, isEnlarged)
     this.flock?.setSize(width, height)
     this.rays?.setSize(width, height)
   }
