@@ -1,6 +1,5 @@
 import type { Game } from '../../bridge/game.ts'
 import type { Picture, Screen } from '../parts.ts'
-import { isSlow } from '../windows/browser/slow.ts'
 import { clockStep } from './meter.ts'
 
 /** `object.class` of people. */
@@ -11,8 +10,11 @@ const SOFTWARE = /swiftshader|llvmpipe|basic render/i
 const whole = (number: number) => Math.round(number).toLocaleString('en')
 const megabytes = (bytes: number) => `${whole(bytes / 1e6)} MB`
 
-/** In few words what a player has, for the records of a match. The card is asked only once. */
-export function computerOf(picture: Picture): () => string {
+/**
+ * In few words what a player has, for the records of a match. The card is asked only once. `isSlow`: the browser has no
+ * compiler.
+ */
+export function computerOf(picture: Picture, isSlow: () => boolean): () => string {
   let card: string | undefined
   return () => {
     card ??= cardOf(picture)

@@ -68,6 +68,7 @@ import { setPreset } from './windows/settings/presets.ts'
 import { createSettingsWindow } from './windows/settings/settings.ts'
 import { createCheats } from './windows/cheats/cheats.ts'
 import { tellBrowser } from './windows/browser/browser.ts'
+import { isSlow } from './windows/browser/slow.ts'
 import { createMatchWindow } from './windows/match/match.ts'
 import { createWindows } from './windows/place.tsx'
 import { createUpdate } from './windows/update/update.ts'
@@ -340,7 +341,7 @@ async function start() {
     stands: () => flow.ready && picture.isSettled,
     look: () => camera.look,
     opens: () => camera.opens,
-    computer: computerOf(picture),
+    computer: computerOf(picture, isSlow),
     ...(replay && { now: replay.now, line: replay.line(() => room), isReplay: true }),
   })
   if (replay)
