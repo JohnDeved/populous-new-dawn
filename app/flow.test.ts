@@ -5,7 +5,7 @@ import { isBuilt, isPacked, readPack, readProgram } from '../bridge/built.ts'
 import { showsDemo } from '../bridge/demo.ts'
 import { Game } from '../bridge/game.ts'
 import { canSave } from '../bridge/save.ts'
-import { MAIN_MENU, MENUS, PLAYING, TITLE_PAGE } from '../bridge/situation.ts'
+import { landOf, MAIN_MENU, MENUS, PLAYING, TITLE_PAGE } from '../bridge/situation.ts'
 import { checksum } from './developer/recording.ts'
 import { createFiles } from './files/files.ts'
 import { createFlow, partsOf } from './flow.ts'
@@ -130,6 +130,25 @@ test('title page, main menu, tutorial and back, again and again', { skip }, asyn
   assert.deepEqual(begun, [MENUS, ...Array.from({ length: 4 }, () => [PLAYING, MENUS]).flat()])
   assert.deepEqual(errors, [])
 })
+
+test(
+  'the files of a mission stay until all parts have taken over the next one',
+  { skip },
+  async () => {
+    const { files, game, flow, part, errors } = pretend()
+    const path = () => `data/bigf0-${landOf(game)}.dat`
+    await flow.play(1)
+    const last = path()
+    let wasThere = false
+    part.mission = async () => {
+      await new Promise(resolve => setImmediate(resolve))
+      wasThere = Boolean(files.read(last))
+    }
+    await flow.play(3)
+    assert.notEqual(path(), last)
+    assert.deepEqual([wasThere, files.read(last), errors], [true, undefined, []])
+  }
+)
 
 test('Quit leads to the title page', { skip }, async () => {
   const { globals, flow, press, settled } = pretend()

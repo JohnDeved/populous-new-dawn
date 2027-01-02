@@ -128,6 +128,7 @@ export class Final {
   fit(width: number, height: number, plain: boolean, sharpness: number): number {
     const { looks, smooth, hd } = this
     this.fitted = [width, height, plain, sharpness]
+    if (this.isCompiling) return this.factor
     const { edition } = this.mods
     const isShaded = this.mods.shaded('world')
     const isTube = !plain && looks.tube.kind !== 'off'
@@ -167,10 +168,16 @@ export class Final {
     this.whole?.setSize(width, height)
     this.from.value.set(wide, high)
     this.to.value.set(width, height)
-    return factor
+    return (this.factor = factor)
   }
 
   private fitted: Parameters<Final['fit']> = [1, 1, true, 1]
+  private factor = 1
+  /**
+   * Shaders are being built, and the page still draws that it loads. The targets stay as they are until then: a shader
+   * whose target is gone, or has another size, is lost.
+   */
+  private isCompiling = false
 
   private drop(): void {
     this.world?.dispose()
@@ -340,6 +347,15 @@ export class Final {
     const { hd } = this
     // It may have come just now
     if (hd !== this.madeFor || hd?.shores !== this.shores) this.fit(...this.fitted)
+    this.isCompiling = true
+    try {
+      await this.compileAll(layers, over)
+    } finally {
+      this.isCompiling = false
+    }
+  }
+  private async compileAll(layers: readonly number[], over: readonly number[]): Promise<void> {
+    const { hd } = this
     const { world, whole } = this
     if (hd && world) {
       const ground = layers.filter(layer => layer === ON_GROUND)
