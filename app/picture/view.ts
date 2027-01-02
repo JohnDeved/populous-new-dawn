@@ -154,6 +154,14 @@ export class View {
     this.shift = exact ? EXACT_SHIFT : 0
   }
 
+  /** Another number after each picture with another camera or screen than the one before. */
+  version = 0
+  private readonly seen: number[] = []
+  private note(...all: number[]): void {
+    if (all.some((one, i) => one !== this.seen[i])) this.version++
+    this.seen.splice(0, all.length, ...all)
+  }
+
   /** The cell under the camera. The order in a bucket counts from it. */
   readonly cell = uniform(new Vector2())
 
@@ -211,6 +219,15 @@ export class View {
     const [halfWidth, halfHeight] = [screen.width / 2, screen.height / 2]
     this.zoom.value.set(this.scale / halfWidth, this.scale / halfHeight)
     this.middle.value.set(this.centre.x / halfWidth - 1, 1 - this.centre.y / halfHeight)
+    const [{ x, y }, right, up, ahead] = [this.camera, this.right, this.up, this.ahead].map(
+      one => one.value
+    ) as [Vector2, Vector3, Vector3, Vector3]
+    // prettier-ignore
+    this.note(
+      x, y, ...right, ...up, ...ahead, this.curvature.value, this.scale,
+      this.centre.x, this.centre.y, this.out, this.back.value, over, Number(this.isRound),
+      screen.width, screen.height, screen.panel
+    )
   }
 
   /** The direction of a place of the picture, 0 to 1 from its left top: right and up from ahead. */

@@ -608,6 +608,8 @@ export class Triangles {
   dirt = 0
   /** For 2D-HD: it moves leaves. */
   wind: Wind | undefined
+  /** `addTo` has added a face that changes by itself, such as a flame. */
+  flickers = false
   /** Faces share points. Keep their projections only for the chosen pose and view. */
   private pose = 0
   private readonly projected: Projected[] = []
@@ -726,6 +728,7 @@ export class Triangles {
   private tile(bits: number): number {
     if (bits & PLAIN && !this.cut) return TILES
     const tile = this.cut ? CUT : bits + (bits & TRIBE_TILE ? this.data[this.at + 17]! : 0)
+    if (this.banks.moves[tile & 255]) this.flickers = true
     return (this.banks.shownTiles.image.data as Float32Array)[tile & 255]! | 0
   }
 
@@ -757,6 +760,7 @@ export class Triangles {
       const shines = bits & BRIGHT && !this.cut && BURNING.some(tile => tile === (bits & 255))
       const lit = this.cut ? SIDE : faceOf(triangle, this.points.angle)
       list.light(shines ? SHINES + FLAME : lit, depths[0]!, depths[1]!, depths[2]!)
+      if (shines) this.flickers = true
       if (shines && lamps) this.shineOn()
       if (clipped) continue
       // The pointer adds light, except to flames that are already as bright as they can be.
