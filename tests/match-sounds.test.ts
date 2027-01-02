@@ -313,7 +313,7 @@ test('over a bad line a battle sounds as it does without one', { skip }, async (
     players: 2,
     seconds: 60,
     delay: [150, 75],
-    jitter: 10,
+    jitter: 11,
     people: 40,
   }
   const pages: { match: Match; heard: Map<number, number> }[] = []

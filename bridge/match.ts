@@ -1126,7 +1126,8 @@ export class Match {
       // Shift+Escape has ended an Armageddon, but only on this computer
       if (state.armageddon) engine.data.setUint8(state.armageddon + 0x8a, 0)
       // The same number in each guess, whatever was drawn before. The engine gives each object its own from it
-      state.random = ((this.plan.seed ?? 0) + Math.imul(turn, 0x9e3779b1)) >>> 0
+      if (!(globals.session_flags & PAUSED))
+        state.random = ((this.plan.seed ?? 0) + Math.imul(turn, 0x9e3779b1)) >>> 0
       engine.call('main_loop_inner')
     })
   }
