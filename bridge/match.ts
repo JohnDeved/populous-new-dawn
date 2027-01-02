@@ -950,7 +950,6 @@ export class Match {
     const isRight = !jumps && this.fits(this.shown)
     this.log.minute.isWrong(!isRight)
     if (isRight && this.certainTurn === last) {
-      this.rightUntil = last
       this.redone = undefined
       this.vain = 0
       if (this.replayed === undefined) return
@@ -1004,10 +1003,7 @@ export class Match {
         }
         replaced = now && redone.turn >= goal
         if (replaced) this.playTicks('redone', redone.turn)
-      } else {
-        this.redone = undefined
-        if (this.certainTurn === last) this.rightUntil = last
-      }
+      } else this.redone = undefined
       if (this.replayed !== undefined && this.certainTurn === last) {
         change('again')
         do this.replay(this.replayed)
@@ -1108,6 +1104,7 @@ export class Match {
       else guess.done.delete(turn)
       guess.sums.delete(turn)
     }
+    if (!shown.wrong && shown.turn >= turn) this.rightUntil = turn
     this.settle(turn)
     if (turn % SUMS) return
     this.heard.clean(turn)
