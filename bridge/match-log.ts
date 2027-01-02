@@ -227,8 +227,8 @@ export class MatchLog {
     const { game } = this
     const { turn, closed, plan } = this.match
     const turns = Math.abs(turn - before.turn)
-    this.minute.count('skipped', turns)
     if (turns > GAP) return
+    this.minute.count('skipped', turns)
     const { data } = game.engine
     const was = new DataView(old.buffer, old.byteOffset)
     const is = new DataView(data.buffer, STATE)

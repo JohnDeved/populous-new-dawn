@@ -1,7 +1,7 @@
 // What the records say of a minute of a match must be what the player really saw.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { tellMinute } from '../bridge/match-minute.ts'
+import { isMinute, tellMinute } from '../bridge/match-minute.ts'
 import { skip } from './match-play.ts'
 import { play, table } from './match-table.ts'
 
@@ -60,4 +60,40 @@ test('a minute has the line, the corrections and the orders of the player', { sk
   )
   // Nothing was on the screen since
   assert.equal(minute.take(), undefined)
+})
+
+test('what a page does while it catches up or nobody sees it is no trouble', { skip }, async t => {
+  const one = await table(t)
+  const { game, match, other, server, turn, wait } = one
+  const { minute } = match.log
+  // After a reload everything comes again, also an order of his own that was late, and the picture jumps
+  const old = other(300, 0, PICK, 0, 1)
+  new DataView(old.buffer).setUint32(5, 290, true)
+  server(500, old)
+  for (let i = 0; i < 5; i++) turn()
+  while (match.behind) match.work(1000, true)
+  turn()
+  const { late, skipped } = minute.take()!
+  assert.deepEqual([late, skipped], [0, 0])
+
+  // A better guess is there, and then the page is hidden for half a minute
+  play(one, 20)
+  const first = match.turn - 1
+  const { id } = one.braves(1).at(-1)!
+  const { start_x, start_y } = game.tribe(0)
+  const to = ((start_x >> 8) & 0xfe) | (start_y & 0xfe00)
+  server(first - 1, other(first, 1, PICK, 0, id), other(first, 1, SEND, WALK, to))
+  game.tick({ turn: false })
+  wait(30_000)
+  turn()
+  turn()
+  const { wrong, away } = minute.take()!
+  assert.ok(away >= 30_000 && wrong[1]! < 1000, `${away} away, ${wrong} wrong`)
+})
+
+test('not all that a page can send is a minute', () => {
+  const good = { turn: 1, trip: [], quiet: [], ahead: [], wrong: [0, 0], worst: [] }
+  assert.ok(isMinute(good))
+  const wrongs = [{ turn: 1 }, { ...good, worst: [1] }, { ...good, wrong: [] }, { ...good, fps: 5 }]
+  for (const wrong of wrongs) assert.ok(!isMinute(wrong))
 })

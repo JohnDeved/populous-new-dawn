@@ -273,6 +273,6 @@ export function minuteOf(said: unknown): Clean | undefined {
     .map(([name, value]) => [name, clean(value)])
   const one = Object.fromEntries(known) as Clean
   if (!Number.isInteger(one.turn) || one.turn < 0) return undefined
-  if (typeof about === 'string') one.about = about.replace(/\p{C}/gu, '').trim().slice(0, 300)
+  if (typeof about === 'string') one.about = about.replace(/\p{C}/gu, '').trim().slice(0, 400)
   return one
 }

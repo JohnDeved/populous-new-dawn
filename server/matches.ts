@@ -16,7 +16,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import type { MatchFile } from '../bridge/match-file.ts'
-import { type PageMinute, tellMinute } from '../bridge/match-minute.ts'
+import { isMinute, tellMinute } from '../bridge/match-minute.ts'
 
 /** A match counts as one that runs as long as it was seen in these milliseconds. It writes once in a minute. */
 const LIVES = 150_000
@@ -29,6 +29,9 @@ const PERSON = `name || ' (' || coalesce(country, '?') || coalesce(', ' || how, 
 const WHO = `(SELECT group_concat(${PERSON}, char(10)) FROM people WHERE room = rooms.id AND `
 const FIELDS = `map, ${WHO} team IS NOT NULL) AS players, ${WHO} team IS NULL) AS watch`
 const LENGTH = 'round((coalesce(ended, seen) - began) / 60000.0, 1) AS minutes'
+
+/** People who had to be elsewhere, in the worst minute of each match. */
+const MOVED = `SELECT substr(room, 1, 8) AS id, max(json_extract(seen, '$.moved')) AS moved FROM minutes GROUP BY room`
 
 const QUESTIONS: Record<string, [title: string, query: string][]> = {
   now: [
@@ -45,8 +48,7 @@ const QUESTIONS: Record<string, [title: string, query: string][]> = {
     [
       'The last matches',
       `SELECT substr(id, 1, 8) AS id, began, ${LENGTH}, ${FIELDS}, CASE WHEN state = 'over' THEN 'to the end'
-       WHEN state = 'left' OR seen < ${Date.now() - LIVES} THEN 'all left' ELSE 'plays' END AS how, differs,
-       (SELECT max(json_extract(minutes.seen, '$.moved')) FROM minutes WHERE room = rooms.id) AS moved
+       WHEN state = 'left' OR seen < ${Date.now() - LIVES} THEN 'all left' ELSE 'plays' END AS how, differs
        FROM rooms WHERE began IS NOT NULL ORDER BY rooms.began DESC LIMIT 20`,
     ],
   ],
@@ -113,6 +115,12 @@ const shown = (name: string, value: unknown) =>
 function tell(asked: string) {
   for (const [title, query] of QUESTIONS[asked] ?? [['', asked]]) {
     const rows = ask(query)
+    // By itself, because the table comes with the first minute that somebody sends
+    const moved = asked === 'now' ? ask(MOVED) : []
+    for (const row of rows) {
+      const found = moved.find(({ id }) => id === row.id)
+      if (found) row.moved = found.moved
+    }
     if (title) console.log(`\n${title}: ${rows.length || 'nobody'}`)
     const named = rows.map(row =>
       Object.fromEntries(Object.entries(row).map(([name, value]) => [name, shown(name, value)]))
@@ -192,10 +200,12 @@ function saveReplay(id: string): string | undefined {
 
 /** Older matches have none. */
 const minutesOf = (id: string) =>
-  ask(`SELECT seat, seen FROM minutes WHERE room LIKE '${id}%' ORDER BY seat, turn`).map(row => ({
-    seat: row.seat as number,
-    ...(JSON.parse(row.seen as string) as PageMinute),
-  }))
+  ask(`SELECT seat, seen FROM minutes WHERE room LIKE '${id}%' ORDER BY seat, turn`).flatMap(
+    row => {
+      const one: unknown = JSON.parse(row.seen as string)
+      return isMinute(one) ? [{ ...one, seat: row.seat as number }] : []
+    }
+  )
 function tellMinutes(id: string) {
   if (!/^[\da-f-]{4,}$/.test(id)) return console.log('That is no ID')
   const [kept] = ask(`SELECT plan FROM replays WHERE room LIKE '${id}%'`)

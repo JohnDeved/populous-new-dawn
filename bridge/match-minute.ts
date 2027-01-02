@@ -120,6 +120,8 @@ export class MinuteLog {
   /** Whether the page knows something better than what is on the screen. It asks in each tick. */
   isWrong(on: boolean): void {
     const now = this.now()
+    // Nobody has seen it meanwhile, see `away`
+    if (this.ticked !== undefined && now - this.ticked > STANDS) this.wrongSince = undefined
     if (on) return void (this.wrongSince ??= now)
     if (this.wrongSince === undefined) return
     this.addWrong(now - this.wrongSince)
@@ -168,6 +170,23 @@ export class MinuteLog {
     one.cost = played ? Math.round((100 * took) / played) / 100 : 0
     return one
   }
+}
+
+const isList = (value: unknown, length = 0) =>
+  Array.isArray(value) && (!length || value.length === length)
+/** The records have what a page has sent, and that can be anything. */
+export function isMinute(said: unknown): said is PageMinute {
+  const { turn, trip, quiet, ahead, wrong, worst, fps } = said as Partial<PageMinute>
+  return (
+    typeof turn === 'number' &&
+    isList(trip) &&
+    isList(quiet) &&
+    isList(ahead) &&
+    isList(wrong, 2) &&
+    isList(worst) &&
+    worst!.every(one => isList(one)) &&
+    (fps === undefined || isList(fps, 2))
+  )
 }
 
 const some = (count: number, words: string) => (count ? [`${count} ${words}`] : [])

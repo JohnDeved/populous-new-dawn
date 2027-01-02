@@ -161,17 +161,18 @@ Who plays, and who has played? `records.ts` writes it into a D1 database, `stone
 - **Somebody says that a match was bad.** First `minutes ID`. `moved` in the list of matches is its worst minute. What the words mean:
   - Many people moved and a high `ahead`: he was far away, and the others gave many orders. Holes in the line make it worse.
   - `wrong` for longer than half a second at once: his computer does not get done with the better guess. Look at what a turn takes.
+  - `ms away`: he looked at another window, or the computer stood still. Nothing else in that time counts.
   - Turns skipped or ticks stood: the whole picture has jumped, or stood still.
   - Nothing of all that: it is how things are drawn. Play the match on the page then.
 
-  Then `replay ID` and `node tests/match-seat.ts work/match-ID.json.gz SEAT`. That plays it as this player's page did, over a line like his, and says the same numbers beside those of the records. So one sees whether a change helps.
+  Then `replay ID` and `node tests/match-seat.ts work/match-ID.json.gz SEAT`. That plays it as this player's page did, over a line like his, and says the same numbers beside those of the records. So one sees whether a change helps. A real line is more uneven than this one, so less happens there than he has seen: compare an old and a new version with it, and not with what he says.
 - **States:** `waits`, `plays`, `over` once one team is left or a page says that it has won, and `left` when all have gone before that, or nobody has started. The server does not know who has won, so it takes the word of the pages. A match that plays is seen once in a minute. If that is longer ago, or its clock stands, nobody plays there.
 - **`turns`** is the turn of the clock. After a restart that is a little further than what was played.
 - **`person`** is made of the number of the room and his `id` (`keyOf`). So he is the same one after a break, and another one in the next room. Nobody can find the `id` from it.
 - **What is never in there:** addresses, the chat, the secret `id` of a player, and the code of a room, because who knows it can come in.
 - **After 30 days it is deleted,** each night by the cron in `wrangler.json`. D1 itself [can bring back](https://developers.cloudflare.com/d1/reference/time-travel/) what was there in the last 7 days. The page says at the name and in the room what we keep (`KEPT` in `app/windows/match/people.ts`). Who changes one of them has to change the others.
 - **A match never waits for it.** If the database does not answer, or its free day is used up, nothing is written and the match goes on.
-- **It costs** one write for the room and two for each person, in a minute. The free plan has [100,000 a day](https://developers.cloudflare.com/d1/platform/pricing/), which is 185 hours of matches between four.
+- **It costs** one write for the room and two for each person, in a minute. The free plan has [100,000 a day](https://developers.cloudflare.com/d1/platform/pricing/), which is 185 hours of matches between four. To delete them after 30 days costs as many again.
 
 ## Test
 

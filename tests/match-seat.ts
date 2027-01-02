@@ -4,9 +4,10 @@
  * whether a change makes it better. No browser, and a minute of a match takes half a second.
  *
  *     node server/matches.ts replay ID
- *     node tests/match-seat.ts work/match-ID.json.gz SEAT [--trip 275] [--jitter 20] [--cost 0.7]
+ *     node tests/match-seat.ts work/match-ID.json.gz SEAT [--trip 275] [--jitter 10] [--cost 0.7]
  *
- * Without --trip the line is that of the records, with its holes, or 100 ms. --cost: milliseconds of a turn there.
+ * Without --trip the line is that of the records, with its holes, or 100 ms. A real one is more uneven, so less happens
+ * here than he has seen: compare two versions of ours with each other. --cost: milliseconds of a turn there.
  * After a change of the engine the same orders make another match, but of the same kind.
  */
 import { readFileSync } from 'node:fs'
@@ -15,7 +16,7 @@ import { gunzipSync } from 'node:zlib'
 import { Clock, SHOW_TURN } from '../bridge/clock.ts'
 import { Match } from '../bridge/match.ts'
 import type { MatchFile } from '../bridge/match-file.ts'
-import { tellMinute } from '../bridge/match-minute.ts'
+import { isMinute, tellMinute } from '../bridge/match-minute.ts'
 import { dice } from './match-bot.ts'
 import { booted } from './match-play.ts'
 import { record } from './match-table.ts'
@@ -24,7 +25,7 @@ const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     trip: { type: 'string' },
-    jitter: { type: 'string', default: '20' },
+    jitter: { type: 'string', default: '10' },
     cost: { type: 'string', default: '0.7' },
   },
 })
@@ -33,7 +34,7 @@ const seat = Number(positionals[1])
 if (!file.plan.names?.[seat]) throw new Error(`Nobody has the seat ${positionals[1]}`)
 /** Turns of a minute and its milliseconds, a picture, a turn, and a hole in the line that is none. */
 const [MINUTE, MINUTE_LONG, PICTURE, TURN, SHORT] = [720, 60_000, 1000 / 60, 1000 / 12, 250]
-const seen = (file.minutes ?? []).filter(one => one.seat === seat)
+const seen = (file.minutes ?? []).filter(one => one.seat === seat && isMinute(one))
 const [jitter, cost] = [Number(values.jitter), Number(values.cost)]
 const tripAt = (time: number) =>
   Number(
@@ -83,10 +84,11 @@ const orders = file.orders.map(([turn, who, ...packet]) => ({
   who: who!,
   packet: Uint8Array.from(packet),
 }))
-const [own, theirs] = [
-  orders.filter(({ who }) => who === seat),
-  orders.filter(({ who }) => who !== seat),
-]
+const theirs = orders.filter(({ who }) => who !== seat)
+/** His own begin with the turn that he wanted. The server can have given them a later one, and may do so here too. */
+const own = orders
+  .filter(({ who }) => who === seat)
+  .map(one => ({ ...one, turn: new DataView(one.packet.buffer).getUint32(0, true) }))
 const clock = new Clock()
 let closed = 0
 /** The server closes a turn, or tells an order at once. */

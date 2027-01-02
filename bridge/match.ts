@@ -382,6 +382,7 @@ export class Match {
   hear(message: Uint8Array): void {
     const now = this.now()
     const view = new DataView(message.buffer, message.byteOffset, message.length)
+    const closed = view.getUint32(0, true)
     for (let at = 4; at + RECORD <= message.length; at += RECORD) {
       const turn = view.getUint32(at, true)
       if (turn <= this.closed) continue
@@ -389,10 +390,11 @@ export class Match {
       this.orders.set(turn, [...(this.orders.get(turn) ?? []), { seat, packet }])
       if (seat !== this.seat) continue
       this.lastTurn = turn
-      if (turn > new DataView(packet.buffer).getUint32(0, true)) this.log.minute.count('late')
+      const isLate = turn > new DataView(packet.buffer).getUint32(0, true)
+      // After a reload the old ones come again
+      if (isLate && closed - this.turn <= GAP) this.log.minute.count('late')
       this.answered(packet, now)
     }
-    const closed = view.getUint32(0, true)
     if (closed > this.closed) {
       const start = now - closed * TURN
       const isLate = start - Math.min(...this.starts) > STOOD_STILL

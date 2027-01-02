@@ -636,6 +636,14 @@ export function createRoom(needs: Needs): MatchRoom {
   const living = () =>
     (told?.seats ?? NOBODY).flatMap((one, seat) => (one && !match?.out[seat] ? [seat] : []))
 
+  /** It asks the card, and the way out of a match must not hang on that. */
+  function computer() {
+    try {
+      return needs.computer?.()
+    } catch {
+      return undefined
+    }
+  }
   /** For the records of the server. Who watches says nothing. */
   function tellHealth() {
     if (!watched || watches) return
@@ -644,7 +652,7 @@ export function createRoom(needs: Needs): MatchRoom {
     const minute = match?.log.minute.take()
     const fps = watched.minute()
     // A server of before does not know it, and lets it be
-    if (minute) line?.say({ minute: { ...minute, ...(fps && { fps }), about: needs.computer?.() } })
+    if (minute) line?.say({ minute: { ...minute, ...(fps && { fps }), about: computer() } })
   }
 
   /** The page has left the match. The line stays for the chat, but not if the others are still playing. */
