@@ -712,7 +712,8 @@ export async function createPicture(
     },
     renew: () => void (stale && renew()),
     draw(moment) {
-      if (!stage || !final || stale || (halfDressed && !moment.loads)) return
+      if (!stage || !final || stale) return
+      if ((halfDressed || final.isCompiling) && !moment.loads) return
       try {
         show(moment, stage, final)
         failures = 0
