@@ -1,6 +1,6 @@
 // The control panel. `panels` and `buttons` hold what is there now.
 #pragma once
-#include "records/basics.h"
+#include "records/tribes.h"
 
 enum class PanelPhase : i32 { free, opens, open, closes };
 
@@ -84,6 +84,10 @@ extern "C" {
   extern i16 hud_button_under_pointer;
   extern i16 screen_width, screen_height;
   extern u8 pointer_tool;
+
+  extern u8 keys_down[256], keys_up[256];  // by scan code: it has gone down, and come up again
+  /** Whom a right click in the panel has shown last, by model and task. The next one goes on behind him. */
+  extern ObjectId people_shown_last[person_models][follower_tasks];
 
   // The buttons of the mouse: whether they are down, for how many frames, and whether that began or ended just now
   extern i32 hud_left_down, hud_right_down;

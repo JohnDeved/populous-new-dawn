@@ -46,6 +46,7 @@ Here ours does something else on purpose:
 | Function | Ours |
 | --- | --- |
 | `remove_person_order` | Who is sent from tree to tree keeps his wood in the original, and works at the second tree for nothing, because he can carry no more. With improved gameplay he puts it down before he goes on, as in version 1.5 |
+| `visit_follower` | While only people nearby count, a right click on the portrait of the Shaman does nothing in the original when she is far away, until it has shown her once in this mission. Other functions say that she always counts. With improved gameplay the camera always goes to her |
 | `main_loop_inner` | All objects draw from one row of random numbers. In a match ours gives each object numbers of its own in each turn. Or an order that comes late would change what all people do after it, and each of them would jump on the screen of somebody far away |
 | `rebuild_object_lists`, `clear_objects_and_cells`, `create_object` | With a crowd they also give out the objects behind those of the original |
 | `main_loop_inner` | The same. With a crowd the page plays it in parts instead, by `begin_turn` and `go_on_with_turn`, which are ours. Only what happens between two parts, such as a click, can change the turn |

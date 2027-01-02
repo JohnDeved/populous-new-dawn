@@ -126,3 +126,23 @@ HOOKABLE void step_hud() {
     release_button(&button, &button.right_held, button.on_right);
   }
 }
+
+static bool is_key_down(u8 key) { return keys_down[key] && !keys_up[key]; }
+static bool is_shift_down() {
+  constexpr u8 left_shift = 0x2a, right_shift = 0x36;
+  return is_key_down(left_shift) || is_key_down(right_shift);
+}
+
+// 004a1010
+/**
+ * While only people nearby count, the original finds the Shaman far away only if it has shown her before in this
+ * mission. Else nothing happens. With improved gameplay it always finds her, as if it had.
+ */
+HOOKABLE void visit_follower(Button *button) {
+  const Object *const shaman = tribe_of(player_tribe).shaman;
+  if (button->key == i32(PersonModel::shaman) && shaman) {
+    game_state.tribes[0].set(TribeFlag::went_to_shaman);
+    if (has(SessionFlag2::improved)) people_shown_last[button->key][any_task] = shaman->id;
+  }
+  focus_next_person(button->key, any_task, is_shift_down());
+}
