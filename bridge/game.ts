@@ -135,7 +135,7 @@ export class Game {
   }
   readonly hooks: Hooks
   /** Levels beside the campaign. */
-  private readonly others: OtherLevels
+  readonly others: OtherLevels
   readonly events: Events
   /** The clock of the engine in milliseconds. It only moves with the turns, so games repeat. */
   milliseconds = 0

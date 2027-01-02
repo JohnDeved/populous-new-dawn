@@ -2,6 +2,7 @@
  * Levels beside the campaign: the worlds and the maps of the expansion Undiscovered Worlds, and the levels of the demo.
  * The expansion is a program of its own, `d3dpoptbuw.exe`. Addresses here are of that one where they say so.
  */
+import { showsDemo } from './demo.ts'
 import type { Game } from './game.ts'
 import type { ReadFile } from './library.ts'
 import { LEVELS, MAIN_MENU, NETWORK } from './situation.ts'
@@ -49,6 +50,8 @@ export class OtherLevels {
   private readonly readFile: ReadFile
   private texts: string[] = []
   private messages: number | undefined
+  /** One of the offered levels was played last, and the menus have not come since. */
+  plays = false
 
   constructor(game: Game, readFile: ReadFile) {
     this.game = game
@@ -122,6 +125,7 @@ export class OtherLevels {
 
   /** A level stands in memory: its messages have to be there, also those that a saved game shows. */
   begins(): void {
+    this.plays = isOffered(this.game.globals.level_number) && !showsDemo(this.game)
     if (!this.isWorld) return
     const { engine, globals } = this.game
     if (!this.texts.length) this.texts = this.read()
@@ -140,7 +144,7 @@ export class OtherLevels {
  * judge compares the menus of the base game.
  */
 export function offerLevels(game: Game): void {
-  const { engine, globals, hooks } = game
+  const { engine, globals, hooks, others } = game
   let rows = 0
 
   const main = () => game.list('menus', 'menu')[MAIN_MENU]!
@@ -206,14 +210,10 @@ export function offerLevels(game: Game): void {
     },
   })
   // After a level it goes back to its list (0046e6be). After the credits or a demo the main menu comes as ever
-  let plays = false
-  const begins = { after: () => void (plays = isOffered(globals.level_number)) }
-  hooks.add('start_single_level', begins)
-  hooks.add('load_game', begins)
   hooks.add('open_front_menu', {
     after() {
-      if (plays && globals.startup_page_seen) engine.call('open_menu', LEVELS)
-      plays = false
+      if (others.plays && globals.startup_page_seen) engine.call('open_menu', LEVELS)
+      others.plays = false
     },
   })
 }
