@@ -4,20 +4,22 @@
  */
 import type { Game } from '../../bridge/game.ts'
 import type { Files } from '../parts.ts'
-import { FRAME, Layer2 } from './layer2.ts'
+import { arrived } from '../late.ts'
+import type { Answer, Order } from './drone-worker.ts'
 import { RATE, settle, toBuffer } from './mixer.ts'
 import type { Player } from './music.ts'
 import { countOf, fromBank, HEADER } from './samples.ts'
 
 /** Seconds of the drone in the beginning and of all in the end. */
 const FADE = 0x25800 / (4 * RATE)
-/** Size of a piece of the drone in frames, about a second, and how many go round. */
-const [FRAMES, PIECES] = [20, 3]
+/** Pieces of the drone, of about a second, that go round. */
+const PIECES = 3
 /** Drums are made ready so long before they are heard, in seconds. */
 const AHEAD = 0.3
 /** What comes too late, because the page stood still, starts after so many seconds. */
 const SOON = 0.05
 const HALF_WINDOW = 257
+const WORKER = new URL('./drone-worker.ts', import.meta.url)
 
 export class Band implements Player {
   readonly context = new AudioContext({ sampleRate: RATE })
@@ -31,18 +33,15 @@ export class Band implements Player {
   private fadesUntil = Infinity
   private paused = false
 
-  private drone: Layer2 | undefined
+  /** Decodes it. */
+  private drone: Worker | undefined
+  /** The next piece, once it has come. */
+  private ready: Answer | undefined
   private droneEnd = 0
   private droneOut!: GainNode
   /** Used again and again, so that a long drone needs little memory. */
-  private readonly pieces = Array.from(
-    { length: PIECES },
-    () => new AudioBuffer({ numberOfChannels: 2, length: FRAMES * FRAME, sampleRate: RATE })
-  )
+  private readonly pieces: AudioBuffer[] = []
   private piece = 0
-  private frames = 0
-  private readonly left = new Float32Array(FRAMES * FRAME)
-  private readonly right = new Float32Array(FRAMES * FRAME)
 
   private bank: Uint8Array | undefined
   private parts: AudioBuffer[] = []
@@ -59,20 +58,22 @@ export class Band implements Player {
     const out = (this.out = new GainNode(context))
     out.connect(this.volume)
     this.fadesUntil = Infinity
-    this.bank = this.drone = undefined
+    this.bank = undefined
+    this.forgetDrone()
     const packs = [`drone ${drone}`, ...(drums === undefined ? [] : [`drums ${drums}`])]
     const begin = () => {
       // It may have been stopped, and another one started
       if (this.out !== out) return
       const file = this.files.read(`sound/drones/${drone}`)!
       const window = this.game.engine.address('mpeg_window')
-      this.drone = new Layer2(
-        file.subarray(HEADER),
-        new Int32Array(this.game.engine.memory.buffer, window, HALF_WINDOW)
+      const { buffer } = this.game.engine.memory
+      // Copies: with a part of a memory all of it would go to the other thread
+      this.drone = this.decoder(
+        file.slice(HEADER),
+        new Int32Array(buffer, window, HALF_WINDOW).slice()
       )
       this.bank = drums === undefined ? undefined : this.files.read(`sound/popdrum${drums}22.sdt`)
       this.parts = []
-      this.frames = 0
       this.droneEnd = this.drumsEnd = context.currentTime + AHEAD
       this.droneOut = new GainNode(context, { gain: 0 })
       this.droneOut.connect(out)
@@ -80,7 +81,25 @@ export class Band implements Player {
         .setValueAtTime(0, this.droneEnd)
         .linearRampToValueAtTime(1, this.droneEnd + FADE)
     }
-    this.files.later(...packs).then(begin, error => this.game.complain(error, 'music'))
+    Promise.all([this.files.later(...packs), arrived(WORKER.href)]).then(begin, error =>
+      this.game.complain(error, 'music')
+    )
+  }
+
+  private decoder(file: Uint8Array<ArrayBuffer>, half: Int32Array<ArrayBuffer>): Worker {
+    const worker = new Worker(WORKER, { type: 'module' })
+    worker.addEventListener('message', ({ data }: MessageEvent<Answer>) => {
+      if (this.drone === worker) this.ready = data
+    })
+    worker.addEventListener('error', ({ message }) =>
+      this.game.complain(new Error(message || 'The drone cannot be decoded'), 'music')
+    )
+    worker.postMessage({ file, half } satisfies Order, [file.buffer, half.buffer])
+    return worker
+  }
+  private forgetDrone(): void {
+    this.drone?.terminate()
+    this.drone = this.ready = undefined
   }
 
   /** Once per picture. */
@@ -92,6 +111,7 @@ export class Band implements Player {
     if (this.fadesUntil <= time) {
       out.disconnect()
       this.out = undefined
+      this.forgetDrone()
       return this.done()
     }
     this.playDrone(time)
@@ -100,18 +120,23 @@ export class Band implements Player {
     this.drumsEnd = this.play(buffer, out, this.drumsEnd)
   }
 
-  /** Decodes a frame per picture, more only when it gets late. */
+  /** Plays the next piece if it is there and there is room, and asks for the one behind it. */
   private playDrone(time: number): void {
-    const { drone, left, right } = this
-    if (!drone || this.droneEnd - (PIECES - 1) * this.pieces[0]!.duration > time) return
-    do drone.frame(left, right, this.frames++ * FRAME)
-    while (this.frames < FRAMES && this.droneEnd - AHEAD < time)
-    if (this.frames < FRAMES) return
-    this.frames = 0
-    const piece = this.pieces[this.piece++ % PIECES]!
-    piece.copyToChannel(left, 0)
-    piece.copyToChannel(right, 1)
+    const { ready, pieces } = this
+    if (!ready) return
+    const [{ length }] = ready
+    const at = this.piece % PIECES
+    const piece = (pieces[at] ??= new AudioBuffer({
+      numberOfChannels: 2,
+      length,
+      sampleRate: RATE,
+    }))
+    if (this.droneEnd - (PIECES - 1) * piece.duration > time) return
+    ready.forEach((side, channel) => piece.copyToChannel(side, channel))
+    this.piece++
     this.droneEnd = this.play(piece, this.droneOut, this.droneEnd)
+    this.ready = undefined
+    this.drone!.postMessage('next' satisfies Order, [])
   }
 
   /** Plays it when the part before ends. Returns when it ends itself. */

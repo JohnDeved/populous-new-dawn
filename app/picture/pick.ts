@@ -10,6 +10,7 @@ import { MAP } from './ground.ts'
 import { FRAME, FROM_BELOW } from './objects.ts'
 import { Points, STRIDE, Triangles } from './records.ts'
 import type { Stage } from './stage.ts'
+import { isSame, stands } from './still.ts'
 import { bucketOf, cellOf, REACH } from './view.ts'
 
 /** The disc of the world view: 40 % of the original's 480 rows, and cells from its middle to its edge. */
@@ -28,8 +29,24 @@ const BEHIND = 400
 const SLOPE = 300
 /** What can be hit, in the order in which it is queued for a cell. */
 const [SPRITE, FACE, BOX, LAND] = [0, 1, 2, 3]
+/** In a record: the light of a model under the pointer. It blinks, and nothing else of the model changes with it. */
+const LIGHT = 19
 /** The original remembers the last three boxes around models that the pointer is in. */
 const BOXES = 3
+
+/** What the pointer has hit of a model, or nothing: kind and bucket of each. */
+interface Known {
+  id: number
+  model: number
+  record: Float32Array
+  hits: number[]
+}
+
+/** Of the land: which one, bucket and cell of each hit, and the cells in the line of sight that waves move. */
+interface Land {
+  hits: number[]
+  wet: number[]
+}
 
 export type Pointable = Pick<
   Stage,
@@ -57,6 +74,16 @@ export class Pointer {
   /** The cells that were looked at for this place of the pointer have the number `visit`. */
   private readonly visited = new Uint32Array((2 * REACH + 1) ** 2)
   private visit = 0
+  /**
+   * Most of the time the pointer, the camera and the land have not moved since the last look. Then that finds the same of
+   * the land, and of each model that has not moved either. What `same` has to be for that, and what was found, of the
+   * models by the number of the record.
+   */
+  private readonly same = [NaN]
+  private stays = false
+  private readonly models: (Known | undefined)[] = []
+  private land: Land | undefined
+  private bank: unknown
   /** A triangle on the screen, as the pointer is counted. */
   private readonly triangle = new Float64Array(6)
   /** By model: how far its points are from its middle, or 0 if nobody has asked. */
@@ -110,10 +137,26 @@ export class Pointer {
     this.x = x - moment.screen.panel
     this.y = y
     this.order.length = this.kinds.length = this.which.length = 0
+    this.stays = this.hasStayed(x, y)
     this.findSprites()
     this.findModels(moment)
     this.findLand()
     return this.paint(pointed)
+  }
+
+  /** Nothing has moved since the last look but models, people and waves. Exact pictures look at all each time. */
+  private hasStayed(x: number, y: number): boolean {
+    const { same, stage } = this
+    const { view, ground, banks, exact } = stage
+    const now = [x, y, view.version, ground.version]
+    const stays =
+      !exact && !ground.moves && banks.models === this.bank && now.every((n, i) => n === same[i])
+    same.splice(0, same.length, ...now)
+    this.bank = banks.models
+    if (stays) return true
+    this.models.length = 0
+    this.land = undefined
+    return false
   }
 
   /** Go through what was found as if painting it. */
@@ -213,11 +256,8 @@ export class Pointer {
   }
 
   private findModels(moment: Moment): void {
-    const { at, faces, points, triangle, stage } = this
-    const { records, things, game, banks, view } = stage
-    const { data } = game.engine
-    const { models } = banks
-    const back = view.back.value
+    const { records, things, game } = this.stage
+    const { data } = records
     let last = -1
     for (let i = 0; i < records.count; i++) {
       // A large model has several records, one behind the other
@@ -225,33 +265,52 @@ export class Pointer {
       if (thing === last) continue
       last = thing
       if (things.kind[thing] === FROM_BELOW || !this.isPointed(thing)) continue
-      const model = data.getUint16(things.address[thing]! + at.sprite, true)
-      const record = i * STRIDE
-      points.of(records.data, record, moment.turnPart)
-      if (!view.locate(points.middleX, points.middleY, points.base)) continue
-      const { found } = view
-      const reach = this.reachOf(model) * records.data[record + 10]! + SLOPE
-      const near = (found.size * (found.depth + back)) / Math.max(found.depth + back - reach, 1)
-      if (Math.abs(this.onScreenX(found.x) - this.x) > reach * near) continue
-      if (Math.abs(this.onScreenY(found.y) - this.y) > reach * near) continue
-
-      const id = things.id[thing]!
-      const cell = things.cell[thing]!
-      if (!this.inBox(models.pointCount[model]!)) continue
-      faces.of(records.data, record, moment.turnPart)
-      const first = models.first[model]!
-      const end = first + models.count[model]! + models.unseen[model]!
-      for (let t = first; t < end; t++) {
-        if (!faces.take(t)) continue
-        const { screen } = faces
-        for (let k = 0; k < 6; k += 2) {
-          triangle[k] = this.cut(this.onScreenX(screen[k]!))
-          triangle[k + 1] = this.cut(this.onScreenY(screen[k + 1]!))
+      const sprite = things.address[thing]! + this.at.sprite
+      const model = game.engine.data.getUint16(sprite, true)
+      const [record, id] = [i * STRIDE, things.id[thing]!]
+      let known = this.models[i]
+      if (known?.id !== id || known.model !== model || !isSame(known.record, data, record, LIGHT)) {
+        known = { id, model, record: NOTHING, hits: this.hitsOf(model, record, moment) }
+        if (this.stays && stands(data, record)) {
+          known.record = data.slice(record, record + STRIDE)
+          this.models[i] = known
         }
-        if (this.isInside(faces.front)) this.add(FACE, id, faces.bucket, cell)
       }
-      this.add(BOX, id, bucketOf(this.deepest, 0), cell)
+      const { hits } = known
+      for (let k = 0; k < hits.length; k += 2)
+        this.add(hits[k]!, id, hits[k + 1]!, things.cell[thing]!)
     }
+  }
+
+  /** Kind and bucket of all that the pointer hits of a model. */
+  private hitsOf(model: number, record: number, moment: Moment): number[] {
+    const { faces, points, triangle, stage } = this
+    const { records, banks, view } = stage
+    const { models } = banks
+    const back = view.back.value
+    points.of(records.data, record, moment.turnPart)
+    if (!view.locate(points.middleX, points.middleY, points.base)) return []
+    const { found } = view
+    const reach = this.reachOf(model) * records.data[record + 10]! + SLOPE
+    const near = (found.size * (found.depth + back)) / Math.max(found.depth + back - reach, 1)
+    if (Math.abs(this.onScreenX(found.x) - this.x) > reach * near) return []
+    if (Math.abs(this.onScreenY(found.y) - this.y) > reach * near) return []
+    if (!this.inBox(models.pointCount[model]!)) return []
+    const hits: number[] = []
+    faces.of(records.data, record, moment.turnPart)
+    const first = models.first[model]!
+    const end = first + models.count[model]! + models.unseen[model]!
+    for (let t = first; t < end; t++) {
+      if (!faces.take(t)) continue
+      const { screen } = faces
+      for (let k = 0; k < 6; k += 2) {
+        triangle[k] = this.cut(this.onScreenX(screen[k]!))
+        triangle[k + 1] = this.cut(this.onScreenY(screen[k + 1]!))
+      }
+      if (this.isInside(faces.front)) hits.push(FACE, faces.bucket)
+    }
+    hits.push(BOX, bucketOf(this.deepest, 0))
+    return hits
   }
 
   /** Is the pointer in the box around all points of the chosen model? */
@@ -300,9 +359,19 @@ export class Pointer {
     return this.reaches[model]!
   }
 
-  /** Follow the line of sight over the cells. */
+  /** What of the land is under the pointer. */
   private findLand(): void {
+    const { land } = this
+    if (!land) return this.followSight()
+    const { hits, wet } = land
+    for (let k = 0; k < hits.length; k += 3) this.add(LAND, hits[k]!, hits[k + 1]!, hits[k + 2]!)
+    for (let k = 0; k < wet.length; k += 2) this.onCell(wet[k]!, wet[k + 1]!)
+  }
+
+  /** Follow the line of sight over the cells. */
+  private followSight(): void {
     const { view } = this.stage
+    const land: Land | undefined = this.stays ? { hits: [], wet: [] } : undefined
     view.aim(this.x + this.moment!.screen.panel, this.y)
     this.visit++
     // Beside the ball there is nothing
@@ -314,16 +383,41 @@ export class Pointer {
       if (height < LOWEST) break
       const column = Math.floor(across / 512) - view.cell.value.x
       const row = Math.floor(down / 512) - view.cell.value.y
-      for (let i = 0; i < 9; i++) this.onCell(column + (i % 3) - 1, row + Math.floor(i / 3) - 1)
+      for (let i = 0; i < 9; i++) {
+        const [x, y] = [column + (i % 3) - 1, row + Math.floor(i / 3) - 1]
+        if (!this.isNew(x, y)) continue
+        const isWet = land && this.isWet(x, y)
+        if (isWet) land.wet.push(x, y)
+        this.onCell(x, y, isWet ? undefined : land?.hits)
+      }
     }
+    this.land = land
   }
 
-  /** Look at a cell, counted from the camera's. */
-  private onCell(column: number, row: number): void {
-    if (column * column + row * row >= REACH * REACH) return
+  /** A cell, counted from the camera's, that this look has not seen yet. */
+  private isNew(column: number, row: number): boolean {
+    if (column * column + row * row >= REACH * REACH) return false
     const cell = cellOf(column, row)
-    if (this.visited[cell] === this.visit) return
+    if (this.visited[cell] === this.visit) return false
     this.visited[cell] = this.visit
+    return true
+  }
+
+  /** The waves move one of its corners. */
+  private isWet(column: number, row: number): boolean {
+    const { ground, view } = this.stage
+    const [x, y] = [column + view.cell.value.x, row + view.cell.value.y]
+    return (
+      ground.isSea(x, y) ||
+      ground.isSea(x + 1, y) ||
+      ground.isSea(x, y + 1) ||
+      ground.isSea(x + 1, y + 1)
+    )
+  }
+
+  /** Look at a cell. What is hit there also goes into `hits`. */
+  private onCell(column: number, row: number, hits?: number[]): void {
+    const cell = cellOf(column, row)
     const { facet, triangle } = this
     const first = facet.first(column, row)
     for (let half = first; half < first + 2; half++) {
@@ -332,7 +426,9 @@ export class Pointer {
         triangle[k] = this.round(this.onScreenX(facet.screen[k]!))
         triangle[k + 1] = this.round(this.onScreenY(facet.screen[k + 1]!))
       }
-      if (this.isInside(true)) this.add(LAND, 4 * cell + half, facet.bucket, cell)
+      if (!this.isInside(true)) continue
+      this.add(LAND, 4 * cell + half, facet.bucket, cell)
+      hits?.push(4 * cell + half, facet.bucket, cell)
     }
   }
 
@@ -407,6 +503,8 @@ export class Pointer {
     return this.stage.exact ? Math.trunc(value) : value
   }
 }
+
+const NOTHING = new Float32Array()
 
 type Six = [number, number, number, number, number, number]
 
