@@ -149,3 +149,12 @@
     transition: none !important;
   }
 }
+/* The painted shadows have the letters of the game, see parts.css */
+.plain-letters {
+  .first-words {
+    display: none;
+  }
+  .first {
+    text-shadow: 0 calc(1 * var(--u)) calc(2 * var(--u)) #000;
+  }
+}

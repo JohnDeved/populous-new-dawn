@@ -20,11 +20,12 @@
 .plain-letters {
   --small: 0.65;
 
-  :is(.pop-heading, .pop-current, .pop-match h2) {
+  #windows :is(.pop-heading, .pop-current, .pop-match h2) {
     color: #ffc85a;
   }
-  /* The letters of the game have a dark edge */
-  #windows :is(.pop-button, .pop-key, .pop-open) {
+  /* What is yellow or orange. The letters of the game have a dark edge there */
+  #windows :is(.pop-button, .pop-key, .pop-tabs button),
+  #windows .pop-options button:is(:hover, :focus-visible, :active) {
     color: #2b1602;
   }
 }
