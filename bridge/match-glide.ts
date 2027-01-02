@@ -6,8 +6,11 @@ const [KIND, TRIBE, PLACE] = [0x2a, 0x2f, 0x3d]
 /** Whoever is in a boat glides with it. */
 const [PERSON, VEHICLE] = [1, 4]
 const glides = (kind: number) => kind === PERSON || kind === VEHICLE
-/** This part of a mistake is left after a turn. A small one is over, and a larger one is no way to go. */
-const [LEFT, SMALL, LARGE] = [0.75, 8, 2500]
+/**
+ * This part of a mistake is left after a turn. With less he sprints, and with more he is drawn far from his place for so
+ * long that a shot misses him. A small mistake is over, and a larger one is no way to go.
+ */
+const [LEFT, SMALL, LARGE] = [5 / 6, 8, 2500]
 /** Not so far above or below the ground is on it. */
 const ON_GROUND = 8
 
