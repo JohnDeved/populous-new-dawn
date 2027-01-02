@@ -160,7 +160,7 @@ async function explain([a = '', b = '', ...asked]: string[]): Promise<void> {
   say(await why(...names, same.map(({ path }) => path).toSorted()))
 }
 
-/** Without a name the champion and the defender play each other. In a race both are as good, or the line decides less. */
+/** Without a name the champion and the defender play each other. In a race the same one plays both, so only the line differs. */
 async function overLines([side]: string[]): Promise<void> {
   const { only } = given
   const all = [...LINES, ...RACES].filter(({ name }) => (only ? name === only : name !== 'race'))

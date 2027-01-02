@@ -176,8 +176,8 @@ function plainly(game: Game, plan: MatchPlan) {
     match['playCertain']()
     const state = stateOf(game)
     for (let i = 0; i < TICKS; i++) {
-      // They belong to the turn, though it is over
-      match['tellMarches']('certain', turn)
+      // By the engine, and not by the match, or nobody would find a mistake of the match in it
+      game.engine.call('announce_combat_marches')
       // Who prays is quiet for a while when his picture is over, as in every game
       game.engine.call('step_animations')
       game.globals.frame_counter++
@@ -612,7 +612,7 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
     ({ seat }) => !troubles.some(trouble => 'who' in trouble && trouble.who === seat)
   )
   for (const { seat, given, counts } of playing) {
-    const own = troubles.filter(one => one.what === 'restart' || one.who === seat)
+    const own = troubles.filter(one => !('who' in one) || one.who === seat)
     // What he gave at the end is still on its way
     const isCalm = (at: number) =>
       at < ended - BEFORE &&

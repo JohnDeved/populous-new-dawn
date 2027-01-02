@@ -73,7 +73,7 @@ const KINDS: Partial<Record<Model, number>> = {
 }
 const ARMY = ['warrior', 'firewarrior', 'preacher'] as const
 /** Rows of the tab Followers, five for each kind. */
-const ROWS = { idle: 1, housed: 2, busy: 3 }
+const ROWS = { idle: 1, housed: 2 }
 /** Bit of `person.selection_flags`, and of `tribe.flags`: why the engine refuses a building. */
 const [CHOSEN, HOUSE_IN_THE_WAY] = [0x80, 0x800000]
 /** Buttons of the mouse. */
@@ -735,7 +735,7 @@ export class Hand implements Me {
     yield MOVE
     return what
   }
-  private with<What>(key: 'Shift' | 'Control' | 'Alt', act: () => Deed<What>): Deed<What> {
+  private with<What>(key: 'Shift' | 'Control', act: () => Deed<What>): Deed<What> {
     return this.hold(`${key}Left`, key, act)
   }
   private key(code: string, key = code): Deed<void> {

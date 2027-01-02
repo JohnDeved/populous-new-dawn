@@ -138,10 +138,9 @@ export type Some =
   | 'army'
   | { ids: readonly number[] }
   /**
-   * `from`: only those without work, or who sit in houses, or the busy ones: who walks, fights, works or stands in a
-   * Tower. So whom he sends from `idle` leaves the Towers alone.
+   * `from`: only those without work, or who sit in houses. So whom he sends from `idle` leaves the Towers alone.
    */
-  | { kind: Model; count: 1 | 2 | 5 | 'all'; from?: 'idle' | 'housed' | 'busy' }
+  | { kind: Model; count: 1 | 2 | 5 | 'all'; from?: 'idle' | 'housed' }
 /** One kind after the other, all at once. */
 export type Who = Some | readonly Some[]
 /**
