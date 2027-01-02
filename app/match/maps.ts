@@ -25,7 +25,7 @@ const DOT = 5
 /** All of them. After the start of the program, because the names are in its texts. */
 export const listMaps = (game: Game): NetworkMap[] =>
   ([2, 3, 4] as const).flatMap(players =>
-    MAPS[players].map(map => ({ map, players, name: game.levelTitle(map) }))
+    MAPS[players].map(map => ({ map, players, name: game.levelTitle(map, true) }))
   )
 
 /** The land from above, and where each tribe begins. Nothing while the files of the map are not here. */

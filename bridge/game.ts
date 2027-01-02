@@ -749,10 +749,10 @@ export class Game {
     return this.words(this.engine.data.getUint32(this.engine.address('texts') + 4 * number, true))
   }
 
-  /** The title of a level. Nothing for one without. */
-  levelTitle(level: number): string {
+  /** The title of a level, or nothing. `isMap`: of a map for matches. A mission of a mod can have the same number. */
+  levelTitle(level: number, isMap = (this.globals.session_flags & NETWORK) !== 0): string {
     return (
-      TITLES[level] ??
+      (isMap ? TITLES[level] : undefined) ??
       this.engine.borrow(TITLE_SIZE, at => {
         this.engine.call('level_title', at, level, 1)
         return this.words(at)

@@ -24,7 +24,7 @@ const LONG: Plan[] = [
       seconds: 600,
       delay: far,
       jitter: 15,
-      // On any map 3 starts of 100 stand still for a tick, because a first order is late. Without this, here too
+      // A few starts of 100 stand still for a tick on any map, because a first order is late. Without this, here too
       seed: map === 119 ? 1 : 0,
     }))
   ),

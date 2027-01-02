@@ -29,6 +29,8 @@ test('each map has its name, its seats and a picture', { skip }, async () => {
     134: 'Demo',
   }))
     assert.equal(maps.find(({ map }) => map === Number(number))!.name, title)
+  // That number can be a mission of a mod
+  assert.equal(game.levelTitle(101), '')
   assert.equal(drawMap(game, { read: () => undefined }, 133), undefined)
   // Nothing else, or the page would load all the lands for its small pictures
   await files.load('maps')
@@ -54,6 +56,7 @@ test('names stand where the original has them, and cheats and saves rest', { ski
   assert.ok(globals.session_flags & CHEATS_ON)
   game.milliseconds = 5000
   startMap(game, { map: 80, seat: 0, names: ['Zoë Čapek', 'Борис, the 15th of his name'] })
+  assert.equal(game.levelTitle(101), 'Angels')
   const names = (at: number, size: number) => [0, 1, 2].map(tribe => game.words(at + tribe * size))
   const wanted = ['Zoë Capek', '?????, the 15th', 'Chumara']
   assert.deepEqual(names(state.tribe_names, 34), wanted)
