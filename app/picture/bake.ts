@@ -130,6 +130,9 @@ interface Kept {
 /** So many cells are kept, the oldest go first. Each takes 6 KB. */
 const KEPT = 2048
 
+/** All that the picture of a cell is made from, without footprints. */
+export type Given = Painter['given']
+
 export class Painter {
   /** Pixels along each side of a cell now. */
   side = FINE
@@ -181,7 +184,7 @@ export class Painter {
   protected heights: Uint8Array = new Uint8Array()
   protected slopes: Uint8Array = new Uint8Array()
   protected fades: Uint8Array = new Uint8Array()
-  protected detail: Int8Array = new Int8Array()
+  detail: Int8Array = new Int8Array()
   protected pixels = new Uint32Array()
   /** The landscape is a desert. */
   isDesert = false
@@ -293,6 +296,43 @@ export class Painter {
   addAll(): void {
     this.kept.clear()
     for (let i = 0; i < CELLS; i++) this.add(i)
+  }
+  /** All cells wait: it is another land. */
+  get isNew(): boolean {
+    return this.count === CELLS
+  }
+
+  /** Others paint all cells that wait now, but not their footprints. So those with some go on waiting. */
+  leave(): void {
+    this.waiting.fill(0)
+    this.trodden.clear()
+    this.count = 0
+    this.footprints?.onPixels.forEach((marks, cell) => void (marks && this.add(cell)))
+  }
+
+  /** For a painter in another thread, see `from`. */
+  get given() {
+    const { side, isFlat, isDesert, rows, darkness, cliffs, seen, away } = this
+    // Files are parts of larger ones, and all of that would be sent
+    const [heights, slopes, fades] = [this.heights, this.slopes, this.fades].map(one => one.slice())
+    const [detail, pixels] = [this.detail.slice(), this.pixels]
+    const own = { heights: heights!, slopes: slopes!, fades: fades!, detail, pixels }
+    return {
+      side,
+      isFlat,
+      isDesert,
+      rows,
+      darkness,
+      cliffs,
+      seen,
+      away: Float32Array.from(away),
+      ...own,
+    }
+  }
+
+  /** Paints as the one does that this comes from. */
+  static from(given: Given): Painter {
+    return Object.assign(new Painter(), given)
   }
 
   /** Choose the oldest cells first. Within this picture put neighbours together for a single upload. */
@@ -991,3 +1031,7 @@ export const sideOf = ({ globals }: Game) => (globals.level_flags_2 & FINE_LAND 
 
 /** The next cell to the right (1) or left (-1), around the world. */
 export const beside = (cell: number, way: number) => (cell & -MAP) | ((cell + way) & (MAP - 1))
+
+/** The cell at a column and a row, around the world. */
+export const cellAt = (column: number, row: number) =>
+  (row & (MAP - 1)) * MAP + (column & (MAP - 1))

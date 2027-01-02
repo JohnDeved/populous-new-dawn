@@ -8,6 +8,7 @@ import { offsets } from '../../../bridge/game.ts'
 import { int, uniform, uniformArray, vec4 } from 'three/tsl'
 import { type Node, Vector4 } from 'three/webgpu'
 import type { Moment } from '../../parts.ts'
+import { cellAt } from '../bake.ts'
 import { MAP, VAULT } from '../ground.ts'
 import { shortest } from '../objects.ts'
 import { beforeMarks } from '../planet.ts'
@@ -376,15 +377,19 @@ export class Digs {
       const now = Math.max(Math.ceil(hole.fresh * STAGES), 0)
       if (now !== hole.shown) {
         hole.shown = now
-        const reach = Math.ceil((hole.wide * (OUTER + BENT)) / 512) + 1
-        const [column, row] = [hole.x >> 9, hole.y >> 9]
-        for (let y = -reach; y <= reach; y++)
-          for (let x = -reach; x <= reach; x++)
-            this.materials.add(((row + y) & (MAP - 1)) * MAP + ((column + x) & (MAP - 1)))
+        this.paint(hole)
       }
       if (!now) holes.delete(place)
     }
     any.value = Number(holes.size > 0)
+  }
+
+  /** The ground around it is to be painted once more. */
+  paint({ x, y, wide }: Hole): void {
+    const reach = Math.ceil((wide * (OUTER + BENT)) / 512) + 1
+    for (let down = -reach; down <= reach; down++)
+      for (let right = -reach; right <= reach; right++)
+        this.materials.add(cellAt((x >> 9) + right, (y >> 9) + down))
   }
 
   /** How broken the ground is at a place of the map, 0 to 1. `wander` bends its border, -0.5 to 0.5. */
@@ -526,7 +531,7 @@ export class Digs {
     if (large < 0.03) return
     const cell = ((mover.y >> 9) & (MAP - 1)) * MAP + ((mover.x >> 9) & (MAP - 1))
     const [red, green, blue] = [0, 1, 2].map(k => {
-      const own = materials.mean[3 * cell + k]!
+      const own = materials.making.mean[3 * cell + k]!
       return (
         ((mover.isStone && !mover.rises ? own : own * OWN + FRESH[k]! * (1 - OWN)) / 255) * DARKER
       )

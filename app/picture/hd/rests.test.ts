@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { Rests } from './rests.ts'
 
 /** Two seconds of pictures on a screen of this rate, one letter for what each of them has. */
-function picturesOf(rate: number, holds = (_: number) => true): string[] {
+function picturesOf(rate: number, holds: (i: number) => boolean = () => true): string[] {
   const rests = new Rests()
   return Array.from({ length: 2 * rate }, (_, i) => {
     // No screen is exact

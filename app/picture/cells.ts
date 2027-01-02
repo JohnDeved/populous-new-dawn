@@ -5,6 +5,7 @@ import {
   RepeatWrapping,
   type WebGPURenderer,
 } from 'three/webgpu'
+import { halve } from './copies.ts'
 import { FLAT_READS } from './crisp.ts'
 import { MAP } from './ground.ts'
 
@@ -33,12 +34,14 @@ export class CellTexture {
   /** Bytes of a texel: 4 for colours, 1 for a number. */
   private readonly channels: 1 | 4
   /** With smaller copies, down to one texel for each cell: 1 for none. */
-  private readonly levels: number
+  readonly levels: number
+  private readonly side: number
 
   /** `side`: texels along each side of a cell. */
   constructor(renderer: WebGPURenderer, side: number, channels: 1 | 4, copies: boolean) {
     this.backend = renderer.backend as Backend
     this.channels = channels
+    this.side = side
     this.levels = copies ? Math.log2(side) + 1 : 1
     const { texture, levels } = this
     const { device, gl, state } = this.backend
@@ -90,6 +93,17 @@ export class CellTexture {
     }
   }
 
+  /** A whole row of cells with its copies, as `allSizes` has them. */
+  put(row: number, all: Uint8Array<ArrayBuffer>): void {
+    const { side, levels, channels } = this
+    for (let level = 0, at = 0; level < levels; level++) {
+      const [wide, high] = [(MAP * side) >> level, side >> level]
+      const end = at + wide * high * channels
+      this.send(level, 0, row * high, wide, high, all.subarray(at, end))
+      at = end
+    }
+  }
+
   private send(
     level: number,
     x: number,
@@ -117,20 +131,5 @@ export class CellTexture {
     const format = channels === 4 ? gl!.RGBA : gl!.RED
     gl!.texSubImage2D(on, level, x, y, width, height, format, gl!.UNSIGNED_BYTE, bytes)
     state!.unbindTexture()
-  }
-}
-
-/** Of each four texels remains their mean, at the front of the same bytes. */
-function halve(bytes: Uint8Array, width: number, height: number, channels: number): void {
-  const row = width * channels
-  let to = 0
-  for (let y = 0; y < height; y += 2) {
-    for (let x = 0; x < row; x += 2 * channels) {
-      for (let c = 0; c < channels; c++) {
-        const at = y * row + x + c
-        const sum = bytes[at]! + bytes[at + channels]! + bytes[at + row]!
-        bytes[to++] = (sum + bytes[at + row + channels]! + 2) >> 2
-      }
-    }
   }
 }

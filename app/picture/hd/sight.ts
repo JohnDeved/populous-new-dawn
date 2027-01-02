@@ -23,7 +23,8 @@ import {
 import type { Node } from 'three/webgpu'
 import { unwrap } from '../ball.ts'
 import { EYE, ramp, type View } from '../view.ts'
-import { BOUNDS, type Clouds, LARGE, type Level, LEVELS, ROUGH, SMOOTH } from './clouds.ts'
+import { BOUNDS, type Clouds, LARGE, type Level, ROUGH, SMOOTH } from './clouds.ts'
+import { LEVELS } from './heaps.ts'
 import type { Air } from './moods.ts'
 import type { Region } from './region.ts'
 

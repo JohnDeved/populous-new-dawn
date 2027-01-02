@@ -41,7 +41,7 @@ export class Tiles {
   /** Pixels along each side of a cell. */
   readonly side: number
   private readonly pixels: boolean
-  private readonly map: CellTexture
+  readonly map: CellTexture
 
   /** `asPixels`: every texel is a clean square. */
   constructor(renderer: WebGPURenderer, painter: Painter, asPixels: boolean) {

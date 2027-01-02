@@ -51,17 +51,19 @@ After each step: pictures, the price, and the owner looks.
 | `daytime.ts` | the light and the sky of each hour, and the hour at which a mission begins |
 | `region.ts` | the circle of land that is seen, and where the ball of the world ends in the picture |
 | `sun.ts` | the two maps of shadows, a sharp and a soft one |
-| `corners.ts`, `reliefs.ts` | worked out once for each mission, in the thread of `finer-worker.ts`: normals and openness of each corner of the models, and the relief of their tiles |
+| `corners.ts`, `reliefs.ts` | worked out once for each mission, each in a thread of `finer-worker.ts`: normals and openness of each corner of the models, and the relief of their tiles |
 | `depth.ts` | both on the card, and how a shader asks for them |
 | `effects.ts` | the kinds of lights, and which pictures of the original shine. All looks load it: it is a table |
 | `lamps.ts` | the map of lights; sparkles close to each other are one steady light |
 | `hues.ts` | what colours a sky has, and for which time of the day that of the original is painted |
-| `clouds.ts` | the clouds as a field in space, and their shadows |
+| `clouds.ts`, `heaps.ts` | the clouds as a field in space, and their shadows; the two pictures of it, painted by code |
 | `sight.ts` | the way of a look through that field |
 | `flock.ts` | the clouds in the picture, before or behind what stands there |
 | `heaven.ts` | the sky: colours, stars, sun |
 | `rays.ts` | light in the air |
-| `ground.ts` | what the ground is made of, its relief, and how each kind takes the light |
+| `ground.ts`, `making.ts` | the relief of the ground, and how each kind takes the light; what each cell is made of |
+| `painters.ts`, `rows.ts` | a whole new land, painted by up to four other threads |
+| `pictures.ts` | pictures that are the same in all missions, painted once in a thread of their own: details of the ground, clouds, small waves, the moon |
 | `details.ts` | the small repeating pictures of it: ripples, soil, crust and glitter |
 | `patches.ts` | the soft noise that moves a border between two kinds of ground |
 | `walls.ts` | the painted land on cliffs, without stretching |
@@ -69,7 +71,7 @@ After each step: pictures, the price, and the owner looks.
 | `trails.ts` | where people have just been, for the grass |
 | `forces.ts` | blasts, shots and storms that bend grass and leaves |
 | `shore.ts` | how far each corner of the map is from the shore |
-| `water.ts` | the sea and the waves at the shore |
+| `water.ts`, `waves.ts` | the sea and the waves at the shore; the picture of the small waves |
 | `wakes.ts` | foam behind boats, rings around swimmers and splashes |
 | `weather.ts` | the weather as a few numbers that change softly |
 | `mist.ts`, `unseen.ts` | the mist on land that nobody has seen, and how it opens. Only in missions 9 and 18 |
@@ -270,6 +272,8 @@ The exact look costs 0.35 there, and 0.5 with the globe. While the camera moves 
 **Long shaders** are slow on such cards for every pixel, also for those that skip most of it. So land where no water can come to has a shader without water (`land.ts`), and the last step has three (`film.ts`): for the rows with far things, for those below, and over both for the pixels that mirror. Together that saves 0.5 ms of 8 on the M1 Pro. Each of the three comes in three lengths: without stars, hot air over the ground and rays, with rays, and with all. The processor knows what a picture can have, and takes the shortest that fits. With another world resolution than 100 % they paint a picture of their own, which is enlarged or shrunk after that. A desert has a shader without snow for the same reason, which is 2 % of the picture on an M5. Checks that skip work in a long shader did not make it faster there, only leaving the code out did.
 
 **No picture much slower than the one before:** one that takes longer than 8.3 ms comes late, also if the next one is quick. So while the camera stands the clouds are not drawn whole in every second picture, but a quarter of them in each, from above to below, and the map of shadows and the rays of the sun take turns. While lightning flashes all of them are drawn.
+
+**A mission begins after 0.9 seconds** on an Apple M5, where it took 1.9, and nearly as soon as in the usual look (0.75). The land has 16,384 cells, and in the first picture one flies over nearly all of them. Painting them took the page 0.7 seconds. Now up to four other threads do that, and one each paints the pictures of clouds, waves and ground and works out the form and the relief of the models. Meanwhile the page builds the shaders. `Hd.others` holds what is still on its way, and no picture comes before it is there. These threads know nothing of footprints, swamps and fresh earth, so the page paints such cells once more. If a thread fails the page paints all of it, as before.
 
 **No more often than a usual screen has it** (`rests.ts`): what is slow changes slowly, so a fast screen gets it about 60 times a second, and the pictures between are quicker. These are the map of shadows, the rays, the lamps, the trails in the grass, the sky, and while the camera stands the clouds. The maps of shadows and lamps lie fixed on the land. So they also stay while the camera moves, until it has gone a fiftieth of what they show (`LEAVES`). What the disc of the sun sees of the clouds stays in the same way, and only the rays themselves go with each picture. Without a frame limit that is a third more pictures on an Apple M5 at 1920 x 1080: 567 a second in place of 429 while the camera stands, and 406 in place of 304 while it turns.
 

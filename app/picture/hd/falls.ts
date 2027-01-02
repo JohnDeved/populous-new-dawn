@@ -48,7 +48,7 @@ import {
 import type { HdLevel, Screen } from '../../parts.ts'
 import { SHOWN, type Stage } from '../stage.ts'
 import { EYE } from '../view.ts'
-import { SPAN } from './clouds.ts'
+import { SPAN } from './heaps.ts'
 import type { Air } from './moods.ts'
 import type { Weather } from './weather.ts'
 import { WAY, type Wind } from './wind.ts'

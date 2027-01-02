@@ -53,6 +53,7 @@ import { brightness, type Hues, ROWS } from './hues.ts'
 import { compile, covering, STARLESS } from './light.ts'
 import { type Air, PLAIN } from './moods.ts'
 import { FACE, faceOfMoon } from './moon.ts'
+import type { Pictures } from './pictures-worker.ts'
 import type { Region } from './region.ts'
 import { Stars } from './stars.ts'
 
@@ -442,6 +443,11 @@ export class Heaven {
     return dull < 1 && this.darkest * bright < 1.1 * DARK[1]
   }
 
+  fill({ face }: Pictures): void {
+    this.face.image.data = face
+    this.face.needsUpdate = true
+  }
+
   dispose(): void {
     this.target.dispose()
     this.rows.dispose()
@@ -517,7 +523,10 @@ export class Heaven {
   draw(camera: OrthographicCamera, counts: boolean): void {
     const { renderer, target, used, from, shown } = this
     if (counts) this.age++
-    if (this.age >= this.own.rests[this.stands ? 1 : 0] && this.out.value < 1) {
+    // It reaches a little beyond what is seen, and the camera can turn farther than that at once
+    const isBeside = Math.abs(from.value.x - this.first) * from.value.y > BESIDE
+    const isDue = isBeside || this.age >= this.own.rests[this.stands ? 1 : 0]
+    if (isDue && this.out.value < 1) {
       this.age = 0
       target.scissorTest = true
       target.scissor.copy(used)

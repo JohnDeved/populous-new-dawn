@@ -58,6 +58,8 @@ import { huesOf } from './hues.ts'
 import { Mirror } from './mirror.ts'
 import { Mist } from './mist.ts'
 import { Air, PLAIN } from './moods.ts'
+import { Painters } from './painters.ts'
+import { pictures } from './pictures.ts'
 import { Rays } from './rays.ts'
 import { type Land, Region } from './region.ts'
 import { Rests } from './rests.ts'
@@ -70,7 +72,8 @@ import { Weather } from './weather.ts'
 import { weatheredRoof } from './wet.ts'
 import { Wind } from './wind.ts'
 
-export { detailsFile } from './ground.ts'
+export { rowsFile } from './painters.ts'
+export { picturesFile } from './pictures.ts'
 
 /** What each level leaves out. */
 const LEVELS = {
@@ -214,6 +217,9 @@ export class Hd {
   private readonly heaven: Heaven
   /** What the ground is made of, and what grows on it. */
   readonly materials: Materials
+  readonly painters: Painters
+  /** What other threads make for a mission. No picture comes before it is there. */
+  readonly others: Promise<void>[] = []
   readonly digs: Digs
   readonly view: Stage['view']
   private readonly grass: Grass | undefined
@@ -264,9 +270,11 @@ export class Hd {
     if (level !== 'low') this.wakes = new Wakes(stage, this.water, this.air)
     this.lamps = new Lamps(renderer, own.lamps, this.clouds.sunlit)
     this.materials = new Materials(stage, this.air)
+    this.painters = new Painters(this.materials, error => game.complain(error, '2D-HD'))
     this.water.materials = this.materials
     this.view = stage.view
-    this.digs = this.materials.digs = new Digs(stage, this.air, this.materials, this.smoke)
+    this.digs = new Digs(stage, this.air, this.materials, this.smoke)
+    this.materials.digs = this.materials.making.digs = this.digs
     this.water.light = this.light
     this.materials.weather = this.weather
     this.materials.gust = place => this.wind.gust(place).div(this.wind.strength.max(0.1))
@@ -277,6 +285,15 @@ export class Hd {
       const { air, materials, trails, forces } = this
       this.grass = new Grass(stage, this, air, materials, trails, forces, own.grass)
     }
+    const { clouds, heaven, water, materials } = this
+    this.others.push(
+      pictures().then(
+        painted => {
+          for (const one of [clouds, heaven, water, materials]) one.fill(painted)
+        },
+        (error: unknown) => game.complain(error, '2D-HD')
+      )
+    )
     this.normal = game.view('view_settings', game.engine.address('vconfig_dat_mem'))
     this.air.show(PLAIN)
   }
@@ -331,6 +348,7 @@ export class Hd {
     this.heaven.dispose()
     this.water.dispose()
     this.wakes?.dispose()
+    this.painters.stop()
     this.materials.dispose()
     this.grass?.dispose()
     this.trails?.dispose()
@@ -479,7 +497,6 @@ export class Hd {
 
   /** Builds the shaders of all but the world, which the scene of the world does. */
   async prepare(): Promise<void> {
-    await this.materials.ready
     await this.trails?.prepare(this.camera)
     await this.forces?.prepare(this.camera)
     await this.shadow.prepare(this.camera)
