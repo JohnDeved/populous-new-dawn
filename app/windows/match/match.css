@@ -786,7 +786,8 @@
         opacity: 1;
       }
       > :nth-child(2) {
-        min-width: 3ch;
+        /* 6 of a digit, and not ch, which is that of another font where a browser refuses ours */
+        min-width: calc(18 * var(--u));
         text-align: left;
       }
     }

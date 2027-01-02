@@ -24,7 +24,8 @@ ${FIELDS}.game-hidden:is(input) { font-size: 60% !important }
 ${FIELDS}.game-hidden::placeholder { color: transparent !important }
 ${FIELDS}.game-hidden::selection { background: transparent; color: transparent }`
 
-const all = new Map<Field, { over: HTMLElement; was: string }>()
+/** `isNew`: in this picture. */
+const all = new Map<Field, { over: HTMLElement; was: string; isNew: boolean }>()
 /** Height of a line in the font of this style, or nothing if it is none of ours. */
 let lineOf: (style: CSSStyleDeclaration) => number | undefined
 /** New fields in here get their letters. */
@@ -38,9 +39,9 @@ export function findFields(place: Element, line: typeof lineOf): void {
     over.ariaHidden = 'true'
     over.append(document.createElement('div'))
     field.classList.add('game-hidden')
-    all.set(field, { over, was: '' })
+    all.set(field, { over, was: '', isNew: false })
     field.after(over)
-    field.addEventListener('click', event => pointAt(field, over, event as MouseEvent))
+    if (!(field instanceof HTMLSelectElement)) hearMouse(field, over)
   }
 }
 
@@ -57,15 +58,16 @@ function follow() {
     field.classList.add('game-hidden')
     const state = stateOf(field)
     const now = JSON.stringify(state)
-    if (now === one.was) reach(one.over)
-    else paint(field, one.over, state)
+    if (now !== one.was) paint(field, one.over, state)
+    else if (one.isNew) reach(one.over)
+    one.isNew = now !== one.was
     one.was = now
   }
   if (all.size) requestAnimationFrame(follow)
 }
 function stateOf(field: Field) {
   const { offsetLeft: x, offsetTop: y, offsetWidth: width, offsetHeight: height } = field
-  const place = { x, y, width, height, top: field.scrollTop }
+  const place = { x, y, width, height }
   if (field instanceof HTMLSelectElement)
     return { ...place, words: field.selectedOptions[0]?.label ?? '', isEmpty: false }
   const { value, placeholder, selectionStart, selectionEnd } = field
@@ -78,7 +80,7 @@ function stateOf(field: Field) {
   }
 }
 function paint(field: Field, over: HTMLElement, state: ReturnType<typeof stateOf>) {
-  const { x, y, width, height, top, words, isEmpty } = state
+  const { x, y, width, height, words, isEmpty } = state
   const { from, to } = { from: undefined, to: undefined, ...state } as {
     from?: number
     to?: number
@@ -124,23 +126,92 @@ function paint(field: Field, over: HTMLElement, state: ReturnType<typeof stateOf
     row.append(words.slice(0, from), mark, cursor, words.slice(to))
   }
   inner.replaceChildren(row)
-  over.scrollTop = top
 }
 /** The cursor stays in sight. A picture later, because by then the letters are there. */
 function reach(over: HTMLElement) {
-  if (over.classList.contains('lines')) return
-  const cursor = over.querySelector<HTMLElement>(CURSOR)
-  const { paddingLeft, paddingRight } = over.style
-  const room = over.clientWidth - parseFloat(paddingLeft || '0') - parseFloat(paddingRight || '0')
-  const at = cursor?.offsetLeft ?? 0
-  const now = over.scrollLeft
-  const wanted = cursor ? Math.min(Math.max(now, at + 1 - room), at) : 0
-  if (Math.abs(wanted - now) > 0.5) over.scrollLeft = wanted
+  const cursor = over.querySelector(CURSOR)
+  const sides = getComputedStyle(over)
+  const [box, around] = [cursor, over].map(one => one?.getBoundingClientRect())
+  const inside = (edge: 'Left' | 'Right' | 'Top' | 'Bottom') =>
+    parseFloat(sides[`padding${edge}`]) + parseFloat(sides[`border${edge}Width`])
+  if (!box) return over.classList.contains('lines') ? undefined : void (over.scrollLeft = 0)
+  if (over.classList.contains('lines')) {
+    // It has no height, and stands on its line
+    const high = parseFloat(sides.lineHeight) || 0
+    const above = box.bottom - high - (around!.top + inside('Top'))
+    const below = box.bottom + high / 3 - (around!.bottom - inside('Bottom'))
+    over.scrollTop += Math.min(above, 0) + Math.max(below, 0)
+  } else {
+    const before = box.left - (around!.left + inside('Left'))
+    const behind = box.left + 1 - (around!.right - inside('Right'))
+    over.scrollLeft += Math.min(before, 0) + Math.max(behind, 0)
+  }
 }
-/** The cursor goes to the letter under the pointer: the browser has counted by letters of its own. */
-function pointAt(field: Field, over: HTMLElement, { clientX: x, clientY: y }: MouseEvent) {
-  if (field instanceof HTMLSelectElement || !field.value) return
-  if (field.selectionStart !== field.selectionEnd) return
+
+/** From where to where the word goes that has this letter, as a double click takes it. */
+export function wordAround(text: string, at: number): [from: number, to: number] {
+  for (const { index, 0: word } of text.matchAll(
+    /[\p{L}\p{M}\p{N}_]+|\s+|[^\p{L}\p{M}\p{N}_\s]+/gu
+  ))
+    if (at < index + word.length || index + word.length === text.length)
+      return [index, index + word.length]
+  return [0, 0]
+}
+/**
+ * A click, a mark by the mouse and the wheel. The browser would count by its own letters, which lie elsewhere. A finger
+ * only sets the cursor: for all else the system has its own ways.
+ */
+function hearMouse(field: HTMLInputElement | HTMLTextAreaElement, over: HTMLElement) {
+  let isMouse = true
+  /** What stays marked while the other end moves. */
+  let held: [from: number, to: number] = [0, 0]
+  const mark = (from: number, to: number) => {
+    const [first, last] = [Math.min(from, held[0]), Math.max(to, held[1])]
+    field.setSelectionRange(first, last, from < held[0] ? 'backward' : 'forward')
+  }
+  const placeAt = ({ clientX, clientY }: MouseEvent) => spotAt(over, clientX, clientY)
+  const pull = (event: MouseEvent) => {
+    const { place } = placeAt(event)
+    mark(place, place)
+  }
+  field.addEventListener('pointerdown', event => {
+    isMouse = (event as PointerEvent).pointerType !== 'touch'
+  })
+  field.addEventListener('mousedown', given => {
+    const event = given as MouseEvent
+    if (!isMouse || event.button || field.disabled) return
+    event.preventDefault()
+    field.focus()
+    if (!field.value) return
+    const { place, letter } = placeAt(event)
+    if (event.detail > 2) held = [0, field.value.length]
+    // On the second half of a space it is the word behind it
+    else if (event.detail === 2)
+      held = wordAround(field.value, field.value[letter]?.trim() ? letter : place)
+    else if (!event.shiftKey) held = [place, place]
+    else {
+      const isBack = field.selectionDirection === 'backward'
+      const end = (isBack ? field.selectionEnd : field.selectionStart) ?? 0
+      held = [end, end]
+      return mark(place, place)
+    }
+    mark(...held)
+    addEventListener('mousemove', pull)
+    addEventListener('mouseup', () => removeEventListener('mousemove', pull), { once: true })
+  })
+  field.addEventListener('click', event => {
+    if (isMouse || !field.value || field.selectionStart !== field.selectionEnd) return
+    const { place } = placeAt(event as MouseEvent)
+    field.setSelectionRange(place, place)
+  })
+  field.addEventListener('wheel', event => {
+    const { deltaY, deltaMode } = event as WheelEvent
+    over.scrollTop += deltaMode ? 16 * deltaY : deltaY
+  })
+}
+const middle = ({ left, right }: DOMRect) => (left + right) / 2
+/** The letter at this point of the screen, and the place before or behind it that is nearer. */
+function spotAt(over: HTMLElement, x: number, y: number): { letter: number; place: number } {
   const spots: { box: DOMRect; at: number }[] = []
   let at = 0
   const range = document.createRange()
@@ -160,11 +231,10 @@ function pointAt(field: Field, over: HTMLElement, { clientX: x, clientY: y }: Mo
   const high = parseFloat(getComputedStyle(over).lineHeight) / 2 || 10
   // A letter has no height, and stands on its line
   const line = spots.filter(({ box }) => Math.abs(box.bottom - high / 2 - y) <= high)
-  const near = (line.length ? line : spots).toSorted(
-    (a, b) =>
-      Math.abs((a.box.left + a.box.right) / 2 - x) - Math.abs((b.box.left + b.box.right) / 2 - x)
-  )[0]
-  if (!near) return
-  const place = near.at + Number(x > (near.box.left + near.box.right) / 2)
-  field.setSelectionRange(place, place)
+  const [near] = (line.length ? line : spots).toSorted(
+    (a, b) => Math.abs(middle(a.box) - x) - Math.abs(middle(b.box) - x)
+  )
+  return near
+    ? { letter: near.at, place: near.at + Number(x > middle(near.box)) }
+    : { letter: 0, place: 0 }
 }

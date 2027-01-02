@@ -32,6 +32,8 @@ let watcher: MutationObserver | undefined
 
 /** A height of a font, as browsers round it. */
 const whole = (height: number) => `round(${height.toFixed(4)}em, 1px)`
+/** A space is less than ours by this, or a line that just fits would break for a rounding. */
+const SPARE = 0.01
 /** Variable with the fonts that a style wants. */
 const WANTED = '--game-fonts'
 const em = (pixels: number) => `${+(pixels / EM).toFixed(5)}em`
@@ -143,10 +145,7 @@ function tint() {
       const [, fonts] =
         /font(?:-family)?:[^;]*?(['"]?Populous[^;!]*)/.exec(style?.cssText ?? '') ?? []
       if (fonts) style.setProperty(WANTED, fonts)
-      // A font with a size that is counted does not say that it takes the palette back
-      const isAnew = fonts && style.getPropertyValue('font')
-      const chosen =
-        style?.getPropertyValue('font-palette').replace('--', '') || (isAnew && 'normal')
+      const chosen = style?.getPropertyValue('font-palette').replace('--', '')
       for (const { key } of chosen ? faces.values() : []) {
         const sheet = variable(key, chosen === 'normal' ? 'plain' : `${chosen}`)
         style.setProperty(`--${key}`, chosen === 'inherit' ? 'inherit' : `var(${sheet})`)
@@ -154,7 +153,12 @@ function tint() {
       if (cssRules?.length) visit(cssRules)
     }
   }
-  for (const sheet of document.styleSheets) visit(sheet.cssRules)
+  for (const sheet of document.styleSheets)
+    try {
+      visit(sheet.cssRules)
+    } catch {
+      // One of another host, by an add-on. Nobody may read it, and none of ours is in there
+    }
 }
 
 /** All elements in here with text in them. */
@@ -235,7 +239,7 @@ function draw(places: ReadonlySet<Element>) {
       const ours = `${whole(face.up)} - ${whole(face.down)}`
       const theirs = `${whole(above)} - ${whole(below)}`
       own.style.setProperty('--down', `calc((${ours} - (${theirs})) / 2)`)
-      own.style.wordSpacing = `${(face.widths[0]! - space).toFixed(4)}em`
+      own.style.wordSpacing = `${(face.widths[0]! - space - SPARE).toFixed(4)}em`
       own.replaceChildren(...lettersOf(words, face, fits))
     }
     if (own.previousSibling !== texts.at(-1)) texts.at(-1)!.after(own)
@@ -253,13 +257,16 @@ function widthAround(place: Element): number {
 
 /** A line can end in spaces, at a mark that nobody sees, and behind a hyphen. */
 const MAY_END = '\u200b'
-function lettersOf(words: string, face: Face, fits: number): (Node | string)[] {
-  const hidden = document.createElement(WORDS)
-  hidden.textContent = words
-  const parts = words
+/** Words, and what lies between them. */
+export const partsOf = (words: string): string[] =>
+  words
     .replaceAll(/-(?=[^\s-])/g, `-${MAY_END}`)
     .split(/([^\S\xa0]+|\u200b)/)
     .filter(Boolean)
+function lettersOf(words: string, face: Face, fits: number): (Node | string)[] {
+  const hidden = document.createElement(WORDS)
+  hidden.textContent = words
+  const parts = partsOf(words)
   return [
     hidden,
     ...parts.map(part => {
