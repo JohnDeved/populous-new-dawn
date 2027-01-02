@@ -42,7 +42,10 @@ export function dressMenu({ letters, shadows, wall }: MenuArt): Dress {
     const own = letters[state as keyof typeof FONTS]
     const face = new FontFace(name, fontOf(name, own))
     document.fonts.add(face)
-    void face.loaded.then(() => (isUsed(name) ? undefined : drawLetters({ [name]: own })))
+    // Refused or not used: then they are drawn, as in art.ts
+    face.loaded
+      .catch(error => console.error('The letters:', error))
+      .then(() => (isUsed(name) ? undefined : drawLetters({ [name]: own })))
   }
   return {
     shadows: shadows.map(canvasOf),
