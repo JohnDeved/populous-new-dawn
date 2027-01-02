@@ -14,6 +14,8 @@ const [KIND, DOES, X, Y] = [0x2a, 0x2c, 0x3d, 0x3f]
 const PERSON = 1
 /** So far he may be drawn from where he was: the time of a track has steps, and the way to the server hangs on it. */
 const NEAR = 6
+/** After a way to the middle of it nobody knows who was still gliding. 512 is a cell. */
+const STILL_GLIDES = 40
 
 /** Everybody, and where he is drawn. */
 function pictureOf({
@@ -32,11 +34,11 @@ function pictureOf({
 }
 type Picture = ReturnType<typeof pictureOf>
 const short = (way: number) => ((Math.round(way) + 0x8000) & 0xffff) - 0x8000
-const isSame = (a: Picture, b: Picture) =>
+const isSame = (a: Picture, b: Picture, near = NEAR) =>
   a.size === b.size &&
   [...a].every(([id, [what, x, y]]) => {
     const other = b.get(id)
-    return other?.[0] === what && Math.hypot(short(x - other[1]), short(y - other[2])) < NEAR
+    return other?.[0] === what && Math.hypot(short(x - other[1]), short(y - other[2])) < near
   })
 
 /** All pictures of a page. */
@@ -85,22 +87,67 @@ for (const plan of PLANS)
       parts.push(...match.track!.take())
       assert.ok(parts.length > 2 && parts.every(part => part.length <= 1900))
       const game = await booted(plan.map)
-      const again = new Again(game, match.plan, came, parts)
+      const again = new Again(game, match.plan, came, parts, match.closed)
       stage(game, plan)
       const shown = film(again.match)
-      again.to(Infinity)
+      // Without a stop: a part that goes on where the last one ends begins nothing anew
+      const begin = again['begin']
+      again['begin'] = () => assert.fail('It begins anew')
+      assert.ok(again.play())
       assert.deepEqual(
         shown.map(({ turn }) => turn),
         seen.map(({ turn }) => turn)
       )
-      assert.equal(again.turns.length, seen.length)
+      assert.equal(again.pages.length, 1)
+      assert.equal(again.pages[0]!.turns.length, seen.length)
       const wrong = seen.filter(({ picture }, i) => !isSame(picture, shown[i]!.picture)).length
       assert.ok(
         wrong < seen.length / 20,
         `${wrong} of ${seen.length} pictures of ${match.plan.seat}`
       )
+      // Back and forward in it
+      again['begin'] = begin
+      const begun = again.pages[0]!.turns[0]![1]
+      const ways = [300, 620, 45, 210, 500, 505, 660, 130, 400, 90]
+      for (const turn of ways) {
+        const part = again.show(begun + turn + 0.5, () => {})
+        assert.ok(part !== undefined && part >= 0 && part <= 1)
+        assert.ok(Math.abs(again.match.turn - begun - turn) < 45, `${again.match.turn}: ${turn}`)
+        const now = pictureOf(game)
+        const same = seen.filter(one => one.turn === again.match.turn)
+        assert.ok(
+          same.some(({ picture }) => isSame(picture, now, STILL_GLIDES)),
+          `${turn}`
+        )
+      }
       // And it is not simply the match without any mistake
       if (match.plan.seat) assert.ok(match.log.seen.corrected > 5)
+      if (plan.troubles) continue
+      // One part has not come to the server, a long one. It goes on with the next one
+      again.match.end()
+      const begins = parts.map(part => readPart(part)!.turn)
+      const longs = begins.map((turn, i) => (i ? (begins[i + 1] ?? turn) - turn : 0))
+      const gone = longs.indexOf(Math.max(...longs))
+      const less = new Again(game, match.plan, came, parts.toSpliced(gone, 1), match.closed)
+      const rest = film(less.match)
+      assert.ok(less.play())
+      assert.ok(rest.length < seen.length - 50)
+      // For three seconds nobody knows who was still gliding
+      const [from, to] = [begins[gone]!, begins[gone + 1]!]
+      const late = seen.filter(({ turn }) => turn > to + 36).length
+      const now = rest.slice(-late)
+      const off = seen
+        .slice(-late)
+        .filter(({ picture }, i) => !isSame(picture, now[i]!.picture)).length
+      assert.ok(late > 50)
+      assert.ok(off < 4, `${off} without a part`)
+      // While nobody knows what he saw, it shows nothing
+      const shows = (turn: number) => less.show(turn, () => {}) !== undefined
+      assert.deepEqual([from - 30, (from + to) / 2, to + 30].map(shows), [true, false, true])
+      // Somebody else can have made the file. A turn that the match never had would take for ever
+      const far = btoa(String.fromCharCode(0, ...Array(5).fill(255), 1, 0, 0))
+      assert.ok(readPart(far)!.turn > 2 ** 30)
+      assert.equal(new Again(game, match.plan, came, [far], match.closed).pages.length, 0)
     }
   })
 

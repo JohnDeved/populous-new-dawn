@@ -46,6 +46,7 @@ import { createMods, dropMods } from './mods/mods.ts'
 import { createNotes, RESTARTS } from './notes.ts'
 import { addSettings, takeOver } from './own-settings.ts'
 import { knows } from './match/line.ts'
+import { ghostOf } from './match/ghost.ts'
 import { Replay, ROOM } from './match/replay.ts'
 import { createRoom } from './match/room.ts'
 import type { Controls, Moment, Part } from './parts.ts'
@@ -151,7 +152,8 @@ async function start() {
   if (!scene) files.load('core', first && !onMap ? `mission ${first}` : 'menu').catch(() => {})
 
   const folder = new Folder()
-  const game = new Game(await notes.lasting(loadProgram), {
+  const program = await notes.lasting(loadProgram)
+  const game = new Game(program, {
     readFile: path => folder.files.get(path) ?? files.read(path),
     writeFile: folder.write,
     complain,
@@ -339,7 +341,14 @@ async function start() {
     computer: computerOf(picture),
     ...(replay && { now: replay.now, line: replay.line(() => room), isReplay: true }),
   })
-  if (replay) showReplay(replay)
+  if (replay)
+    showReplay(replay, seat => {
+      picture.ghost =
+        seat === undefined
+          ? undefined
+          : ghostOf(program, files, replay.file, seat, () => room.match)
+      return Boolean(picture.ghost)
+    })
   add('room', room)
   failed = room.failed
   add(
