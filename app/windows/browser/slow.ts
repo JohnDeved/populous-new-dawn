@@ -1,15 +1,15 @@
 /**
  * Some browsers run a page without their compiler (JIT): Edge does so on sites that it does not know, if "Enhance your
- * security on the web" is on. The engine of the game is many times slower then, while pictures still come quickly.
+ * security on the web" is on. In Edge 159 a turn of the engine takes 6 times as long then, and drawing a picture 12 times.
  */
 
 /** So many numbers, which are all looked at, and bytes of one. */
 const [NUMBERS, WIDE] = [500_000, 4]
 /**
- * Compiled, our loop takes up to 3 times as long as that of the browser, also without its optimizer. An interpreter needs
- * about ten steps for each number.
+ * Compiled, our loop takes up to 3 times as long as that of the browser, also without its optimizer. In Edge without a
+ * compiler it takes 10 times as long in the first round, in which the memory is new, and then 26 times.
  */
-const LIMIT = 10
+const LIMIT = 5
 /** So long it may be slow, because the computer has much else to do: milliseconds, and how often it runs at least. */
 const [PATIENCE, ROUNDS] = [150, 6]
 /** The clock has steps of a tenth of a millisecond. */

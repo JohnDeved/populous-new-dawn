@@ -34,7 +34,7 @@ function Slow({ name }: Pick<Browser, 'name'>) {
   return (
     <>
       <Text>
-        {`${name === 'Edge' ? 'Edge' : 'Your browser'} runs this page in a slow mode, for more security. The game can stutter, and in a match people can jump.`}
+        {`${name === 'Edge' ? 'Edge' : 'Your browser'} runs this page in a slow mode, for more security. On many computers the game stutters then.`}
       </Text>
       <Text>{name === 'Edge' ? WAY : SLOW_WAY}</Text>
     </>
