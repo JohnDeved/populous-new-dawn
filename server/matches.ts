@@ -2,7 +2,9 @@
  * Who plays, and who has played: asks the records of the match server, see records.ts.
  *
  *   node server/matches.ts              what goes on now, and the last matches
- *                                       `moved`: people who had to be elsewhere, in the worst minute of a player
+ *                                       Of the player who had it worst: `moved` people who had to be elsewhere in a
+ *                                       minute, `stood` the longest time the picture stood, `hole` the longest in
+ *                                       which nothing came to him, in milliseconds
  *   node server/matches.ts days         how many matches, players and minutes on each day, by the clock of Greenwich
  *   node server/matches.ts errors       which errors there were, and on what
  *   node server/matches.ts minutes ID   how each minute was for each player: his line, corrections, his computer
@@ -30,8 +32,10 @@ const WHO = `(SELECT group_concat(${PERSON}, char(10)) FROM people WHERE room = 
 const FIELDS = `map, ${WHO} team IS NOT NULL) AS players, ${WHO} team IS NULL) AS watch`
 const LENGTH = 'round((coalesce(ended, seen) - began) / 60000.0, 1) AS minutes'
 
-/** People who had to be elsewhere, in the worst minute of each match. */
-const MOVED = `SELECT substr(room, 1, 8) AS id, max(json_extract(seen, '$.moved')) AS moved FROM minutes GROUP BY room`
+/** What went wrong in each match, for the player who had it worst. Older matches have only some of it. */
+const WORST = `SELECT substr(room, 1, 8) AS id, max(json_extract(seen, '$.moved')) AS moved,
+  max(json_extract(seen, '$.still[1]')) AS stood,
+  max((SELECT max(value) FROM json_each(seen, '$.quiet'))) AS hole FROM minutes GROUP BY room`
 
 const QUESTIONS: Record<string, [title: string, query: string][]> = {
   now: [
@@ -116,10 +120,10 @@ function tell(asked: string) {
   for (const [title, query] of QUESTIONS[asked] ?? [['', asked]]) {
     const rows = ask(query)
     // By itself, because the table comes with the first minute that somebody sends
-    const moved = asked === 'now' ? ask(MOVED) : []
+    const worst = asked === 'now' ? ask(WORST) : []
     for (const row of rows) {
-      const found = moved.find(({ id }) => id === row.id)
-      if (found) row.moved = found.moved
+      const found = worst.find(({ id }) => id === row.id) ?? {}
+      for (const [name, value] of Object.entries(found)) if (value !== null) row[name] = value
     }
     if (title) console.log(`\n${title}: ${rows.length || 'nobody'}`)
     const named = rows.map(row =>

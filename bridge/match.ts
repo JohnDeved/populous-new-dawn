@@ -416,6 +416,7 @@ export class Match {
       if (!one.old) continue
       Object.assign(one, { old: false, at: now })
       this.tells.send(one.packet)
+      this.log.minute.count('again')
     }
     this.log.hears()
   }
