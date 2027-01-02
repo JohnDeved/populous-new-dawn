@@ -147,6 +147,7 @@ static void remove_trainees(Object &school, PersonModel product) {
 HOOKABLE void step_training_conversion(Object *school) {
   BuildingPart &part = school->as_building;
   const auto product = PersonModel(type_of_building(*school).product);
+  if (has(SessionFlag2::improved)) forget_strangers(*school);
   if (!part.has(BuildingFlag::trains)) return make_room(*school, product);
 
   open_activity_panel(school);

@@ -2,7 +2,7 @@
 import struct
 
 from invented_objects import HELPER, ORDERS, become, begin, order, put_fields, put_global
-from names import address, size
+from names import address, offset, size
 from original import STATE
 from player import BUILDING, PERSON, SCENERY
 
@@ -12,6 +12,7 @@ FINISHED = 8
 ALIVE = 0x20000  # flags2: in the list of a cell
 SHOT = 8
 COMPUTER = 1
+PLAN = 9  # kind of an object
 VAULT, OPEN, SHUT = 18, 153, 155  # the last two are models of a Vault
 SINKS, FOLLOWS_LINK = 5, 6  # states of a building
 EARLY_VISIT = 0x40  # of level_flags_1
@@ -160,6 +161,23 @@ def step_in_each_state(s, house):
     s.memory.become(before)
 
 
+def let_out(s, house, stranger):
+    """Each one inside, the first one, and somebody who is not in it. They stand in this house, in another one or in none."""
+    numbers = [s.o.u16(house + offset('building', 'occupants') + 2 * i) for i in range(6)]
+    people = [s.o.u32(address('object_by_id') + 4 * number) for number in numbers if number]
+    for person in (*people, stranger):
+        s.call('leave_building_slot', house, person)
+        x, y = s.get('object', 'x', person), s.get('object', 'y', person)
+        row = s.row('cells', 'cell', (y >> 9) * 128 + (x >> 9))
+        before = s.memory.look()
+        for where in (house, s.one(s.objects[BUILDING]), s.one(s.objects.get(PLAN, [house])), 0):
+            s.set('cell', 'building', row, s.ident(where) if where else 0)
+            s.call('leave_building', person)
+        s.memory.become(before)
+        s.call('leave_building_slot', 0, person)
+    s.call('leave_building_slot', house, 0)
+
+
 def schools(s):
     begin(s)
     house = s.one(s.objects[BUILDING])
@@ -191,6 +209,7 @@ def schools(s):
     for place in (-1, 0, 1, s.below(9)):
         s.call('building_queue_person', house, place)
     s.call('prune_building_queue', house)
+    let_out(s, house, other)
     if model in SCHOOLS:
         s.call('step_training_conversion', house)
         # Full stores, and once without room for a new person

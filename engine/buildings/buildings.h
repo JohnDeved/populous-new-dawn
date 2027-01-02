@@ -79,8 +79,16 @@ extern "C" {
    * full one. But for a Shaman the first one inside has to leave a full one.
    */
   void enter_building(Object *person, Object *building);
-  /** Let a person out, or the first one inside if none is given. He stays and turns to the place beside the door. */
+  /**
+   * Let a person out, or the first one inside if none is given. He stays where he is and turns to the place beside the
+   * door. The answer is who has come out. With improved gameplay he leaves the one that has him if this one does not.
+   */
   Object *leave_building_slot(Object *building, Object *person);
+  /** Let a person out of the building in his cell, or of the one that has him when there is none. */
+  void leave_building(Object *person);
+  /** What the trainees in a school are worth together, or 0 when that is not enough for one new person. */
+  i32 training_occupant_weight(const Object *school);
+  void reprice_training(Object *school);
 
   // The queue before a school or workshop, queue.cpp
 
@@ -120,6 +128,9 @@ extern "C" {
   i32 collapse_building_faces(Object *object, i8 gains_stage, i8 is_building, u8 stage, const Object *tornado,
                               i8 gently, i32 most, i32 after, i8 for_statue);
 }
+
+/** Take numbers out of a school that belong to nobody inside. An older save can have them, see leave_building_slot. */
+void forget_strangers(Object &school);
 
 /** The point inside the door, where the original does not call building_inside_point. */
 inline MapPoint place_inside(const Object &building) {
