@@ -172,7 +172,7 @@
    ["0x931", "u32", "selected_count"],
    ["0x935", "u32", "converted_count"],
    ["0x939", "u32", "wild_people_being_converted", "Wildmen in state 0x20 that this tribe claimed"],
-   ["0x93d", "u32", "flags", "4 only ghosts selected, 0x20 routes may use vehicles, 0x40 a selected person has or will board a vehicle, 0x80 nearby mode, 0x10000 no reincarnation, 0x20000 beaten by script, 0x40000 won by script, 0x80000 casts without Shaman, 0x200 a ghost has entered a fight (tribe 0 only), 0x80000000 a sermon caught a Blue person (tribe 0 only)"],
+   ["0x93d", "u32", "flags", "4 only ghosts selected, 0x20 routes may use vehicles, 0x40 a selected person has or will board a vehicle, 0x80 nearby mode, 0x10000 no reincarnation, 0x20000 beaten by script, 0x40000 won by script, 0x80000 casts without Shaman, 0x200 a ghost has entered a fight (tribe 0 only), 0x1000 the player has gone to the Shaman by her portrait (tribe 0 only), 0x80000000 a sermon caught a Blue person (tribe 0 only)"],
    ["0x941", "u32", "flags2", "1 victory pose, 2 preached converts vanish in buildings, 0x40 last stand, 0x80 it goes for the Shaman, 0x100 has boats, 0x200 has balloons, 0x400 repeat attack"],
    ["0x945", "u32", "unused_count", "set to 0, nothing reads it"],
    ["0x949", "i32", "defeat_timer", "0 alive, 1 when defeated, +16 every 16 turns, 97 out or not in the level"],

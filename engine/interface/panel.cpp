@@ -135,14 +135,17 @@ static bool is_shift_down() {
 
 // 004a1010
 /**
- * While only people nearby count, the original finds the Shaman far away only if it has shown her before in this
- * mission. Else nothing happens. With improved gameplay it always finds her, as if it had.
+ * While only people nearby count, the original finds the Shaman far away only if she is the one shown last. At first,
+ * and when she has come back to life, nothing happens. With improved gameplay it finds her, as if she were. With Shift
+ * the clicks go round her and her ghosts, so there whoever was shown last stays.
  */
 HOOKABLE void visit_follower(Button *button) {
+  const i32 model = button->key;
   const Object *const shaman = tribe_of(player_tribe).shaman;
-  if (button->key == i32(PersonModel::shaman) && shaman) {
+  if (model == i32(PersonModel::shaman) && shaman) {
     game_state.tribes[0].set(TribeFlag::went_to_shaman);
-    if (has(SessionFlag2::improved)) people_shown_last[button->key][any_task] = shaman->id;
+    ObjectId &last = people_shown_last[model][any_task];
+    if (has(SessionFlag2::improved) && (last == ObjectId::none || !is_shift_down())) last = shaman->id;
   }
-  focus_next_person(button->key, any_task, is_shift_down());
+  focus_next_person(model, any_task, is_shift_down());
 }

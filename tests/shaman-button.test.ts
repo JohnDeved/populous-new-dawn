@@ -10,13 +10,16 @@ const skip = !isBuilt() || !isPacked()
 /** Id of the portrait, and bit of `tribe.flags`: only people nearby count. */
 const [PORTRAIT, NEAR] = [41, 0x80]
 const FAR = 0x6000
-/** The longest flight takes less. */
+/** Ticks. The longest flight takes less, and so does a ghost. */
 const ARRIVES = 60
+/** A class of objects, the spell Ghost Army, and the scan code of Shift. */
+const [EFFECT, GHOST_ARMY, SHIFT] = [7, 12, 0x2a]
+/** The Shaman as a kind of people, and the kinds of work in a table of people. */
+const [SHAMAN, TASKS] = [7, 6]
 /** The short way around the world. */
 const short = (way: number) => (way << 16) >> 16
 
-/** How far from her the camera is before and after the click. `shown`: it has gone to her before, in the same way. */
-async function visit({ improved = true, near = false, shown = false }) {
+async function mission(improved: boolean) {
   const game = await begin()
   const { engine, globals, player } = game
   if (improved) globals.session_flags_2 |= IMPROVED
@@ -33,33 +36,69 @@ async function visit({ improved = true, near = false, shown = false }) {
   }
   run(3)
   const shaman = game.view('person', player.shaman)
-  const away = () =>
-    Math.hypot(short(player.camera_x - shaman.x), short(player.camera_y - shaman.y))
-  const click = () => {
-    const portrait = game.view('button', engine.call('find_button', PORTRAIT))
-    assert.equal(portrait.on_right, engine.address('visit_follower'))
-    engine.call('visit_follower', portrait.address)
-    run(ARRIVES)
+  const shown = engine.address('people_shown_last') + 2 * SHAMAN * TASKS
+  return {
+    player,
+    shaman,
+    run,
+    away: () => Math.hypot(short(player.camera_x - shaman.x), short(player.camera_y - shaman.y)),
+    /** The answer is the number of whom it shows. */
+    click(withShift = false) {
+      const portrait = game.view('button', engine.call('find_button', PORTRAIT))
+      assert.equal(portrait.on_right, engine.address('visit_follower'))
+      const shift = engine.address('keys_down') + SHIFT
+      engine.bytes[shift] = Number(withShift)
+      engine.call('visit_follower', portrait.address)
+      engine.bytes[shift] = 0
+      run(ARRIVES)
+      return engine.data.getUint16(shown, true)
+    },
+    /** One more of her. */
+    addGhost() {
+      engine.call('create_object', EFFECT, GHOST_ARMY, shaman.tribe, shaman.address + 0x3d)
+      run(ARRIVES)
+    },
   }
+}
+
+/** Whether a click finds her from far away. `shown`: one has done it before. */
+async function visit({ improved = true, near = false, shown = false }) {
+  const { player, shaman, run, away, click } = await mission(improved)
   if (shown) click()
   if (near) player.flags |= NEAR
   player.camera_x = (shaman.x + FAR) & 0xffff
   player.camera_y = (shaman.y + FAR) & 0xffff
   run(6)
-  const before = away()
+  assert.ok(away() > FAR)
   click()
-  return [before > FAR, away() < 512]
+  return away() < 512
 }
 
 test('the camera goes to the Shaman, also while only people nearby count', { skip }, async () => {
   for (const near of [false, true])
     for (const shown of [false, true])
-      assert.deepEqual(await visit({ near, shown }), [true, true], `near ${near}, shown ${shown}`)
+      assert.ok(await visit({ near, shown }), `near ${near}, shown ${shown}`)
 })
 
 test('in the original gameplay it does not find her far away in that mode', { skip }, async () => {
   const original = { improved: false }
-  assert.deepEqual(await visit(original), [true, true])
-  assert.deepEqual(await visit({ ...original, near: true }), [true, false])
-  assert.deepEqual(await visit({ ...original, near: true, shown: true }), [true, true])
+  assert.ok(await visit(original))
+  assert.ok(!(await visit({ ...original, near: true })))
+  assert.ok(await visit({ ...original, near: true, shown: true }))
+})
+
+test('with Shift the clicks go round her and her ghosts, without it to her', { skip }, async () => {
+  for (const improved of [false, true]) {
+    const { shaman, click, addGhost } = await mission(improved)
+    addGhost()
+    addGhost()
+    const round = [1, 2, 3].map(() => click(true))
+    assert.equal(new Set(round).size, 3, `improved ${improved}: ${round}`)
+    assert.ok(round.includes(shaman.id))
+    assert.deepEqual(
+      [4, 5, 6].map(() => click(true)),
+      round
+    )
+    assert.deepEqual([click(), click()], [shaman.id, shaman.id])
+  }
 })
