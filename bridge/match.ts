@@ -55,11 +55,8 @@ const [TURN, COUNTED] = [1000 / 12, 84]
  * guesses, and is told after so many turns that nothing comes.
  */
 const [MOST_AHEAD, NO_NEWS] = [40, 26]
-/**
- * So many turns late, and behind the server, it does not run faster to be in time, but jumps. So many turns too
- * early it does not run slower, but goes back.
- */
-const [JUMPS, TOO_EARLY] = [3, 6]
+/** So many turns too early it does not run slower, but goes back. Too late it jumps only after a long gap, see `GAP`. */
+const TOO_EARLY = 6
 /**
  * Milliseconds that the page is ahead of what the line needs, and that an order has to spare at the server. The
  * first is more, because a turn can come on the screen almost a tick late.
@@ -77,6 +74,12 @@ const [CLOCKED, STOOD_STILL, HOLE_FILLS] = [24, 900, 500]
 const LOST_AFTER = 4000
 /** How much slower or faster the game runs to be in time. */
 const [SLOWER, FASTER] = [0.08, 0.15]
+/**
+ * After the page or the line has stood still, the game is late by more than the first of these milliseconds. Then it
+ * runs up to so much faster, and a second is made good in about half of one. If it left those turns out, everybody
+ * would be somewhere else at once. By the second number it gets faster: the more it is late, the more.
+ */
+const [LATE, RUSHES, RUSH] = [200, 400, 2]
 /** So many turns behind the server somebody watches, and how much faster his game runs after a hole in the line. */
 const [WATCHES_BEHIND, HURRIES] = [6, 1]
 /** Milliseconds of work in a tick, and after a long gap. The turn that has begun comes on top. */
@@ -485,10 +488,14 @@ export class Match {
     this.replayed = 0
   }
 
-  /** The time for the clock of the page. It runs a little faster or slower, to be in time at the server. */
+  /**
+   * The time for the clock of the page. It runs a little faster or slower, to be in time at the server. Of a long gap
+   * it only takes one turn, or the first picture after it would show several at once. The rest is made good, see `RUSH`.
+   */
   time(real: number): number {
     this.time0 ??= { real, shown: real }
-    this.time0.shown += (real - this.time0.real) * this.pace
+    const gap = real - this.time0.real
+    this.time0.shown += (gap > LATE ? TURN : gap) * this.pace
     this.time0.real = real
     return this.time0.shown
   }
@@ -865,17 +872,17 @@ export class Match {
   private jumps(now: number): boolean {
     if (this.watches) return this.behind > GAP
     const late = this.goal(now) - this.turn
-    return (this.turn < this.closed && late > JUMPS) || late < -TOO_EARLY
+    return late > GAP || late < -TOO_EARLY
   }
   /** When turn 0 had to be on the screen. */
   private get origin(): number {
     const first = Math.min(...this.starts)
     return this.watches ? first + WATCHES_BEHIND * TURN : first - this.trip - MARGIN
   }
-  /** How far the certain game goes now: to the last closed turn, but not beyond what somebody who watches sees. */
+  /** How far the certain game goes now: to the last closed turn, but not beyond the picture, or that would jump. */
   private last(now: number): number {
-    if (!this.watches) return this.closed
-    return Math.max(this.certainTurn, this.turn, this.jumps(now) ? this.goal(now) : 0)
+    const seen = Math.max(this.certainTurn, this.turn, this.jumps(now) ? this.goal(now) : 0)
+    return this.watches ? seen : Math.min(seen, this.closed)
   }
   /** Until when an order for turn 0 came in time. */
   private get latest(): number {
@@ -886,8 +893,9 @@ export class Match {
     const { behind } = this
     // The camera runs as fast as the turns. So who watches hurries only if there are some
     const hurries = behind > WATCHES_BEHIND && behind <= GAP ? HURRIES : 0
-    const most = this.watches ? hurries : FASTER
-    this.pace = 1 + Math.min(Math.max(late / 1500, -SLOWER), most)
+    const rush = Math.min(Math.max((late - LATE) / RUSHES, 0), RUSH)
+    const most = this.watches ? hurries : FASTER + rush
+    this.pace = 1 + Math.min(Math.max(late / 1500 + rush, -SLOWER), most)
   }
 
   /** The orders of a turn: those announced by the server, and own ones that are on their way. */

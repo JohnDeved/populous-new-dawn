@@ -543,7 +543,8 @@ test(
     let real = 0
     const second = () => {
       const from = match.time(real)
-      return match.time((real += 1000)) - from
+      for (let i = 0; i < 9; i++) match.time((real += 100))
+      return Math.round(match.time((real += 100)) - from)
     }
     const ahead = (turns: number) => {
       for (let i = 0; i < 20; i++) {
@@ -556,6 +557,50 @@ test(
     assert.ok(second() < 1000)
     ahead(1)
     assert.ok(second() > 1000)
+  }
+)
+
+test(
+  'after a second in which the page stood the turns run fast, and none is left out',
+  { skip },
+  async t => {
+    const it = await table(t)
+    const { game, match, order, orders, place, plans, server, turn, wait } = it
+    play(it, 30)
+    const calm = match.time(0)
+    const before = match.time(50)
+    assert.ok(before - calm < 60)
+    const from = match.turn
+    wait(1000)
+    server(from + 10)
+    // Of the second itself the picture takes one turn
+    assert.ok(match.time(1050) - before < 100)
+    let given = 0
+    for (let i = 1; i <= 8; i++) {
+      const at = match.time(1050 + 20 * i - 20)
+      turn(() => {
+        if (i !== 3) return
+        order(BUILD, 1, place())
+        given = new DataView(orders()[0]!.buffer).getUint32(0, true)
+      })
+      assert.equal(match.turn, from + i)
+      assert.ok(match.certainTurn <= match.turn)
+      // So many times as fast
+      if (i < 4) assert.ok((match.time(1050 + 20 * i) - at) / 20 > 2)
+    }
+    // His order comes in time for a turn that is still to come, and not for one that is over
+    assert.ok(given > from + 10, `${given}`)
+    server(given - 1, record(given, 0, orders()[0]!))
+    while (match.turn <= given) turn()
+    assert.equal(plans(), 1)
+    // Of a minute nobody wants to see all
+    wait(60_000)
+    server(match.turn + 720)
+    for (let i = 0; i < 20 && match.behind; i++) {
+      turn()
+      match.work(1000, true)
+    }
+    assert.ok(match.behind < 3 && game.state.turn > 700)
   }
 )
 
