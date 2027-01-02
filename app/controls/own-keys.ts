@@ -386,10 +386,14 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
             metaKey: false,
           })
       const way = keys.moves.list().find(one => one.action === (moving ?? alone))
-      const found = way ?? all.find(one => one.action === action)
-      // Else one that listens to it with Shift too, or at another moment
-      const isSteering = code !== undefined && keys.steers(code)
-      return found?.name ?? allOn(event, asks)[0] ?? (isSteering ? 'The camera' : undefined)
+      return (way ?? all.find(one => one.action === action))?.name
+    },
+    whoHears(event, asks) {
+      const code = keys.heard(event.code, event.key)
+      return [
+        ...allOn(event, asks),
+        ...(code !== undefined && keys.steers(code) ? ['The camera'] : []),
+      ]
     },
     othersOn: (event, asks) =>
       allOn(event, asks, action => !clash(momentOf(action), momentOf(asks))),

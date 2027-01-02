@@ -434,9 +434,10 @@ test(
     }
     // Alone the space bar turns a building, and the page says so
     assert.ok(!give('Turn right', 'Space', { key: ' ' }))
-    assert.match(ownKeys.userOf(event('Space', { key: ' ' }), 'turn right')!, /rotate building/i)
-    assert.equal(ownKeys.userOf(event('KeyF', { shiftKey: true }), 'turn right'), 'Full screen')
-    assert.equal(ownKeys.userOf(event('ArrowLeft', CTRL), 'turn right'), 'The camera')
+    const has = (code: string, more = {}) => ownKeys.whoHears(event(code, more), 'turn right')[0]
+    assert.match(has('Space', { key: ' ' })!, /rotate building/i)
+    assert.equal(has('KeyF', { shiftKey: true }), 'Full screen')
+    assert.equal(has('ArrowLeft', CTRL), 'The camera')
   }
 )
 

@@ -142,8 +142,8 @@ export class Keys {
   private noCheats: readonly string[] = []
   /** Keys of the original for a step nearer or higher, and for the world view. */
   private zooms: { code: number; modifiers: number; action: number }[] = []
-  /** Something of the game is on Tab. */
-  private hasTab = false
+  /** Codes of `BUTTONS` with something of the game on them. */
+  private ofGame: readonly number[] = []
   /** `originalKeys` has another value. */
   switched?: () => void
 
@@ -179,7 +179,7 @@ export class Keys {
         .filter(key => key >= 'a' && key <= 'z')
     )
     this.noCheats = [...CHEATS].filter(place => this.hasRow(codeOf(place)))
-    this.hasTab = rows.some(row => row.key && this.codeOf(row) === BUTTONS.Tab)
+    this.ofGame = Object.values(BUTTONS).filter(code => this.hasRow(code))
     this.zooms = rows
       .filter(({ action, key }) => key && [NEARER, HIGHER, ...LEAPS].includes(action))
       .map(row => ({ code: this.codeOf(row), modifiers: row.modifiers, action: row.action }))
@@ -350,7 +350,10 @@ export class Keys {
     // What is the camera's alone is for nobody else with Ctrl either
     const way = this.moves.at(place, held) ?? this.moves.at(place)
     const moves = !this.types && way !== undefined
-    const known = this.cheat(place) ?? (moves ? undefined : this.find(place, typed.toLowerCase()))
+    const found = moves ? undefined : this.find(place, typed.toLowerCase())
+    // The engine hears of what it does not know only if something is on it
+    const isUnused = place in BUTTONS && !this.ofGame.includes(found!)
+    const known = this.cheat(place) ?? (isUnused ? undefined : found)
     const code = known ?? (ends ? TAB : undefined)
     if (code !== undefined) this.down.set(place, code)
     return code
@@ -407,7 +410,8 @@ export class Keys {
     const { types } = this
     if (place === 'Tab' && !inMission(this.game)) return TAB
     const moves = types ? undefined : this.moves.at(place)
-    if (place === 'Tab' && !moves) return this.hasTab && !types ? BUTTONS.Tab : undefined
+    if (place === 'Tab' && !moves)
+      return this.ofGame.includes(BUTTONS.Tab!) && !types ? BUTTONS.Tab : undefined
     if (moves !== undefined) return codes.get(moves)
     if (place.startsWith('Digit')) return codes.get(place)
     if (typed === '+' || typed === '=' || SHIFTED_PLUS.has(place + typed)) return codeOf('Equal')
