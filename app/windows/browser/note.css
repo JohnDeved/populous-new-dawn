@@ -1,0 +1,7 @@
+/* What Edge shows, so it is no part of the wood around it. Small enough that the buttons stay in a low window */
+.pop-guide {
+  display: block;
+  width: min(100%, calc(290 * var(--u)));
+  margin: calc(2 * var(--u)) auto;
+  border-radius: calc(3 * var(--u));
+}

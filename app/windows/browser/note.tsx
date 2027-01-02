@@ -3,6 +3,9 @@ import { MAIN_MENU, MENUS, MULTIPLAYER } from '../../../bridge/situation.ts'
 import { Button, Text, Window } from '../parts/parts.tsx'
 import { useGame } from '../place.tsx'
 import type { Browser } from './browser.ts'
+import guide from './edge.svg'
+// oxlint-disable-next-line import/no-unassigned-import -- styles
+import './note.css'
 
 /** Esc is for the film and the title page before. So nobody closes this by mistake, only with the button. */
 const stay = () => {}
@@ -24,9 +27,10 @@ export function Note({ onThere, ...given }: Browser & { onThere(): void; onClose
   return isThere ? <Words {...given} /> : null
 }
 
-/** The words of Edge itself, so that one finds them. */
-const WAY =
-  'Click the lock or "Added security" beside the address, then the line about enhanced security, and switch off "Use enhanced security for this site". Then load the page again.'
+/** The picture for who cannot see it. Some versions of Edge have "Added security" in place of the lock. */
+const WORDS =
+  '1. The lock or "Added security" beside the address. 2. Enhanced security is active for this site. 3. Use enhanced security for this site: off.'
+const WAY = 'Three clicks at the top of Edge switch it off. Then load the page again.'
 const SLOW_WAY =
   'Look for it in the security settings of the browser, often as JIT or V8, and allow it for this site. Or play in another browser.'
 
@@ -37,6 +41,7 @@ function Slow({ name }: Pick<Browser, 'name'>) {
         {`${name === 'Edge' ? 'Edge' : 'Your browser'} runs this page in a slow mode, for more security. On many computers the game stutters then.`}
       </Text>
       <Text>{name === 'Edge' ? WAY : SLOW_WAY}</Text>
+      {name === 'Edge' && <img className="pop-guide" src={guide} alt={WORDS} />}
     </>
   )
 }
