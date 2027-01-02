@@ -37,7 +37,7 @@ declare module 'cloudflare:workers' {
   interface Database {
     prepare(query: string): Statement
     /** All of them, or none. */
-    batch(statements: Statement[]): Promise<unknown>
+    batch<Row>(statements: Statement[]): Promise<{ results: Row[] }[]>
   }
   interface Statement {
     bind(...values: (string | number | null | ArrayBuffer)[]): Statement

@@ -38,6 +38,8 @@ export interface Stage {
   mapAt: NonNullable<Picture['mapAt']>
   /** See `Picture.boxEnd`. */
   boxEnd?: Picture['boxEnd']
+  /** See `Picture.ghost`. */
+  ghost?: Picture['ghost']
   colours: Colours
   ground: Ground
   footprints: Footprints

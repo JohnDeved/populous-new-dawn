@@ -288,6 +288,8 @@ export interface Result {
   })[]
   /** The plain game, to play it again. */
   file: Pick<MatchFile, 'plan' | 'turns' | 'orders'>
+  /** All orders with their turn and seat, as they have come to the server. */
+  came: number[][]
 }
 
 /** `watch` gets each match as it begins. */
@@ -581,6 +583,7 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
   playing.forEach((page, seat) => page.join(!seat))
   const rest = troubles.toSorted((a, b) => a.at - b.at)
   let left: Page[]
+  let came: number[][]
   let ended = 0
   try {
     for (let second = 0; second < ends; second++) {
@@ -599,6 +602,10 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
     }
     left = pages.filter(page => !page.gone)
     ended = Date.now()
+    came = place.match['log'].map(record => {
+      const turn = new DataView(record.buffer, record.byteOffset).getUint32(0, true)
+      return [turn, ...record.subarray(4)]
+    })
   } finally {
     // Or this match goes on beside the next one of this worker
     for (const page of pages) page.gone = true
@@ -673,6 +680,7 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
       places: sum(bots.map(({ did }) => did.places)),
       prayers: sum(bots.map(({ did }) => did.prayers)),
     },
+    came,
     seconds: (realTime() - began) / 1000,
     pages: pages.map(({ counts, ears, shown, silent }) => ({
       ...counts,

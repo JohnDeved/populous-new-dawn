@@ -21,6 +21,9 @@ export interface MatchFile {
   sums?: [turn: number, sum: number][]
   /** How each minute was for each player, as the server has heard it. */
   minutes?: (PageMinute & { seat: number })[]
+  /** The orders as they have come to the server, and when each player has seen what, see match-track.ts. */
+  came?: number[][]
+  tracks?: { seat: number; parts: string[] }[]
 }
 
 export function fileOf(match: Match, version: string): MatchFile {

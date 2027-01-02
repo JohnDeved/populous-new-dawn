@@ -83,7 +83,7 @@ export const [DRAG_START, DRAG_END] = [0x99, 0x9a]
 /** And what the key for the chat does. */
 const CHAT = 0x5f
 /** A row of the screen where that button moves the land. Further down it turns the view. */
-const MOVES = 100
+export const MOVES = 100
 
 /** Elements with buttons that take all people of a kind when a finger rests on them. */
 const TAKES_ALL = new Set(['panel.classes', 'panel.people'])

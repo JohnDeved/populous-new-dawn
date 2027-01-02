@@ -89,6 +89,11 @@ const SPOTS = 4
 /** The light of a strip rises from its sides to its middle, the calculated texture of 004b7de0. */
 const STRIP_SIDE = 0.2
 export const WHITE = -1
+/** The tint of somebody where a player saw him, who was not there, see ghosts.ts. */
+const GHOSTLY = -2
+/** Its colour, how much of that there is in the dark and in the light, and how much of his own is left. */
+const GHOST_COLOUR = vec3(1, 0.2, 0.95)
+const [GHOST_DARK, GHOST_LIGHT, GHOST_OWN] = [0.22, 0.8, 0.35]
 /** For 2D-HD: the light of a face of a model. Under the pointer it has more, up to twice as much. */
 export const FACE = 32
 /** There so much of its own colour is added to it at the most, over all light. */
@@ -131,6 +136,8 @@ export class Sorted {
   private spots = new Float32Array()
   private readonly spot = new Float64Array(SPOTS)
   private isLit = false
+  /** What is added now is a ghost, in one colour. */
+  isGhost = false
   /** What is found there is one picture in its own colours. Not for exact pictures and round outlines. */
   finished: Finished | undefined
 
@@ -568,7 +575,7 @@ export class Sorted {
     if (this.isLit) for (let i = 0; i < SPOTS; i++) spots[at / 4 + i] = spot[i]!
     entries[at + 12] = this.paint[0]!
     entries[at + 13] = opacity * this.shown[0]!
-    entries[at + 14] = tint
+    entries[at + 14] = this.isGhost ? GHOSTLY : tint
     entries[at + 15] = kind
     return at
   }
@@ -912,7 +919,13 @@ export function createMaterial(
   }
   const tinted = (seen: Node<'vec4'>, tint: Node<'float'>) => {
     const colour = textureLoad(colours, ivec2(int(tint.max(0)), int(0)), int(0))
-    return seen.mul(select(tint.lessThan(0), vec4(float(1)), vec4(colour.rgb, 1)))
+    const light = seen.rgb
+      .dot(vec3(0.3, 0.6, 0.1))
+      .mul(GHOST_LIGHT)
+      .add(seen.a.mul(GHOST_DARK))
+    const ghost = vec4(GHOST_COLOUR.mul(light).add(seen.rgb.mul(GHOST_OWN)).min(seen.a), seen.a)
+    const usual = seen.mul(select(tint.lessThan(0), vec4(float(1)), vec4(colour.rgb, 1)))
+    return select(tint.lessThan(WHITE - 0.5), ghost, usual)
   }
   /**
    * Sharp at any size: blends only within one pixel of the screen at each edge of a texel.

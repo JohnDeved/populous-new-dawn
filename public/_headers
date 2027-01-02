@@ -5,3 +5,4 @@
 # It says which release the server has
 /release.json
   Cache-Control: no-store
+  Access-Control-Allow-Origin: *

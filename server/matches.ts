@@ -16,10 +16,13 @@
  */
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { gunzipSync, gzipSync } from 'node:zlib'
+import { gzipSync } from 'node:zlib'
 import type { MatchFile } from '../bridge/match-file.ts'
+import { fileOfKept, type Kept } from '../bridge/match-kept.ts'
 import { isMinute, tellMinute } from '../bridge/match-minute.ts'
 
+/** With the name of a match behind it, this shows it in the version that its players had. Who has the link can watch it. */
+const SITE = 'https://stonehead.app/'
 /** A match counts as one that runs as long as it was seen in these milliseconds. It writes once in a minute. */
 const LIVES = 150_000
 /** In one line: name, country, how it ended, pings, and how well the game ran there. */
@@ -52,7 +55,8 @@ const QUESTIONS: Record<string, [title: string, query: string][]> = {
     [
       'The last matches',
       `SELECT substr(id, 1, 8) AS id, began, ${LENGTH}, ${FIELDS}, CASE WHEN state = 'over' THEN 'to the end'
-       WHEN state = 'left' OR seen < ${Date.now() - LIVES} THEN 'all left' ELSE 'plays' END AS how, differs
+       WHEN state = 'left' OR seen < ${Date.now() - LIVES} THEN 'all left' ELSE 'plays' END AS how, differs,
+       CASE WHEN EXISTS (SELECT 1 FROM replays WHERE room = rooms.id) THEN '${SITE}?replay=' || id END AS link
        FROM rooms WHERE began IS NOT NULL ORDER BY rooms.began DESC LIMIT 20`,
     ],
   ],
@@ -103,7 +107,7 @@ function ask(query: string): Record<string, unknown>[] {
   } catch (error) {
     const { stdout = '', stderr = '' } = error as { stdout?: string; stderr?: string }
     // The first room makes the tables
-    if (/no such table: (rooms|people|replays|minutes)\b/.test(stdout + stderr)) return []
+    if (/no such table: (rooms|people|replays|minutes|tracks)\b/.test(stdout + stderr)) return []
     console.error(stderr || stdout)
     process.exit(1)
   }
@@ -142,61 +146,40 @@ function tell(asked: string) {
   }
 }
 
-interface Kept {
-  room: string
-  turns: number
-  time: number | null
-  plan: string
-  /** Bytes. */
-  orders: number
-  sums: number
-}
 /** So many bytes at once. Each is two letters, and a text of D1 can have 2 MB. */
 const PART = 900_000
-function bytesOf({ room, ...lengths }: Kept, what: 'orders' | 'sums') {
-  const parts = Array.from({ length: Math.ceil(lengths[what] / PART) }, (_, i) => {
-    const part = `hex(substr(${what}, ${1 + i * PART}, ${PART}))`
-    const [row] = ask(`SELECT ${part} AS part FROM replays WHERE room = '${room}'`)
-    return Buffer.from(row!.part as string, 'hex')
-  })
-  return gunzipSync(Buffer.concat(parts))
-}
 /** A match in the form of bridge/match-file.ts, in the folder work. */
-function saveReplay(id: string): string | undefined {
+async function saveReplay(id: string): Promise<string | undefined> {
   if (/[^\da-f-]/.test(id)) return void console.log('That is no ID')
   const [row] = ask(
     `SELECT room, replays.turns AS turns, time, plan, length(orders) AS orders, length(sums) AS sums FROM replays
      JOIN rooms ON rooms.id = room WHERE room LIKE '${id}%' ORDER BY began DESC LIMIT 1`
-  ) as unknown as Kept[]
+  ) as unknown as (Omit<Kept, 'orders' | 'sums'> &
+    Record<'orders' | 'sums', number> & { room: string })[]
   if (!row) return void console.log('There is no such match')
-  const { version, out, ...plan } = JSON.parse(row.plan) as MatchFile['plan'] &
-    Pick<MatchFile, 'version' | 'out'>
-  const [given, heard] = [bytesOf(row, 'orders'), bytesOf(row, 'sums')]
-  const orders = Array.from({ length: given.length / 20 }, (_, i) => [
-    given.readUInt32LE(20 * i),
-    ...given.subarray(20 * i + 4, 20 * i + 20),
-  ]).toSorted(([a], [b]) => a! - b!)
-  const sums = Array.from({ length: heard.length / 8 }, (_, i): [number, number] => [
-    heard.readUInt32LE(8 * i),
-    heard.readUInt32LE(8 * i + 4),
-  ])
-  const minutes = minutesOf(row.room)
-  const file: MatchFile = {
-    version,
-    plan,
-    turns: row.turns,
-    result: undefined,
-    out,
-    orders,
-    sums,
-    ...(minutes.length && { minutes }),
-  }
+  const { room, time } = row
+  const lettersOf = (what: 'orders' | 'sums') =>
+    Array.from({ length: Math.ceil(row[what] / PART) }, (_, i) => {
+      const part = `hex(substr(${what}, ${1 + i * PART}, ${PART}))`
+      return ask(`SELECT ${part} AS part FROM replays WHERE room = '${room}'`)[0]!.part
+    }).join('')
+  const all = (what: string, from: string, by: string) =>
+    ask(`SELECT seat, ${what} FROM ${from} WHERE room = '${room}' ORDER BY seat, ${by}`)
+  const file = await fileOfKept({
+    ...row,
+    orders: lettersOf('orders'),
+    sums: lettersOf('sums'),
+    minutes: all('seen', 'minutes', 'turn') as Kept['minutes'],
+    tracks: all('track', 'tracks', 'part') as Kept['tracks'],
+  })
   const folder = new URL('../work/', import.meta.url)
   mkdirSync(folder, { recursive: true })
-  const name = `match-${row.room.slice(0, 8)}.json.gz`
+  const name = `match-${room.slice(0, 8)}.json.gz`
   writeFileSync(new URL(name, folder), gzipSync(JSON.stringify(file), { level: 9 }))
-  const released = row.time ? new Date(row.time * 1000).toISOString() : 'an unknown time'
-  console.log(`${orders.length} orders in ${row.turns} turns, version ${version} of ${released}`)
+  const released = time ? new Date(time * 1000).toISOString() : 'an unknown time'
+  console.log(
+    `${file.orders.length} orders in ${row.turns} turns, version ${file.version} of ${released}`
+  )
   console.log(`To play it again: node tests/original/replay.ts work/${name}`)
   console.log(`As one of them has seen it: node tests/match-seat.ts work/${name} SEAT`)
   return name
@@ -224,9 +207,9 @@ function tellMinutes(id: string) {
 
 const [asked = 'now', id = ''] = process.argv.slice(2)
 if (asked === 'minutes') tellMinutes(id)
-else if (asked === 'replay') saveReplay(id)
+else if (asked === 'replay') await saveReplay(id)
 else if (asked === 'watch') {
-  const name = saveReplay(id)
+  const name = await saveReplay(id)
   const { PAGE = 'https://stonehead.app/' } = process.env
   if (name) {
     const file = readFileSync(new URL(`../work/${name}`, import.meta.url)).toString('base64')
