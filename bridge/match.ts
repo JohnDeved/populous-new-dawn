@@ -267,6 +267,8 @@ export class Match {
 
   private shown = new Guess()
   private redone: Guess | undefined
+  /** The last certain turn with which the one on the screen was still right. */
+  private rightUntil = 0
   /** How often in a row that had to begin anew before it was done. */
   private vain = 0
   /** How far the game from the start is, if there is one. */
@@ -865,7 +867,7 @@ export class Match {
     this.play('shown', turn, rest)
     shown.sums.set(turn, sumOf(this.game.engine))
     shown.turn = turn
-    this.glide.turn()
+    this.glide.turn(this.trip)
     // Also of one that was lost on its way
     if (turn >= this.castTurn) this.game.waitingCast = 0
   }
@@ -948,6 +950,7 @@ export class Match {
     const isRight = !jumps && this.fits(this.shown)
     this.log.minute.isWrong(!isRight)
     if (isRight && this.certainTurn === last) {
+      this.rightUntil = last
       this.redone = undefined
       this.vain = 0
       if (this.replayed === undefined) return
@@ -1062,7 +1065,7 @@ export class Match {
     this.screen.bringAlong(old)
     this.away = false
     if (this.watches) showOwn(this.game)
-    this.glide.correct(old)
+    this.glide.correct(old, turn - this.rightUntil)
     this.log.corrected(old, before)
     this.plays = 'shown'
     for (const tell of this.shown.tells.splice(0)) tell()
