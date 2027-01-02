@@ -54,6 +54,14 @@ const GONE = Uint8Array.of(0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0x1c, 0, 0)
 /** How many turns ahead a player may order, and orders of one player in a turn. */
 const [AHEAD, MOST] = [2 * SECOND, 8]
 /**
+ * After we have stood still, the turns of up to so many milliseconds come all at once. The pages play on by themselves
+ * for most of that time, so they only go back if our clock does. First the orders that have waited meanwhile get
+ * their turns, for so long.
+ */
+const [CATCHES_UP, LISTENS] = [5000, 50]
+/** More than that is no usual delay of a turn, and the least time between two turns that come at once. */
+const [STOOD, BETWEEN] = [250, 5]
+/**
  * Turns without a word until a player is out, and those he has once the match is decided. Milliseconds that an
  * empty room stays.
  */
@@ -130,6 +138,8 @@ interface Whose extends Partial<Release> {
   watches?: string // the name of a spectator. A player has none
   number?: number // and his, as that of a player. With it stands his release
   since?: number // when the line was made
+  page?: string // a name that his page has made up, and which of its tries this line is
+  attempt?: number
 }
 /** Somebody who loads a new version, or whose line broke. Then a spectator has here what was in it. */
 interface Away extends Whose {
@@ -249,8 +259,12 @@ export class Match extends DurableObject<Env> {
   private readonly heals: Heals = { until: 0, pause: PAUSE }
   private readonly healing = new Map<string, Heals>()
   private began = 0
+  /** The turn of the last mark, see `mark`. */
+  private marked = 0
   /** Of the end of this turn. There is none while the clock stands. */
   private timer: ReturnType<typeof setTimeout> | undefined
+  /** It has stood still, and those who have waited are heard. */
+  private listened = false
   /** Somebody has a new way, and nobody knows it yet. */
   private trips: ReturnType<typeof setTimeout> | undefined
   /** Until the time of somebody who is away is over. */
@@ -305,9 +319,9 @@ export class Match extends DurableObject<Env> {
   }
 
   /**
-   * The turn after a restart: where the match would be by now, but not further than one mark. The clock may
-   * have been late by a second, and orders were announced for turns ahead. All of that has to be over, so no
-   * turn gets orders twice, and nobody overtakes what he has ordered before.
+   * The turn after a restart: where the match would be by now, but not further than one mark. The clock may have
+   * been a little early, and orders were announced for turns ahead. All of that has to be over, so no turn gets
+   * orders twice, and nobody overtakes what he has ordered before.
    */
   private resumed() {
     const { turn, at } = this.store.get<{ turn: number; at: number }>('clock')!
@@ -319,6 +333,7 @@ export class Match extends DurableObject<Env> {
    * &played=1 says that this page has played here, so it goes on as it was, also if its player is out by now.
    * In the room &seat= and &team= say where he would like to be, and &watch=1 that he does not want to play.
    * &host=1 comes from who makes the room, or was the host of the last match. The first one gets it.
+   * &page=&try= are a name for this page and the number of its try, see `isOld`.
    */
   fetch(request: Request): Response {
     const ask = Object.fromEntries(new URL(request.url).searchParams)
@@ -329,7 +344,8 @@ export class Match extends DurableObject<Env> {
     if (!known && this.ctx.getWebSockets().length >= LINES) return new Response('', { status: 503 })
     const { 0: theirs, 1: ours } = new WebSocketPair()
     this.ctx.acceptWebSocket(ours)
-    const whose = this.enter(id, ask)
+    const [page, attempt] = [(ask.page ?? '').slice(0, 20), Number(ask.try) || 0]
+    const whose = this.isOld(id, page, attempt) ? 'again' : this.enter(id, ask)
     if (typeof whose === 'string') this.refuse(ours, whose)
     else {
       // The new line can be here before the old one is known to be gone
@@ -340,6 +356,7 @@ export class Match extends DurableObject<Env> {
       ours.serializeAttachment({
         ...whose,
         ...(country && { country }),
+        ...(page && { page, attempt }),
         since: Date.now(),
       } satisfies Whose)
       this.shown = ''
@@ -352,6 +369,17 @@ export class Match extends DurableObject<Env> {
       }
     }
     return new Response(null, { status: 101, webSocket: theirs } as ResponseInit)
+  }
+
+  /**
+   * A page gives up a try that takes too long, and begins the next one. The old one can still come, even after it. It
+   * must not take the place of the good line: the page would read that it is open in another tab.
+   */
+  private isOld(id: string, page: string, attempt: number): boolean {
+    return this.lines(id).some(line => {
+      const whose = whoseIs(line)!
+      return page !== '' && whose.page === page && whose.attempt! > attempt
+    })
   }
 
   /** What his line keeps, or why he does not get in. */
@@ -529,7 +557,11 @@ export class Match extends DurableObject<Env> {
   /** Gives an order its turn: the one that it asks for, but never before the player's last one or far ahead. */
   private order(seat: number, packet: Uint8Array) {
     const last = this.last[seat]!
-    const latest = this.turn + AHEAD
+    // While we stood still the page went on
+    const due = this.due()
+    // A restart must not begin before this order
+    if (due - this.turn > SECOND && due > this.marked) this.mark(due)
+    const latest = Math.max(this.turn, due) + AHEAD
     let turn = Math.max(this.turn + 1, last.turn, Math.min(turnOf(packet), latest))
     if (turn === last.turn && last.many === MOST) turn++
     if (!this.room!.playing || (turn > latest && packet !== GONE)) return
@@ -857,12 +889,20 @@ export class Match extends DurableObject<Env> {
     this.mark()
     this.wait()
   }
-  private mark() {
-    this.keep('clock', { turn: this.turn, at: Date.now() })
+  /** When this turn had its time. It can come later, and then the next ones catch up. */
+  private mark(turn = this.turn) {
+    this.marked = turn
+    this.keep('clock', { turn, at: this.timer ? this.began + turn * LENGTH : Date.now() })
+  }
+  /** The turn that it should be by now, but not more than we catch up. */
+  private due(): number {
+    const now = Math.floor((Date.now() - this.began) / LENGTH)
+    return this.timer ? Math.min(now, this.turn + (CATCHES_UP / 1000) * SECOND) : this.turn
   }
   /** Each turn has its time since the beginning, so a late one does not move the next. */
-  private wait() {
-    this.timer = setTimeout(() => this.close(), this.began + (this.turn + 1) * LENGTH - Date.now())
+  private wait(least = BETWEEN) {
+    const left = this.began + (this.turn + 1) * LENGTH - Date.now()
+    this.timer = setTimeout(() => this.close(), Math.max(left, least))
   }
 
   /**
@@ -871,6 +911,12 @@ export class Match extends DurableObject<Env> {
    * team is left it is decided, and goes on to its end.
    */
   private close() {
+    const late = Date.now() - this.began - (this.turn + 1) * LENGTH
+    if (late < LENGTH) this.listened = false
+    else if (late > STOOD && !this.listened) {
+      this.listened = true
+      return this.wait(LISTENS)
+    }
     const { seats } = this.room!
     const left = seats.flatMap(one => (one && !one.out ? one : []))
     const isDecided = left.every(({ team }) => team === left[0]!.team)
@@ -882,8 +928,7 @@ export class Match extends DurableObject<Env> {
       // Maybe for good, and a place where nobody is forgets the sums
       return this.keepReplay()
     }
-    const late = Date.now() - this.began - (this.turn + 1) * LENGTH
-    if (late > 1000) this.began += late
+    if (late > CATCHES_UP) this.began += late
     const turn = ++this.turn
     if (isDecided && !this.decided) {
       this.decided = turn

@@ -335,8 +335,8 @@ test('a restart: no turn that was closed gets orders, and the match is where it 
 })
 
 test('after a restart no turn comes again, whenever it was and however late the clock', () => {
-  for (const late of [0, 900]) {
-    for (const since of [100, 5000, 9950]) {
+  for (const late of [0, 900, 4900]) {
+    for (const since of [0, 100, 5000, 9950]) {
       const { place, a } = playing()
       // The mark of the clock comes late, and then the turns catch up
       pass(9_990)
@@ -351,6 +351,74 @@ test('after a restart no turn comes again, whenever it was and however late the 
       assert.equal(next[2], 0x56)
       assert.ok(next[0] > last, `${next[0]} after ${last}, ${since} ms after the mark`)
     }
+  }
+})
+
+/** The server does nothing for so long, and what comes meanwhile waits. */
+function stands(ms: number, meanwhile: () => void) {
+  mock.timers.setTime(Date.now() + ms)
+  meanwhile()
+}
+
+test('after the server has stood still the turns catch up, and the orders count when they were given', () => {
+  for (const ms of [300, 2400, 4900]) {
+    const { a, b } = playing()
+    pass(5000)
+    const [from, missed] = [a.turn(), Math.floor((ms / 1000) * 12)]
+    // Both have played on, and ordered for the turns that they have seen
+    const wanted = [2, missed, missed + 5].map(turn => from + turn)
+    stands(ms, () => wanted.forEach((turn, i) => (i % 2 ? a : b).order(0x55 + i, turn)))
+    const takes = 50 + 5 * missed + 90
+    pass(takes)
+    const since = Math.floor(((ms + takes) / 1000) * 12)
+    assert.ok(Math.abs(a.turn() - from - since) < 2, `${a.turn() - from} after ${ms} ms`)
+    assert.deepEqual(
+      a.orders().map(([turn]) => turn),
+      wanted
+    )
+    // And then they come as always
+    const before = a.turn()
+    pass(1000)
+    assert.ok(Math.abs(a.turn() - before - 12) < 2)
+  }
+})
+
+test('after a long stop the clock goes on from where it was', () => {
+  const { a } = playing()
+  pass(5000)
+  const from = a.turn()
+  stands(8000, () => a.order(0x55, from + 41))
+  pass(1000)
+  assert.ok(a.turn() - from < 15, `${a.turn() - from}`)
+  assert.equal(a.orders()[0]![0], from + 41)
+  // And nobody can order for the next minute
+  pass(4000)
+  a.order(0x56, 0xffffffff)
+  assert.ok(a.orders().at(-1)![0] <= a.turn() + 24)
+})
+
+test('a try that the page has given up does not throw out the next one', () => {
+  for (const plays of [false, true]) {
+    const { place, a } = plays ? playing() : { place: new Place(), a: undefined }
+    if (!a) place.join('ann', { new: '1' })
+    const [first, good] = [
+      { page: 'one', try: '2' },
+      { page: 'one', try: '3' },
+    ]
+    const line = place.join('bob', good)
+    const late = place.join('bob', first)
+    assert.equal(late.said.at(-1)!.refused, 'again')
+    assert.ok(line.said.every(({ refused }) => !refused))
+    line.say('here')
+    assert.ok(line.room().seats[1]!.here)
+    // The next one of this page does, and so does another tab
+    const next = place.join('bob', { page: 'one', try: '4' })
+    assert.equal(line.said.at(-1)!.refused, 'again')
+    place.join('bob', { page: 'two', try: '1' })
+    assert.equal(next.said.at(-1)!.refused, 'again')
+    // A page of before says nothing of it
+    const old = place.join('bob')
+    assert.ok(old.said.every(({ refused }) => !refused))
   }
 })
 
