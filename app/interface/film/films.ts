@@ -89,12 +89,21 @@ export function createFilms(
   let playing = 0
   let last = Promise.resolve()
 
+  /** The film is worth more than the words. */
+  function hint() {
+    try {
+      return hintOf?.()
+    } catch (error) {
+      game.complain(error, 'words over a film')
+      return undefined
+    }
+  }
   function play(name: string): Promise<void> {
     if (skips(name)) return last
     playing++
     game.events.tell('stop_music')
     last = last
-      .then(() => show(filesOf(name), news, name === INTRO ? hintOf?.() : undefined))
+      .then(() => show(filesOf(name), news, name === INTRO ? hint() : undefined))
       .catch((error: unknown) => game.complain(error, `film ${name}`))
       .finally(() => playing--)
     return last
