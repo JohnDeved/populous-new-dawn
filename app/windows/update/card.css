@@ -181,3 +181,7 @@ body:has(#card:not(.tag, .top)) #message {
     bottom: auto;
   }
 }
+/* See parts.css */
+.plain-letters #card footer button:last-child {
+  color: #2b1602;
+}
