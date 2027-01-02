@@ -81,10 +81,10 @@ extern "C" {
   void enter_building(Object *person, Object *building);
   /**
    * Let a person out, or the first one inside if none is given. He stays where he is and turns to the place beside the
-   * door. The answer is who has come out. With improved gameplay he also comes out of the building that really has him.
+   * door. The answer is who has come out. With improved gameplay he leaves the one that has him if this one does not.
    */
   Object *leave_building_slot(Object *building, Object *person);
-  /** Let a person out of the building where he is, or that has him when there is none. */
+  /** Let a person out of the building in his cell, or of the one that has him when there is none. Not on a plan. */
   void leave_building(Object *person);
   /** What the trainees in a school are worth together, or 0 when that is not enough for one new person. */
   i32 training_occupant_weight(const Object *school);

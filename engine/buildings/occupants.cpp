@@ -27,10 +27,11 @@ static Object *home_of(const Object &person) {
   return nullptr;
 }
 
-/** Note with each one in a school whether he learns there. */
+/** Note with each one in a school whether he learns there. Only in one of the two cases the original calls live_object. */
 static void mark_trainees(const Object &school, bool learn) {
   for (i32 i = 0; i < type_of_building(school).slots; i++) {
-    Object *const person = find_living(school.as_building.occupants[i]);
+    const ObjectId id = school.as_building.occupants[i];
+    Object *const person = learn ? live_object(id) : find_living(id);
     if (!person || person->tribe != school.tribe) continue;
     if (learn) person->as_person.set(Assignment::in_training);
     else person->as_person.clear(Assignment::in_training);
@@ -100,6 +101,7 @@ HOOKABLE Object *leave_building_slot(Object *building, Object *person) {
 // 00409ed0
 HOOKABLE void leave_building(Object *person) {
   Object *building = find(cell_of(*person).building_id());
+  // On the cell of a plan the original does nothing, so the building that has him keeps him
   if (!building) building = home_of(*person);
   else if (building->kind != Kind::building) building = has(SessionFlag2::improved) ? home_of(*person) : nullptr;
   if (building) leave_building_slot(building, person);
