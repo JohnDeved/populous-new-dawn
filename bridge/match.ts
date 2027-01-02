@@ -267,6 +267,8 @@ export class Match {
 
   private shown = new Guess()
   private redone: Guess | undefined
+  /** The last certain turn with which the one on the screen was still right. */
+  private rightUntil = 0
   /** How often in a row that had to begin anew before it was done. */
   private vain = 0
   /** How far the game from the start is, if there is one. */
@@ -865,7 +867,7 @@ export class Match {
     this.play('shown', turn, rest)
     shown.sums.set(turn, sumOf(this.game.engine))
     shown.turn = turn
-    this.glide.turn()
+    this.glide.turn(this.trip)
     // Also of one that was lost on its way
     if (turn >= this.castTurn) this.game.waitingCast = 0
   }
@@ -1015,6 +1017,7 @@ export class Match {
       // The own orders after it need the pause that this guess has left
       this.paused = globals.session_flags & PAUSED
       this.replace(isBare)
+      this.rightUntil = last
     }
     game.milliseconds = this.turn * COUNTED
     if (holds) engine.call('update_placement_preview')
@@ -1062,7 +1065,7 @@ export class Match {
     this.screen.bringAlong(old)
     this.away = false
     if (this.watches) showOwn(this.game)
-    this.glide.correct(old)
+    this.glide.correct(old, turn - this.rightUntil)
     this.log.corrected(old, before)
     this.plays = 'shown'
     for (const tell of this.shown.tells.splice(0)) tell()
@@ -1101,6 +1104,7 @@ export class Match {
       else guess.done.delete(turn)
       guess.sums.delete(turn)
     }
+    if (!shown.wrong && shown.turn >= turn) this.rightUntil = turn
     this.settle(turn)
     if (turn % SUMS) return
     this.heard.clean(turn)

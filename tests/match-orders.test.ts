@@ -47,7 +47,7 @@ const REMOVES_POST = 0x7a
 /** The bytes of an object after its places in lists. */
 const [CONTENT, OBJECT] = [0x26, 179]
 /** Where the program's data begins, and in it the objects. */
-const [DATA, OBJECTS] = [0x580000, 0x89d178 + 0x432b0]
+const [DATA, STATE, OBJECTS] = [0x580000, 0x89d178, 0x89d178 + 0x432b0]
 /** Class of a spell that has been cast, and the model of the last one. */
 const [SPELL, ARMAGEDDON] = [11, 18]
 /** Goes to a place on the ground. */
@@ -608,6 +608,78 @@ test(
   }
 )
 
+test(
+  'who turns around in a hole of the line glides to his place, and only a Teleport goes at once',
+  { skip },
+  async t => {
+    const it = await table(t)
+    const { braves, game, match, other, server, turn } = it
+    play(it, 40)
+    const ids = braves(1).map(({ id }) => id)
+    const send = (at: number, seat: number) => {
+      const { start_x, start_y } = game.tribe(seat)
+      const cell = ((start_x >> 8) & 0xfe) | (start_y & 0xfe00)
+      const picks = ids.map((id, i) => other(at, 1, i ? PICK_MORE : PICK, 0, id))
+      return [...picks, other(at, 1, SEND, WALK, cell)]
+    }
+    server(match.turn - 2, ...send(match.turn - 1, 0))
+    play(it, 90)
+    const placeOf = (id: number) => game.view('object', OBJECTS + id * OBJECT)
+    const drawn = () =>
+      new Map(
+        ids.map(id => {
+          const { x = 0, y = 0 } = game.asides!.get(id) ?? {}
+          return [id, [Math.round(placeOf(id).x + x), Math.round(placeOf(id).y + y)]] as const
+        })
+      )
+    const farthest = () =>
+      Math.max(0, ...[...game.asides!.values()].map(({ x, y }) => Math.hypot(x, y)))
+    const { closed } = match
+    for (let i = 0; i < 37; i++) turn()
+    // In that time they have gone back. All of it comes at once
+    let last = drawn()
+    let [most, fastest] = [0, 0]
+    server(closed + 37, ...send(closed + 2, 1))
+    for (let i = 0; i < 40; i++) {
+      turn()
+      // While they glide the next orders come, and each is another correction
+      const late = other(match.turn - 1, 1, i % 2 ? PICK : PICK_MORE, 0, ids[i % ids.length]!)
+      server(match.turn - 2, ...(i % 3 ? [] : [late]))
+      most = Math.max(most, farthest())
+      const now = drawn()
+      for (const [id, [x, y]] of now) {
+        const [oldX, oldY] = last.get(id)!
+        fastest = Math.max(fastest, Math.hypot(way(x, oldX), way(y, oldY)))
+      }
+      last = now
+    }
+    assert.ok(most > 5 * 512 && fastest < 512, `${most} off, ${fastest} in a turn`)
+
+    play(it, 90)
+    assert.equal(farthest(), 0)
+    const [id] = ids as [number]
+    /** The certain game finds him so far away. What is left of that after each of the next turns. */
+    const puts = (far: number) => {
+      const state = new DataView(match['copies'].certain.image[0]!.content.buffer)
+      const at = OBJECTS - STATE + id * OBJECT + 0x3d
+      state.setUint16(at, (state.getUint16(at, true) + far) & 0xffff, true)
+      match['shown'].wrong = true
+      return [1, 2, 3].map(() => (play(it, 1), Math.abs(game.asides!.get(id)?.x ?? 0)))
+    }
+    for (const [trip, left] of [
+      [100, 5 / 6],
+      [450, 0.9],
+    ] as const) {
+      match.trip = trip
+      const [, before, after] = puts(1000) as [number, number, number]
+      assert.ok(Math.abs(after / before - left) < 0.01, `${after / before} at ${trip} ms`)
+      play(it, 90)
+    }
+    // Long after the last hole nobody has walked ten cells
+    assert.deepEqual(puts(5000), [0, 0, 0])
+  }
+)
+
 test('the clock does not run fast while nothing can be made good', { skip }, async t => {
   const it = await table(t)
   const { match, server, turn, wait } = it
@@ -841,6 +913,8 @@ test('a mission after a match is a mission as always', { skip }, async t => {
   assert.equal(game.globals.session_flags_2 & IMPROVED, 0)
 })
 
+/** The short way around the world. */
+const way = (a: number, b: number) => ((a - b) << 16) >> 16
 const cellOf = ({ x, y }: { x: number; y: number }) => ((x >> 8) & 0xfe) | (y & 0xfe00)
 const spellOf = (number: number, at = 0) => ((number << 27) | (at << 16)) >>> 0
 
