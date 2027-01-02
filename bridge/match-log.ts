@@ -189,6 +189,7 @@ export class MatchLog {
   }
   /** The page finds out that the line is gone. That can take seconds. */
   breaks(): void {
+    this.minute.count('broke')
     this.is('line', true, this.came)
   }
   /** It is so from now on, or no longer. */

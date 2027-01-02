@@ -20,6 +20,7 @@ test('a minute has the line, the corrections and the orders of the player', { sk
   assert.deepEqual(calm.trip, [100, 100, 100])
   assert.ok(calm.ahead[0]! >= 2 && calm.cost > 0)
   assert.ok(Math.max(...calm.quiet) < 100, `${calm.quiet}`)
+  assert.ok(calm.still[0] === 0 && calm.still[1]! < 100 && calm.still[2] === 1, `${calm.still}`)
 
   // Nothing comes for a second. Meanwhile somebody of the others walks away
   const closed = match.turn - 2
@@ -62,6 +63,49 @@ test('a minute has the line, the corrections and the orders of the player', { sk
   assert.equal(minute.take(), undefined)
 })
 
+test(
+  'a picture that stands and then jumps is in it, and a line that was gone',
+  { skip },
+  async t => {
+    const one = await table(t)
+    const { match, order, server, turn, wait } = one
+    const { minute } = match.log
+    play(one, 30)
+    minute.take()
+    turn(() => order(PICK, 0, one.braves()[0]!.id))
+    const { closed } = match
+    for (let i = 0; i < 60; i++) turn()
+    match.reconnected()
+    server(closed + 70)
+    for (let i = 0; i < 5; i++) turn()
+    const seen = minute.take()!
+    const [times, longest, step] = seen.still
+    assert.ok(times === 1 && longest! > 1000 && longest! < 2500 && step! > 20, `${seen.still}`)
+    assert.equal(seen.broke, 1)
+    assert.match(
+      tellMinute(seen),
+      /1 times the picture stood, up to \d{4} ms \| it went \d+ turns at once/
+    )
+    // He leaves while it stands
+    for (let i = 0; i < 60; i++) turn()
+    const last = minute.take()!.still
+    assert.ok(last[0] === 1 && last[1]! > 1000, `${last}`)
+    // After a sleep the first tick comes before the news
+    server(match.turn)
+    play(one, 20)
+    minute.take()
+    wait(60_000)
+    turn()
+    server(match.closed + 700)
+    for (let i = 0; i < 20; i++) turn()
+    const { still } = minute.take()!
+    assert.ok(still[2]! < 3, `${still}`)
+    // One of an older page
+    const { still: _, broke: __, again: ___, ...old } = seen
+    assert.ok(isMinute(old) && !tellMinute(old as typeof seen).includes('stood,'))
+  }
+)
+
 test('what a page does while it catches up or nobody sees it is no trouble', { skip }, async t => {
   const one = await table(t)
   const { game, match, other, server, turn, wait } = one
@@ -73,8 +117,9 @@ test('what a page does while it catches up or nobody sees it is no trouble', { s
   for (let i = 0; i < 5; i++) turn()
   while (match.behind) match.work(1000, true)
   turn()
-  const { late, skipped } = minute.take()!
-  assert.deepEqual([late, skipped], [0, 0])
+  const caught = minute.take()!
+  assert.deepEqual([caught.late, caught.skipped, caught.still[0]], [0, 0, 0])
+  assert.ok(caught.still[2]! <= 1, `${caught.still}`)
 
   // A better guess is there, and then the page is hidden for half a minute. The next tick can have a turn or none
   const { start_x, start_y } = game.tribe(0)
@@ -89,7 +134,8 @@ test('what a page does while it catches up or nobody sees it is no trouble', { s
     wait(30_000)
     game.tick({ turn: hasTurn })
     turn()
-    const { wrong, away } = minute.take()!
+    const { wrong, away, still } = minute.take()!
+    assert.ok(still[1]! < 250, `${still}`)
     assert.ok(away >= 30_000 && wrong[1]! < 1000, `${away} away, ${wrong} wrong, ${hasTurn}`)
   }
 
@@ -116,6 +162,7 @@ test('not all that a page can send is a minute', () => {
     { ...good, worst: [1] },
     { ...good, wrong: [] },
     { ...good, fps: 5 },
+    { ...good, still: [1] },
     { ...good, moved: [1] },
     { ...good, trip: [[1]] },
   ]

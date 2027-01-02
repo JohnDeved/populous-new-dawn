@@ -117,17 +117,17 @@ The packs `core` and those of the map must be there before. Of a name count 15 l
 | Bytes from the server | `match.hear(bytes)`, also those that come before the first tick |
 | `pong` | `match.measured(ms)`: the way there and back. Orders that come back measure it too |
 | `{differs}` | `match.again(differs)`. It plays everything again behind the picture. Until that is done, about 2 seconds for each minute of the match, the match goes on as it is |
-| The line is broken | `match.reconnected()` before the next one opens, and there `have=` with `match.closed` |
+| The line is broken | `match.reconnected()` before the next one opens, and there `have=` with `match.closed`. Own orders that have never come there go out with its first message, but none that is four seconds old, and none after a long gap |
 | The page was loaded again | A new `Match` and `have=0`. The server tells everything from the start |
 | The page is hidden, or a curtain is up | `match.work(20)` again and again: so many milliseconds of catching up. A tick alone does 3, and 6 after a long gap |
 | The match is over for this page | `match.end()` before another mission starts. That one is no network game any more, and has the gameplay that the player has chosen |
 
 To draw: `game.asides` has, by the number of a person or vehicle, how far from his place in the game he is drawn: x, y and height to add. It changes with each turn, and without a match it is undefined. `Things.take` in app/picture/objects.ts adds it, and so the whole picture has it. What takes a place from the engine itself has to add it too: the camera that follows somebody, and panels that hang on him.
 
-To read: `trip` is the way to the server and back in milliseconds, time for a sign above 250. `turn` is the one on the screen, and can go back after the server has stood still, `closed` the last one of the server, `certainTurn` how far the certain game is. `behind` counts closed turns that the player has not seen. Above `GAP` (24, two seconds) orders are not taken and the picture stands still until it is there: time for a curtain. `waits` says that nothing has come from the server for 20 turns and the game stands still. `result` and `out` say who has won and who is out.
+To read: `trip` is the way to the server and back in milliseconds, time for a sign above 250. `turn` is the one on the screen, and can go back after the server has stood still, `closed` the last one of the server, `certainTurn` how far the certain game is. `behind` counts closed turns that the player has not seen. Above `GAP` (24, two seconds) orders are not taken and the picture stands still until it is there: time for a curtain. `waits` says that nothing has come from the server for 40 turns, a bit more than three seconds, and the game stands still. For somebody who watches it is 26. `result` and `out` say who has won and who is out.
 
 - A cast shortly before a hit throws the Shaman comes to `give` one turn late, see `app/controls/at-once.ts`. For the match it is an order like all others. Only her voice and the button tell of it at the click.
-- An order that the server does not send back within 4 seconds vanishes from the picture.
+- An order that the server does not send back within 4 seconds vanishes from the picture. A new line gives it 4 more.
 - Only the orders in `match-orders.ts` go out: none for speed, options, cheats, alliances or the end of a level. Each page also looks whether an order is about something that the player has. All leave out the same ones. A page that leaves says so to the server, which takes the tribe out for all.
 - A match begins with the records of the tribes as `boot` has left them (`unusedTribes`). Each level leaves something there that the start of the next one does not clear, and only on this page.
 - A tribe without a player is gone for good. In the original its Shaman comes back after half a minute and stands there until the end (`endReturn`).

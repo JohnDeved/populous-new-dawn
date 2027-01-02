@@ -27,12 +27,20 @@ export interface Minute {
   /** Turns that the picture has left out or shown again, and ticks in which it stood because nothing came. */
   skipped: number
   stood: number
+  /**
+   * What a player calls a jump: how often the picture stood for more than a quarter of a second, the longest time, and
+   * the most turns that it went at once. Not while the page comes back from a sleep or a reload.
+   */
+  still: number[]
   /** Time without ticks: nobody saw the page, or the computer did something else. */
   away: number
   /** Own orders: those that had to wait, those that the server moved to a later turn, and those that never counted. */
   waited: number
   late: number
   lost: number
+  /** How often the line was gone, and own orders that went out once more over the next one. */
+  broke: number
+  again: number
   /** What a turn takes here. One on the screen needs about three. */
   cost: number
 }
@@ -44,8 +52,8 @@ export interface PageMinute extends Minute {
 
 /** Seconds, and corrections that are named. */
 const [SECONDS, NAMED] = [120, 3]
-/** Without a tick for so long the page has stood still. */
-const STANDS = 400
+/** Without a tick for so long the page has stood still, and with no new turn for so long the picture has. */
+const [STANDS, STILL] = [400, 250]
 
 const among = (all: readonly number[], part: number) =>
   Math.round(all.toSorted((a, b) => a - b)[Math.floor((all.length - 1) * part)] ?? 0)
@@ -62,6 +70,9 @@ export class MinuteLog {
   private came: number | undefined
   private ticked: number | undefined
   private wrongSince: number | undefined
+  /** The turn on the screen and since when. None: the page has to hear how far the match is, and to catch up. */
+  private shown: { turn: number; at: number } | undefined
+  private hasNews = false
 
   constructor(now: () => number) {
     this.now = now
@@ -86,10 +97,13 @@ export class MinuteLog {
       wrong: [0, 0],
       skipped: 0,
       stood: 0,
+      still: [0, 0, 0],
       away: 0,
       waited: 0,
       late: 0,
       lost: 0,
+      broke: 0,
+      again: 0,
       cost: 0,
     }
   }
@@ -102,6 +116,7 @@ export class MinuteLog {
   heard(): void {
     const { came, one } = this
     const now = (this.came = this.now())
+    this.hasNews = true
     const second = Math.floor((now - this.began) / 1000)
     if (came === undefined || second >= SECONDS) return
     while (one.quiet.length <= second) one.quiet.push(0)
@@ -113,13 +128,29 @@ export class MinuteLog {
     if (ticked !== undefined && now - ticked > STANDS) {
       one.away += Math.round(now - ticked)
       // Nobody has seen it meanwhile
-      this.wrongSince = undefined
+      this.wrongSince = this.shown = undefined
+      this.hasNews = false
     }
+    this.goesOn(turn, closed, now)
     if (waits) one.stood++
     if (!turn) return
     if (one.turn < 0) one.turn = turn
     one.turns = Math.max(one.turns, turn - one.turn)
     this.aheads.push(turn - closed)
+  }
+  private goesOn(turn: number, closed: number, now: number): void {
+    const { shown } = this
+    if (shown?.turn === turn || (!shown && (turn < closed || !this.hasNews))) return
+    this.shown = { turn, at: now }
+    if (!shown) return
+    this.stood(now - shown.at)
+    const { still } = this.one
+    still[2] = Math.max(still[2]!, Math.abs(turn - shown.turn))
+  }
+  private stood(time: number): void {
+    const { still } = this.one
+    if (time > STILL) still[0]!++
+    still[1] = Math.max(still[1]!, Math.round(time))
   }
   /** Whether the page knows something better than what is on the screen. It asks in each tick. */
   isWrong(on: boolean): void {
@@ -151,7 +182,7 @@ export class MinuteLog {
     one.worst.sort(([, , a], [, , b]) => b! - a!)
     one.worst.length = Math.min(one.worst.length, NAMED)
   }
-  count(what: 'skipped' | 'waited' | 'late' | 'lost', times = 1): void {
+  count(what: 'skipped' | 'waited' | 'late' | 'lost' | 'broke' | 'again', times = 1): void {
     this.one[what] += times
   }
   cost(time: number): void {
@@ -167,6 +198,12 @@ export class MinuteLog {
       this.addWrong(now - this.wrongSince)
       this.wrongSince = now
     }
+    // It still stands, and that can be why he leaves
+    const { shown, ticked } = this
+    if (shown && now - shown.at > STILL && now - ticked! < STANDS) {
+      this.stood(now - shown.at)
+      shown.at = now
+    }
     this.begin()
     if (one.turn < 0) return undefined
     one.trip = trips.length ? [0.5, 0.95, 1].map(part => among(trips, part)) : []
@@ -181,7 +218,17 @@ const isList = (value: unknown, length = 0) =>
   Array.isArray(value) && value.every(isNumber) && (!length || value.length === length)
 /** The records have what a page has sent, and that can be anything. */
 export function isMinute(said: unknown): said is PageMinute {
-  const { trip, quiet, ahead, wrong, worst, fps, about: _, ...others } = said as Partial<PageMinute>
+  const {
+    trip,
+    quiet,
+    ahead,
+    wrong,
+    worst,
+    still,
+    fps,
+    about: _,
+    ...others
+  } = said as Partial<PageMinute>
   return (
     isNumber(others.turn) &&
     Object.values(others).every(isNumber) &&
@@ -189,6 +236,7 @@ export function isMinute(said: unknown): said is PageMinute {
     isList(wrong, 2) &&
     Array.isArray(worst) &&
     worst.every(one => isList(one)) &&
+    (still === undefined || isList(still, 3)) &&
     (fps === undefined || isList(fps, 2))
   )
 }
@@ -200,6 +248,8 @@ export function tellMinute(one: PageMinute): string {
   const seconds = Math.floor(one.turn / 12)
   const { trip, quiet, ahead, wrong, fps } = one
   const holes = quiet.filter(time => time > 250)
+  // Older ones have none
+  const [times, longest, step] = (one.still as number[] | undefined) ?? [0, 0, 0]
   const words = [
     `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`.padStart(6),
     `ping ${trip.join('/') || '-'}`,
@@ -209,6 +259,10 @@ export function tellMinute(one: PageMinute): string {
     `a turn takes ${one.cost} ms`,
     ...(fps ? [`${fps[0]} fps, one picture ${fps[1]} ms`] : []),
     ...(holes.length ? [`${holes.length} holes in the line, up to ${Math.max(...holes)} ms`] : []),
+    ...some(times!, `times the picture stood, up to ${longest} ms`),
+    ...(step! > 2 ? [`it went ${step} turns at once`] : []),
+    ...some(one.broke, 'times without a line'),
+    ...some(one.again, 'orders sent again'),
     ...some(one.skipped, 'turns skipped'),
     ...some(one.stood, 'ticks stood'),
     ...some(one.away, 'ms away'),

@@ -189,8 +189,9 @@ test('the log of a match says what a bad line did to the picture', { skip }, asy
     assert.ok(settled.every(packet => said.includes(`${packet}`)))
     lost += said.length
   }
+  // Not even those of the moment in which his line was cut
   assert.ok(
-    lost > 0 && glided > 5 && Math.min(...corrections) > 5,
+    lost === 0 && glided > 5 && Math.min(...corrections) > 5,
     `${lost} ${glided} ${corrections}`
   )
 

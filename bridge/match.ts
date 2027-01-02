@@ -48,8 +48,13 @@ import {
 
 /** Milliseconds of a turn: at the server, and what the clock of the engine counts for it. */
 const [TURN, COUNTED] = [1000 / 12, 84]
-/** So many turns the game runs on without news. A way of 300 ms needs five or six. */
-const MOST_AHEAD = 20
+/**
+ * So many turns the game runs on without news. A way of 300 ms needs five or six. The rest is for holes in the line: on
+ * a long way a lost packet, and then the same one again, takes two seconds. If the picture stands meanwhile,
+ * everybody is suddenly elsewhere afterwards. What it guesses in that time is mostly right. Who watches sees no
+ * guesses, and is told after so many turns that nothing comes.
+ */
+const [MOST_AHEAD, NO_NEWS] = [40, 26]
 /**
  * So many turns late, and behind the server, it does not run faster to be in time, but jumps. So many turns too
  * early it does not run slower, but goes back.
@@ -129,7 +134,7 @@ const [VOICE, LAST_VOICE, TO_OTHERS] = [0x76, 0x87, 0x16]
 const forAll = (cue: number): number =>
   cue >= VOICE && cue <= LAST_VOICE ? cue + TO_OTHERS : (OWN_CUES.get(cue) ?? cue)
 /** Turns whose ticks are remembered, and how many ticks a turn has. Sometimes it is one more. */
-const [REMEMBERED, TICKS] = [48, 3]
+const [REMEMBERED, TICKS] = [64, 3]
 
 /**
  * A sound that is so many turns from the picture or from the last closed turn is not to be heard. After a hole in the
@@ -167,8 +172,10 @@ interface Given extends Order {
   /** The turn in which the player saw it, and when that was. */
   turn: number
   at: number
-  /** Sent over a line that is gone. */
+  /** Sent over a line that is gone, or given while there was none. */
   old?: boolean
+  /** It has gone out at least once. */
+  sent?: boolean
 }
 /** What is told, and who or what tells it. */
 type Sign = [what: string, teller?: Teller | undefined]
@@ -239,6 +246,8 @@ export class Match {
   readonly orders = new Map<number, Order[]>()
   /** Orders of the player that the server has not announced yet. */
   private given: Given[] = []
+  /** The line is gone, and the next one has not told anything yet. */
+  private isCut = false
   /** The one that he has just given, if it happens now. */
   private fresh: Order | undefined
   /** The turn that the server has given to the last one that it has announced. */
@@ -327,7 +336,7 @@ export class Match {
   get waits(): boolean {
     if (!this.watches) return this.turn >= this.closed + MOST_AHEAD
     // Not by `origin`: the server stands still while no player is there
-    return (this.now() - this.heardAt) / TURN > MOST_AHEAD + WATCHES_BEHIND
+    return (this.now() - this.heardAt) / TURN > NO_NEWS
   }
   /** How much of the closed turns has been played, 0 to 1. While somebody catches up. */
   get progress(): number {
@@ -406,16 +415,30 @@ export class Match {
       this.closed = closed
       this.heardAt = now
     }
-    // A new line begins with all that the server knows. What is not in it never came there
-    this.forget(({ old }) => old)
+    if (this.isCut) this.sendAgain(now)
     this.log.hears()
+  }
+
+  /**
+   * A new line begins with all that the server knows. Own orders that are not in it never came there, and go out once
+   * more, but no old ones: nobody wants to see them happen after a long time.
+   */
+  private sendAgain(now: number): void {
+    this.isCut = false
+    this.forget(({ old, at }) => old && (this.behind > GAP || now - at >= LOST_AFTER))
+    for (const one of this.given) {
+      if (!one.old) continue
+      Object.assign(one, { old: false, sent: true, at: now })
+      this.tells.send(one.packet)
+      this.log.minute.count('again')
+    }
   }
 
   /** These orders do not come back any more. */
   private forget(isGone: (one: Given) => boolean | undefined): void {
     this.given = this.given.filter(one => {
       if (!isGone(one)) return true
-      this.log.lost(one.turn, one.packet)
+      this.log.lost(one.turn, one.packet, one.sent)
       return false
     })
   }
@@ -447,6 +470,7 @@ export class Match {
   reconnected(): void {
     for (const turn of this.orders.keys()) if (turn > this.closed) this.orders.delete(turn)
     for (const one of this.given) one.old = true
+    this.isCut = true
     this.log.breaks()
   }
 
@@ -506,10 +530,11 @@ export class Match {
     const most = this.closed + MOST_AHEAD + 1
     const turn = Math.max(next, this.closed + 1, Math.min(inTime, most), this.lastOwn)
     new DataView(packet.buffer).setUint32(0, turn, true)
-    this.tells.send(packet)
+    // Without a line it waits for the next one, so that none overtakes an older one
+    if (!this.isCut) this.tells.send(packet)
     this.log.given(turn, command, turn - next)
     const waits = turn > next
-    const order = { seat, packet, turn, at }
+    const order = { seat, packet, turn, at, old: this.isCut, sent: !this.isCut }
     this.given.push(order)
     if (waits && command === CAST) this.announceCast(packet[SPELL]! >> 3, turn)
     if (waits || this.choice.isEarly) this.showChoice(turn, packet)
