@@ -234,7 +234,7 @@ async function start() {
   const isProgram = navigator.webdriver || address.has('nowelcome')
   const isNew = isNewPlayer()
   const pace = test ? undefined : new Pace()
-  const strain = new Strain()
+  const strain = new Strain(steps => picture.pixelsAt(steps))
   for (const setting of graphicsSettings(picture, pace)) settings.add(setting)
   // For trying the picture: ?set=land detail:ultra,tube:monitor or ?set=Pixel art,world resolution:1
   const wishes = address.get('set') ?? ''
@@ -568,15 +568,17 @@ async function start() {
   function loop(now: number) {
     requestAnimationFrame(loop)
     if (pace?.rests(now)) return
-    if (flow.loads || !inMission(game)) strain.rest(now)
-    else if (pace) strain.look(now, pace.usual, work, picture.cardTime)
+    if (flow.loads || !inMission(game) || !picture.canEase) strain.rest(now)
+    else if (pace) strain.look(now, pace.usual, work, picture.card)
     picture.eased = strain.steps
     const begun = performance.now()
+    picture.card.begin()
     try {
       draw(now)
     } catch (error) {
       complain(error, 'page')
     }
+    picture.card.end()
     work = performance.now() - begun
   }
   notes.waits = () =>

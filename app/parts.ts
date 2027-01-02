@@ -206,8 +206,12 @@ export interface Picture extends Part {
   readonly autoSharpness: number
   /** The card has too much to do: `sharpness` comes to so many steps less while it is left to us. */
   eased: number
-  /** Milliseconds that the card takes for a picture of 2D-HD, 0 if the browser does not tell. */
-  readonly cardTime: number
+  /** Whether it is left to us, and so `eased` changes something. */
+  readonly canEase: boolean
+  /** So many pixels the world has after so many steps. */
+  pixelsAt(steps: number): number
+  /** The time of the card, see app/picture/card.ts. */
+  readonly card: CardClock
   /** Whether this card can do it. */
   offers(smooth: Smooth): boolean
   /** What is chosen, in few words. */
@@ -436,6 +440,15 @@ export interface Settings {
 }
 
 /** What the performance display looks at. */
+/** Milliseconds that the card takes for a picture of 2D-HD at the least and at the most, 0 if the browser does not tell. */
+export interface CardClock {
+  readonly least: number
+  readonly most: number
+  /** Around all work of the page for a picture. */
+  begin(): void
+  end(): void
+}
+
 export interface Inside {
   renderer: THREE.WebGPURenderer
   /** The clock of the card. */

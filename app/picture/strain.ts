@@ -2,6 +2,7 @@
  * Notices when the graphics card has too much to do, for the world resolution "Auto". Late pictures say so. Where the
  * browser also tells how long the card takes, that says whether it is the card at all, and whether it has time for more.
  */
+import type { CardClock } from '../parts.ts'
 import { PIXELS } from './looks.ts'
 
 /** So many times as long as usual is late. A slow card needs 4 refreshes for a picture in place of 3, or 3 in place of 2. */
@@ -32,6 +33,12 @@ const ENOUGH = 1000 / 60
  * it cannot hold the rate, also if no picture comes late yet. With less than the third there is time for the step back.
  */
 const [BUSY, OVER, FREE] = [0.7, 1.1, 0.85]
+/** So much of its time the card needs for any number of pixels. */
+const FIXED = 0.3
+/** Nobody knows. */
+const UNKNOWN = { least: 0, most: 0 }
+
+type Needs = Pick<CardClock, 'least' | 'most'>
 
 /** Milliseconds. Times are the start of a picture. */
 export class Strain {
@@ -46,6 +53,12 @@ export class Strain {
   private busy = 0
   private back = -Infinity
   private calm = CALM
+  private readonly pixelsAt: (steps: number) => number
+
+  /** `pixelsAt`: so many the world has in this window after so many steps. */
+  constructor(pixelsAt = (steps: number): number => PIXELS[steps]!) {
+    this.pixelsAt = pixelsAt
+  }
 
   /** No mission is played. The next one begins with as many pixels. */
   rest(now: number): void {
@@ -57,9 +70,9 @@ export class Strain {
 
   /**
    * At each picture. `usual`: from one to the next, 0 if not known. `work`: of the processor for the one before. `card`:
-   * of the card, 0 if not known.
+   * what the card needs at the least and at the most, 0 if not known.
    */
-  look(now: number, usual: number, work: number, card = 0): void {
+  look(now: number, usual: number, work: number, card: Needs = UNKNOWN): void {
     const { late, uneven, last, steps } = this
     const gap = now - last
     this.last = now
@@ -80,19 +93,26 @@ export class Strain {
     }
     if (uneven.length >= SOME) this.busy = now
     const isMany = late.length >= MANY && late.at(-1)! - late[0]! >= APART
-    if (steps ? counts && this.isOver(isMany, card / due(steps)) : isMany) {
+    if (steps ? counts && this.isOver(isMany, card.least / due(steps)) : isMany) {
       this.steps++
       this.calm = now - this.back < SOON ? Math.min(2 * this.calm, MOST_CALM) : CALM
       late.length = uneven.length = 0
       this.busy = now
     } else if (steps) {
-      // At the most it takes as much longer as there are more pixels
-      const then = (card * PIXELS[steps - 1]!) / PIXELS[steps]!
-      const calm = then > FREE * due(steps - 1) ? SELDOM : this.calm
-      if (now - this.busy < calm) return
+      if (now - this.busy < this.calmFor(card, FREE * due(steps - 1))) return
       this.steps--
       this.back = this.busy = now
     }
+  }
+
+  /** So long it has to be calm before the step back, if the card then has so many milliseconds. */
+  private calmFor(card: Needs, free: number): number {
+    const { steps, pixelsAt, calm } = this
+    // That one was always only tried
+    if (steps === 1) return calm
+    const more = FIXED + ((1 - FIXED) * pixelsAt(steps - 1)) / pixelsAt(steps)
+    if (card.most * more <= free) return calm
+    return card.least * more <= free ? MOST_CALM : SELDOM
   }
 
   /** From the first step on a card has to be known to be too slow. `part`: of the time of a picture that it needs. */

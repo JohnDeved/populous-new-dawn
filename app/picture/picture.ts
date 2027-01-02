@@ -144,7 +144,7 @@ export async function createPicture(
   let final: Final | undefined
   /** See `Picture.eased`. */
   let eased = 0
-  const cardTime = new CardTime()
+  const cardTime = new CardTime(() => (stage?.hd ? queueOf(stage.renderer) : undefined))
   /** What the picture has. The files for it are there, and it changes only at the beginning of a step of `work`. */
   const looks: Looks = { ...STANDARD }
   /** What the player wants, also while its files are on their way or do not come. The words of the settings come from it. */
@@ -692,9 +692,11 @@ export async function createPicture(
       if (value !== eased) cardTime.clear()
       eased = value
     },
-    get cardTime() {
-      return looks.hd === 'off' ? 0 : cardTime.usual
+    get canEase() {
+      return looks.hd !== 'off' && looks.sharpness === 'auto' && looks.smooth !== 'ssaa'
     },
+    pixelsAt: steps => canvas.width * canvas.height * autoSharpness(looks, steps) ** 2,
+    card: cardTime,
     offers,
     // What is there, even if something could not be loaded
     about: () =>
@@ -738,7 +740,6 @@ export async function createPicture(
       if (!stage || !final || stale || (picture.dresses && !moment.loads)) return
       try {
         show(moment, stage, final)
-        if (stage.hd) cardTime.ask(queueOf(stage.renderer))
         failures = 0
         wait = AGAIN
       } catch (error) {

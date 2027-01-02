@@ -167,7 +167,7 @@ export class Final {
     this.world?.setSize(wide, high)
     this.smoothed?.setSize(wide, high)
     this.developed?.setSize(wide, high)
-    hd?.setSize(wide, high)
+    hd?.setSize(wide, high, way === 0 && factor < 1)
     this.whole?.setSize(width, height)
     this.from.value.set(wide, high)
     this.to.value.set(width, height)
