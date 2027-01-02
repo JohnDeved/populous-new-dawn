@@ -51,17 +51,19 @@ After each step: pictures, the price, and the owner looks.
 | `daytime.ts` | the light and the sky of each hour, and the hour at which a mission begins |
 | `region.ts` | the circle of land that is seen, and where the ball of the world ends in the picture |
 | `sun.ts` | the two maps of shadows, a sharp and a soft one |
-| `corners.ts`, `reliefs.ts` | worked out once for each mission, in the thread of `finer-worker.ts`: normals and openness of each corner of the models, and the relief of their tiles |
+| `corners.ts`, `reliefs.ts` | worked out once for each mission, each in a thread of `finer-worker.ts`: normals and openness of each corner of the models, and the relief of their tiles |
 | `depth.ts` | both on the card, and how a shader asks for them |
 | `effects.ts` | the kinds of lights, and which pictures of the original shine. All looks load it: it is a table |
 | `lamps.ts` | the map of lights; sparkles close to each other are one steady light |
 | `hues.ts` | what colours a sky has, and for which time of the day that of the original is painted |
-| `clouds.ts` | the clouds as a field in space, and their shadows |
+| `clouds.ts`, `heaps.ts` | the clouds as a field in space, and their shadows; the two pictures of it, painted by code |
 | `sight.ts` | the way of a look through that field |
 | `flock.ts` | the clouds in the picture, before or behind what stands there |
 | `heaven.ts` | the sky: colours, stars, sun |
 | `rays.ts` | light in the air |
-| `ground.ts` | what the ground is made of, its relief, and how each kind takes the light |
+| `ground.ts`, `making.ts` | the relief of the ground, and how each kind takes the light; what each cell is made of |
+| `painters.ts`, `rows.ts` | a whole new land, painted by up to four other threads |
+| `pictures.ts` | pictures that are the same in all missions, painted once in a thread of their own: details of the ground, clouds, small waves, the moon |
 | `details.ts` | the small repeating pictures of it: ripples, soil, crust and glitter |
 | `patches.ts` | the soft noise that moves a border between two kinds of ground |
 | `walls.ts` | the painted land on cliffs, without stretching |
@@ -69,13 +71,14 @@ After each step: pictures, the price, and the owner looks.
 | `trails.ts` | where people have just been, for the grass |
 | `forces.ts` | blasts, shots and storms that bend grass and leaves |
 | `shore.ts` | how far each corner of the map is from the shore |
-| `water.ts` | the sea and the waves at the shore |
+| `water.ts`, `waves.ts` | the sea and the waves at the shore; the picture of the small waves |
 | `wakes.ts` | foam behind boats, rings around swimmers and splashes |
 | `weather.ts` | the weather as a few numbers that change softly |
 | `mist.ts`, `unseen.ts` | the mist on land that nobody has seen, and how it opens. Only in missions 9 and 18 |
 | `falls.ts` | rain, snow, ash and dust |
 | `wet.ts` | wet ground, puddles, fresh snow and streaming sand |
 | `film.ts` | soft distance, discs of light, hot air, glow, and from light to the colours of the screen |
+| `rests.ts` | which pictures have what is slow, and which do without it |
 | `hd.ts` | puts it together: the light on land, models, people and water, haze, the three levels |
 
 **One picture:** shadows of the sun and their blur (2), lights, sky, where clouds are, world, clouds (2), soft distance (2 passes, close up 3) and its discs of light (5), glow (7), window.
@@ -120,7 +123,7 @@ After each step: pictures, the price, and the owner looks.
 - **The entries of the sorted list** say where they stand and how light falls on them (`Sorted.light`): as they are, for marks and bars; upright; a face of a model; or shining. A person has one light for his whole card, worked out for its corners and not for its pixels. The edge toward the sun is light of its own, so it is also seen on black hair.
 - **Finished pictures** (`finished.ts`): people and effects are read from a texture of 2048 x 2048 that holds them in their own colours, painted by the processor when they are first seen. All layers of a person (body, clothes, tribe) are one picture there, so each pixel of him is drawn once and takes one blended read in place of four pairs. Only his outline has the edge of light, not that of his clothes. Who is seen through keeps his layers. When the texture is full, what is missing is drawn from the bytes of the original for one picture, and the next one begins with an empty texture. At most 100 are painted for a picture, and the others wait for the next one in the same way, so a crowd never holds it up. The other looks use them too, there with the painted shadow of a person. Only round outlines are drawn from the bytes of the original, and exact pictures.
 - **Colours of the sky:** the backdrop of the original (`dsky0-Xb`), row by row, as one sees it there: under a veil of its two layers of clouds, by their mean colour and opacity. The land hides its lowest fifth, where the colours are strongest, so it is left out. The glow at its foot goes half around the horizon. The clouds have the bright, the middle and the dark colours of the original's two cloud pictures.
-- **The sky** is painted into a small picture of the directions around the camera and shown soft behind the world. So it costs the same in every window, and the land's edge stays sharp. While the camera stands it is painted only every second picture. The sun is 38 degrees high, and so in no picture of today's views.
+- **The sky** is painted into a small picture of the directions around the camera and shown soft behind the world. So it costs the same in every window, and the land's edge stays sharp. While the camera stands it is painted only in every second of the pictures that are due, see `rests.ts`. The sun is 38 degrees high, and so in no picture of today's views.
 - **Stars** (`stars.ts`) are where the sky is dark, and fade in the bright air low down: few bright ones, some of middle size, and more that one only finds when looking for them. Each is worked out for the pixel, from cells on a cube around the camera, so it is one or two pixels wide in every window. They twinkle, each in its own time. They stand still around the ball of the land, so a star stays over its place there: whoever goes over the land sees them come up before him and go down behind him. The whole sky of them also turns once in 20 minutes, or as fast as the moon when the day runs.
 - **Sun and moon** (`disc.ts`) stand the same way around as light and shadows, so each shadow points away from the disc. They are far away: they stay where they are while the camera turns or goes over the land, or the owner saw them wander. The camera looks down on a small ball, and sees the edge of the land far below level. So the disc is as high over that edge as the sun is over flat ground, for who looks toward it. From 36 degrees up it stands exactly where the light comes from, which is out of the picture in the normal view. They rise out of the sea and sink into it, and change places while both are under its edge. Only seen from space they fade there.
 - **The sun** is nearly white high up. Low it is gold in its middle and orange at its edge, a little wider than high, and redder toward the land. The last step makes all that is very bright white, so a low sun is only as bright as its colour allows. The rest is glow, and the sky around it turns golden. There is no star of beams.
@@ -270,6 +273,10 @@ The exact look costs 0.35 there, and 0.5 with the globe. While the camera moves 
 
 **No picture much slower than the one before:** one that takes longer than 8.3 ms comes late, also if the next one is quick. So while the camera stands the clouds are not drawn whole in every second picture, but a quarter of them in each, from above to below, and the map of shadows and the rays of the sun take turns. While lightning flashes all of them are drawn.
 
+**A mission can be played after 0.9 seconds** on an Apple M5, nearly as soon as in the usual look (0.75). The land has 16,384 cells, in the first picture one flies over nearly all of them, and one thread paints for 0.6 seconds. So up to four threads paint it (`painters.ts`), and one each paints the pictures of clouds, waves and ground and works out the form and the relief of the models. Meanwhile the page builds the shaders. `Hd.others` holds what is still on its way, and no picture comes before it is there. These threads know nothing of footprints, swamps and fresh earth, so the page paints such cells once more. If a thread for the land breaks, or if nothing comes from it for 15 seconds, the page paints the land. It does so with the pictures too, after 90 seconds (`thread.ts`). Only the form and the relief of the models are missing then.
+
+**About as often as a usual screen has it** (`rests.ts`): what is slow changes slowly, so every screen gets it about 60 times a second, and the other pictures of a fast screen are quicker. These are the map of shadows, the rays, the lamps, the trails in the grass, the sky, and while the camera stands the clouds. The maps of shadows and lamps lie fixed on the land. So they also stay while the camera moves, until it has gone a fiftieth of what they show (`LEAVES`). What the disc of the sun sees of the clouds stays in the same way, and only the rays themselves go with each picture. On an Apple M5 at 1920 x 1080 and 240 pictures a second that saves a fifth of the card's time, and an eighth at 60 while the camera turns.
+
 The speed test has 17 scenes of 2D-HD, also those where the camera moves, people fight and spells burn: `?speedtest=2D-HD`. Its report names the same passes by the files that draw them, see "The speed test" in [picture.md](picture.md).
 
 What each effect does for that, counted in the source:
@@ -284,8 +291,8 @@ What each effect does for that, counted in the source:
 | Lights and shadows of clouds | 1 | 256 x 256 | 3 to 6 | 1 MB |
 | Sky | 1 | 1024 x 288 | 1, and 1 on the screen | 2.4 MB |
 | Clouds in the sea | 1 | a fifth each way, on Medium an eighth and on Low a twelfth, only where water is seen or a little beside it | 13 to find water, then as for the clouds, with half of their steps. Not measured yet | 2.3 MB |
-| Clouds | 2, each picture a quarter of them while the camera stands | a fourth each way, in small windows finer far out, up to 800,000 pixels, and a 32nd to know where they are, before the world | 22, far out 17 | 7.7 MB |
-| Rays of the sun | 4, in the pictures between those of the map of shadows while the camera stands | a quarter each way, and four of 512 x 320 as the disc sees the clouds | 12 times 4, only where far air is seen. For what the disc sees 58 steps through the clouds | 7.6 MB |
+| Clouds | 2, a quarter of them at a time while the camera stands | a fourth each way, in small windows finer far out, up to 800,000 pixels, and a 32nd to know where they are, before the world | 22, far out 17 | 7.7 MB |
+| Rays of the sun | 4, each after a picture with the map of shadows. While the camera moves the last 3 of them come in each picture | a quarter each way, and four of 512 x 320 as the disc sees the clouds | 12 times 4, only where far air is seen. For what the disc sees 58 steps through the clouds | 7.6 MB |
 | Soft distance | 2, close up 3 | half each way | 10 and 22, so about 8 for each soft pixel of the screen, and less than half of it in the normal view. Close up 10, up to 22, and 9 | 54 MB |
 | Discs of light | 5 | tiles of 5 to 30 pixels, discs on half the size each way | 1 for four pixels of the small picture, 98 for each tile with light in 3 passes, 1 for each pixel of a disc. A tile without light costs 1 read for each of its 4 corners. No pass where nothing is soft enough for a disc | 11 MB |
 | Ground | 0 more | full | nothing where all is water. For each pixel of land 2 and one for each thing it is made of, so mostly 3. Sand toward the sun 4. On a cliff 9 to 14 more, most of them single texels of tables. 200 to 300 steps of arithmetic, on a cliff more | 22 MB |

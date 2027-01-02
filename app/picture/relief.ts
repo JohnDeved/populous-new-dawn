@@ -70,6 +70,7 @@ import type { Colours } from './colours.ts'
 import { crisp, Slope, withCopies } from './crisp.ts'
 import { CLIFFS, FINER, HEIGHTS, RELIEF, TABLE } from './finer.ts'
 import type { Answer, Order } from './finer-worker.ts'
+import { ask } from './thread.ts'
 import { MAP } from './ground.ts'
 import type { Wall } from './hd/walls.ts'
 import { eachRun } from './tiles.ts'
@@ -377,22 +378,7 @@ export class Relief {
 const WORKER = new URL('./finer-worker.ts', import.meta.url)
 export const finerFile = (): Promise<void> => arrived(WORKER.href)
 /** Tables of a landscape, or its tiles, from a thread of its own. */
-export async function finer(order: Order): Promise<Answer> {
-  const { promise, resolve, reject } = Promise.withResolvers<Answer>()
-  await finerFile()
-  const worker = new Worker(WORKER, { type: 'module' })
-  worker.addEventListener('message', ({ data }: MessageEvent<Answer>) => resolve(data))
-  // There is no message if the file could not be loaded
-  worker.addEventListener('error', ({ message }) =>
-    reject(new Error(message || 'The finer textures cannot be made'))
-  )
-  worker.postMessage(order, [])
-  try {
-    return await promise
-  } finally {
-    worker.terminate()
-  }
-}
+export const finer = (order: Order): Promise<Answer> => ask(WORKER, order)
 
 const MIDDLE = 90
 /** How a row of `fade0` changes the darker colours of the land, on average: red, green, blue. */

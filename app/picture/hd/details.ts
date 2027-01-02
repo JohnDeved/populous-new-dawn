@@ -4,6 +4,7 @@
  * patches.ts.
  */
 
+import { dice } from './heaps.ts'
 import { frays } from './patches.ts'
 
 /** Texels along each side, and the pictures in their order. */
@@ -14,17 +15,6 @@ export const PICTURES = 4
 export const STEEPEST = 1.5
 const TEXELS = SIDE * SIDE
 const ROUND = 2 * Math.PI
-
-/** The same row of numbers each time, 0 to 1. */
-function dice(seed: number): () => number {
-  let state = seed
-  return () => {
-    state = (state + 0x6d2b79f5) | 0
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state)
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 2 ** 32
-  }
-}
 
 /** Soft hills and hollows, -1 to 1: so many of them along each side. */
 function hills(count: number, seed: number): Float32Array {

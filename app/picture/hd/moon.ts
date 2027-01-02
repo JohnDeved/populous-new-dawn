@@ -116,7 +116,7 @@ export function paintFace(): Uint8Array<ArrayBuffer> {
 }
 
 export function faceOfMoon(): DataTexture {
-  const face = new DataTexture(paintFace(), FACE, FACE)
+  const face = new DataTexture(new Uint8Array(4 * FACE * FACE), FACE, FACE)
   face.magFilter = face.minFilter = LinearFilter
   face.needsUpdate = true
   return face

@@ -9,6 +9,7 @@
 import { mkdirSync } from 'node:fs'
 import type { Flow } from '../../app/flow.ts'
 import type { Interface, Picture, Saves, Sound } from '../../app/parts.ts'
+import type { Stage } from '../../app/picture/stage.ts'
 import type { Game } from '../../bridge/game.ts'
 import { openBrowser } from '../../tools/browser.ts'
 
@@ -183,6 +184,30 @@ const ways = await page.textContent('.pop-window footer')
 await page.click('text=Menu >> visible=true')
 await page.waitForFunction(() => flow.ready && game.globals.interface_state === 7)
 check(!ways?.includes('last save'), `an error again: "${ways}"`)
+
+// The threads that paint for 2D-HD break, or never answer. Then the page does it
+const broken = "throw new Error('broken')"
+for (const [which, how, body] of [
+  ['rows', 'break', broken],
+  ['rows', 'never answer', ''],
+  ['pictures', 'break', broken],
+] as const) {
+  const other = await browser.newPage({ viewport: { width: 640, height: 480 } })
+  await other.route(new RegExp(`${which}-worker`), route =>
+    route.fulfill({ contentType: 'text/javascript', body })
+  )
+  await other.goto(`${process.env.PAGE ?? 'http://localhost:5173/'}?mission=1&set=2D-HD&nowelcome`)
+  await other.waitForFunction(() => 'drawn' in globalThis && flow.ready && picture.isSettled)
+  const [cells, waves] = await other.evaluate(() => {
+    const { hd } = picture.inside()!.stage as Pick<Stage, 'hd'>
+    const { mean } = hd!.materials.making
+    const painted = mean.filter((part, i) => i % 3 === 1 && part).length
+    return [painted, new Set(hd!.water.waves.image.data as Uint8Array).size] as const
+  })
+  const isThere = cells > 10_000 && waves > 100
+  check(isThere, `the threads for ${which} ${how}: ${cells} cells and the waves are painted`)
+  await other.close()
+}
 await browser.close()
 console.log(bad ? `BAD ${bad} times` : 'All went on')
 process.exitCode = bad ? 1 : 0

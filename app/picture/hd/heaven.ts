@@ -53,13 +53,11 @@ import { brightness, type Hues, ROWS } from './hues.ts'
 import { compile, covering, STARLESS } from './light.ts'
 import { type Air, PLAIN } from './moods.ts'
 import { FACE, faceOfMoon } from './moon.ts'
+import type { Pictures } from './painted.ts'
 import type { Region } from './region.ts'
 import { Stars } from './stars.ts'
 
-/**
- * Size of the picture. A new one comes with every so many
- * pictures of the world: while the camera moves, and while it stands.
- */
+/** Size of the picture. A new one comes with so many of the pictures that are due: while the camera moves, and while it stands. */
 const LEVELS = {
   high: {
     wide: 1024,
@@ -442,6 +440,11 @@ export class Heaven {
     return dull < 1 && this.darkest * bright < 1.1 * DARK[1]
   }
 
+  fill({ face }: Pictures): void {
+    this.face.image.data = face
+    this.face.needsUpdate = true
+  }
+
   dispose(): void {
     this.target.dispose()
     this.rows.dispose()
@@ -513,9 +516,13 @@ export class Heaven {
     return compile(this.renderer, this.painting, camera, this.target)
   }
 
-  draw(camera: OrthographicCamera): void {
+  /** `counts`: this is one of the pictures that `Level.rests` counts. */
+  draw(camera: OrthographicCamera, counts: boolean): void {
     const { renderer, target, used, from, shown } = this
-    const isDue = ++this.age >= this.own.rests[this.stands ? 1 : 0]
+    if (counts) this.age++
+    // It reaches a little beyond what is seen, and the camera can turn farther than that at once
+    const isBeside = Math.abs(from.value.x - this.first) * from.value.y > BESIDE
+    const isDue = isBeside || this.age >= this.own.rests[this.stands ? 1 : 0]
     if (isDue && this.out.value < 1) {
       this.age = 0
       target.scissorTest = true

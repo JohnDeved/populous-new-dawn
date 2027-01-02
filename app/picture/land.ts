@@ -74,9 +74,9 @@ const TRODDEN_SHARE = 0.05
  * It spends at most this share of its time on them, or so many milliseconds if that is longer. Else a slow picture would
  * leave more to paint for the next one, and that would be slower still. The last number is always painted.
  */
-const [MOST_PAINTED, SHARE, LONGEST, LEAST_PAINTED] = [64, 0.2, 3, 8]
-/** How fast the known cost of a cell follows the measured one. */
-const FOLLOWS = 0.2
+const [MOST_PAINTED, SHARE, LONGEST, LEAST_PAINTED] = [64, 0.2, 1, 8]
+/** Milliseconds that a cell takes, until it is known here, and how fast the known cost follows the measured one. */
+const [COST, FOLLOWS] = [0.05, 0.2]
 /** Cells along each side of a square of lava that throws one light, and how many of them make all of it. */
 const [POOL, FULL] = [4, 5]
 /** For 2D-HD: the shade of the original that is all of it, and how much light this takes at the most. */
@@ -385,6 +385,7 @@ export function land(stage: Stage): Layer {
     shownFor = stage.hd
     shown = style
     if (other) {
+      stage.hd?.painters.stop()
       tiles?.dispose()
       water.dispose()
       water = emptyWater()
@@ -394,9 +395,12 @@ export function land(stage: Stage): Layer {
     }
     if (other && !finest) relief.rest()
     if (other && (!finest || stage.hd)) tiles = new Tiles(renderer, painter, landPixels)
+    const { hd } = stage
+    const isWhole = Boolean(hd) && !finest && painter.isNew
     if (finest) relief.update(painter, Infinity, tiles?.paint)
-    else tiles!.update(Infinity)
-    stage.hd?.materials.update(painter, finest)
+    else if (!isWhole && !hd?.painters.isBusy) tiles!.update(Infinity)
+    hd?.materials.update(painter, finest)
+    if (isWhole) hd!.others.push(hd!.painters.paint(painter, tiles!))
     if (!finest || stage.hd) paintWater(water, colours, painter.isFlat)
     if (other) paint()
   }
@@ -453,7 +457,7 @@ export function land(stage: Stage): Layer {
   /** So many cells with new footprints may be painted now. */
   let trodden = 0
   /** Milliseconds that a cell takes here. */
-  let cost = LONGEST / MOST_PAINTED
+  let cost = COST
   const pools = new Pools(game)
   return {
     async mission() {

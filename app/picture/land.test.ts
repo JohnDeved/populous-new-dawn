@@ -11,6 +11,15 @@ test('painting the land of 2D-HD never makes slow pictures slower', () => {
   assert.ok(cellsFor(1 / 15, 4000, 0.047) * 15 >= 2400)
 })
 
+test('a fast screen paints as many cells in a second as a usual one, and never for longer than a part of its picture', () => {
+  const cost = 0.05
+  for (const rate of [60, 120, 144, 240]) {
+    const cells = cellsFor(1 / rate, 4000, cost)
+    assert.ok(cells * cost <= Math.max(1000 / rate / 4, 1.1), `${rate}: ${cells} cells`)
+    assert.ok(cells * rate >= 3600, `${rate}: ${cells} cells`)
+  }
+})
+
 test('some cells are always painted, and without 2D-HD there is no limit', () => {
   assert.equal(cellsFor(1 / 60, 4000, 1000), 8)
   assert.equal(cellsFor(0, 4000, 0.05), 1)

@@ -103,7 +103,7 @@ const [ALONE, IN_MISSION, WITH_PANEL] = [[OVER], [ON_WORLD, OVER], [ON_WORLD, ON
 /** The files of 2D-HD, once they were needed. */
 const hdFile = late(async () => {
   const file = await import('./hd/hd.ts')
-  await Promise.all([file.detailsFile(), finerFile()])
+  await Promise.all([file.picturesFile(), file.rowsFile(), finerFile()])
   return file
 })
 /** What needs a file before the picture can have it, and which one. */
@@ -467,7 +467,10 @@ export async function createPicture(
     }
     on.hd?.hides(on.ground.fog)
     const newTiles = (await attempt(() => on.banks.restyle(looks))) ?? true
-    await on.hd?.depth.take(on.banks).catch((error: unknown) => game.complain(error, '2D-HD'))
+    if (on.hd) {
+      const { depth, others } = on.hd
+      others.push(depth.take(on.banks).catch((error: unknown) => game.complain(error, '2D-HD')))
+    }
     const now = `${styleOf(looks)} ${edition} ${hidesNow()}`
     if (newTiles || now !== before) {
       // One after the other: the globe takes what the land has made
@@ -526,10 +529,15 @@ export async function createPicture(
   /** Builds the shaders of these layers, `above` for those that lie over the world. */
   async function prepare(world: readonly number[], above: readonly number[]) {
     const drawn = [...world, ...above]
-    if (drawn.every(one => prepared.has(one))) return
-    await final!.prepare(world, above)
-    drawn.forEach(one => prepared.add(one))
+    if (!drawn.every(one => prepared.has(one))) {
+      await final!.prepare(world, above)
+      drawn.forEach(one => prepared.add(one))
+    }
+    await others()
   }
+
+  /** What other threads make for 2D-HD is there. */
+  const others = () => Promise.all(stage?.hd?.others.splice(0) ?? [])
 
   /** A mission or another screen begins. `comes`: what has to be there before. */
   async function bring(step: () => Promise<void>, comes?: () => Promise<void>) {
@@ -629,7 +637,14 @@ export async function createPicture(
     void next(async () => {
       if (!stage || !prepared.has(ON_GROUND)) return
       if (tiles) stage.banks.repaint()
-      await dress(stage)
+      // The last picture stays until all is there
+      halfDressed = Boolean(stage.hd)
+      try {
+        await dress(stage)
+        await others()
+      } finally {
+        halfDressed = false
+      }
     }).catch((error: unknown) => game.complain(error, 'picture'))
   await build()
   const picture: Picture = {

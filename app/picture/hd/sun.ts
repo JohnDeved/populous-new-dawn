@@ -49,7 +49,7 @@ import {
 } from 'three/webgpu'
 import { compile, covering } from './light.ts'
 import { type Air, PLAIN } from './moods.ts'
-import type { Region } from './region.ts'
+import type { Land } from './region.ts'
 
 /** No land and no building is higher, in camera units. */
 const HIGHEST = 1400
@@ -195,7 +195,7 @@ export class SunShadow {
    * the map is where the ray of light through a point meets the ground at height 0. So a texel is always the
    * same piece of land, and while the sun moves only the shadows move, not the grid below them.
    */
-  look({ middleX, middleZ, reach }: Region, x: number, y: number, right: Vector3): void {
+  look({ middleX, middleZ, reach }: Land, x: number, y: number, right: Vector3): void {
     const { value: sun } = this.air.toSun
     const flat = Math.hypot(sun.x, sun.z)
     this.card.value.set(sun.z / flat, 0, -sun.x / flat)

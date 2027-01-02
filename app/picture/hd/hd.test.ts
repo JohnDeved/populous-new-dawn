@@ -8,12 +8,14 @@ import type { Colours } from '../colours.ts'
 import type { Footprints } from '../footprints.ts'
 import type { Ground } from '../ground.ts'
 import { EYE, View } from '../view.ts'
-import { BOUNDS, Clouds, LEVELS, paintHeaps, SPAN, VARIES } from './clouds.ts'
+import { BOUNDS, Clouds } from './clouds.ts'
 import { LAMP, shineOf } from './effects.ts'
 import { CHANCE, paintDetails, PICTURES, SIDE } from './details.ts'
 import { levelOf } from './film.ts'
 import { forceOf, treads } from './forces.ts'
-import { Materials, paintRelief, PARTS } from './ground.ts'
+import { paintRelief } from './ground.ts'
+import { LEVELS, paintHeaps, SPAN, VARIES } from './heaps.ts'
+import { Making, PARTS } from './making.ts'
 import { Lamps } from './lamps.ts'
 import { FINER, MIRRORS } from './mirror.ts'
 import { Air, PLAIN } from './moods.ts'
@@ -428,24 +430,14 @@ test('a swamp on rock is mud, and only lava is all rock and all water', () => {
   painter.rows.fill(400)
   painter.darkness.fill(128)
   painter['seen'].fill(32)
-  const cells = 128 * 128
-  const swamps = new Uint8Array(cells)
-  const made = new Uint8Array(4 * PARTS * PARTS)
-  const ground = Object.create(Materials.prototype) as Materials
-  Object.assign(ground, {
-    stage: { footprints: { onPixels: [] } },
-    bytes: [new Uint8Array(made.length), made],
-    table: new Uint8Array(2 * 64 * 1152),
-    detail: files.disp0,
-    plants: new Uint8Array(cells),
-    mean: new Uint8Array(3 * cells),
-    swamps,
-  })
+  const ground = new Making()
+  const { swamps } = ground
+  const [, made] = ground.bytes
   const [middle, edge] = [64 * 128 + 64, 64 * 128 + 65]
   /** Rock and water of all texels of a cell. */
   const painted = (cell: number, cliff: number) => {
     painter.cliffs.fill(cliff)
-    ground['paint'](painter, cell, 0, PARTS)
+    ground.paint(painter, cell, 0, PARTS)
     return Array.from({ length: PARTS * PARTS }, (_, i) => [made[4 * i + 2]!, made[4 * i + 3]!])
   }
   const [ROCK, LAVA] = [100, 224]

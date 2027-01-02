@@ -74,14 +74,18 @@ export class Depth {
     const isSame = scale === this.tiles.scale && pixels === this.tiles.pixels
     if (models === this.models && isSame) return
     this.models = models
-    this.tiles = { scale, pixels }
+    const own = (this.tiles = { scale, pixels })
     const side = SIDE * (pixels ? scale : 1)
     const texels = pixels ? (tiles.texture.image.data as Uint8Array) : plain
-    const { corners, reliefs } = await finer({ models, texels, side }).catch((error: unknown) => {
+    // Each takes a moment, so each has a thread
+    const both = Promise.all([finer({ models }), finer({ texels, side })])
+    const [{ corners }, { reliefs }] = await both.catch((error: unknown) => {
       // The next time it tries again
-      this.models = undefined
+      if (this.tiles === own) this.models = undefined
       throw error
     })
+    // Others have come meanwhile
+    if (this.tiles !== own) return
     const height = corners!.length / 4 / ROW
     if (this.corners.image.height !== height) this.corners.dispose()
     this.corners.image = { data: corners!, width: ROW, height }

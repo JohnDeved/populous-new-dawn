@@ -34,27 +34,16 @@ import {
   Vector2,
   type VarNode,
 } from 'three/webgpu'
-import {
-  CLIFF_ROW,
-  EVEN,
-  FINE,
-  GROUND_ROW,
-  LAVA,
-  madeOf,
-  type Painter,
-  ramp,
-  ROWS,
-  sandLeft,
-  STEPS,
-  WATERY,
-} from '../bake.ts'
-import { arrived, late } from '../../late.ts'
+import { cellAt, FINE, type Painter } from '../bake.ts'
 import { CellTexture } from '../cells.ts'
 import type { Colours } from '../colours.ts'
 import { crisp, type Slope } from '../crisp.ts'
 import { MAP } from '../ground.ts'
 import type { Stage } from '../stage.ts'
 import type { Digs } from './digs.ts'
+import { Making, next, PARTS } from './making.ts'
+import type { Pictures } from './painted.ts'
+import type { Row } from './rows.ts'
 import { byteOf, CHANCE, CRUST, PICTURES, SAND, SIDE, SOIL, STEEPEST } from './details.ts'
 import { toLight } from './light.ts'
 import { patches } from './patches.ts'
@@ -64,18 +53,12 @@ import { LAYERS, steepest, type Wall, Walls } from './walls.ts'
 import { weathered } from './wet.ts'
 
 const CELLS = MAP * MAP
-/** Texels along each side of a cell in both pictures. */
-export const PARTS = 8
 /** Texels along each side of the relief. It covers 8 x 8 cells, as the detail of the land does. */
 const RELIEF = 256
 /** So uneven the relief is on average, as a slope, and how the slopes are kept in a byte. */
 const [UNEVEN, SLOPES] = [0.24, 0.8]
 /** The bumps on a wall are as strong as on flat land where it looks up less than the first, and weaker up to the second. */
 const FULL = [0.5, 0.75] as const
-/** Steps of cliffs from which ground turns to rock, and at which it is nothing else. */
-const CLIFFS = [20, 64] as const
-/** The same for the slope of the land. */
-const STEEP = [0.75, 1.3] as const
 /** Cells along each side of the pictures of details and of the relief. */
 const TILE = SIDE / FINE
 /** A texel of sand flashes if it lies so near to the right way, as a slope. */
@@ -118,8 +101,6 @@ const SHEEN = 0
 const GOLDEN = vec3(1, 0.85, 0.6)
 /** Light of lava, so that its red just stays red, and how much of it glows. */
 const [LAVA_LIGHT, LAVA_GLOW] = [0.9, 0.03]
-/** A path is worn halfway after so many steps on each pixel. */
-const WORN = 0.3
 /** Land is a wall where its normal looks up less than this, and units of height along each side of a cell. */
 const [WALL, WIDE] = [0.78, 256]
 /** How far painted light and dark stand out: on earth and grass, on rock, and on sand. */
@@ -167,10 +148,7 @@ export class Materials {
   /** The mean colour of the ground, and what it is made of, see `Ground.made`. */
   readonly colour: CellTexture
   readonly made: CellTexture
-  /** The mean colour of each cell, red, green and blue. */
-  readonly mean = new Uint8Array(3 * CELLS)
-  /** The most plants in each cell, 0 to 255. */
-  readonly plants = new Uint8Array(CELLS)
+  readonly making: Making
   private readonly stage: Stage
   private readonly air: Air
   /**
@@ -186,8 +164,6 @@ export class Materials {
   )
   /** The painted land where it is steep. Its pictures are behind the others. */
   readonly walls = new Walls(this.details, PICTURES + 1)
-  /** The details are painted. */
-  readonly ready: Promise<void>
   /** Its pale ground is never snow, so its shader is a shorter one. After a change the land needs another. */
   isDesert = false
   /** Turns of the game, for what moves. */
@@ -195,33 +171,24 @@ export class Materials {
   /** See DUNES. */
   private readonly dunes = uniform(new Vector2())
   private bank = ''
-  /** For each row and step of cliffs: grains and plants, 0 to 255. */
-  private readonly table = new Uint8Array(2 * ROWS * STEPS)
-  private detail: Uint8Array = new Uint8Array()
   /** Cells to paint: a ring that begins at `oldest`. */
   private readonly changed = new Uint16Array(CELLS)
   private oldest = 0
   private count = 0
   private readonly waiting = new Uint8Array(CELLS)
-  /** The swamp cells of the last turn, and of this one. */
-  private swamps = new Uint8Array(CELLS)
+  /** The swamp cells of this turn. Those of the last one are in `making`. */
   private marked = new Uint8Array(CELLS)
-  /** Footprints on each part of the cell that is painted now, with a border of one part. */
-  private readonly trodden = new Uint32Array((PARTS + 2) ** 2)
   /** What it leaves on the ground. */
   weather: Weather | undefined
   /** Where something has gone into the ground or come out of it. */
   digs: Digs | undefined
   /** How strong the gusts of the wind are at a place, 0 to 1. */
   gust: (place: Node<'vec2'>) => Node<'float'> = () => float(0)
-  private readonly bytes = [
-    new Uint8Array(4 * PARTS * PARTS * MAP),
-    new Uint8Array(4 * PARTS * PARTS * MAP),
-  ] as const
 
   constructor(stage: Stage, air: Air) {
     this.stage = stage
     this.air = air
+    this.making = new Making(stage.footprints)
     this.colour = new CellTexture(stage.renderer, PARTS, 4, true)
     this.made = new CellTexture(stage.renderer, PARTS, 4, true)
     const { details: one } = this
@@ -230,13 +197,11 @@ export class Materials {
     one.generateMipmaps = true
     one.anisotropy = 4
     one.wrapS = one.wrapT = RepeatWrapping
-    this.ready = pictures().then(
-      bytes => {
-        ;(one.image.data as Uint8Array).set(bytes)
-        one.needsUpdate = true
-      },
-      (error: unknown) => stage.game.complain(error, '2D-HD')
-    )
+  }
+
+  fill({ details }: Pictures): void {
+    ;(this.details.image.data as Uint8Array).set(details)
+    this.details.needsUpdate = true
   }
 
   dispose(): void {
@@ -262,7 +227,8 @@ export class Materials {
     if (!isFinest) this.walls.update(painter)
 
     this.findSwamps()
-    const [colour, made] = this.bytes
+    const { making } = this
+    const [colour, made] = making.bytes
     while (this.count) {
       const cell = this.take()
       let run = 1
@@ -271,11 +237,27 @@ export class Materials {
         run++
       }
       const width = run * PARTS
-      for (let i = 0; i < run; i++) this.paint(painter, cell + i, i * PARTS, width)
+      for (let i = 0; i < run; i++) making.paint(painter, cell + i, i * PARTS, width)
       const [x, y] = [(cell % MAP) * PARTS, Math.floor(cell / MAP) * PARTS]
       this.colour.write(x, y, width, PARTS, colour)
       this.made.write(x, y, width, PARTS, made)
     }
+  }
+
+  /** A row of cells of a whole new land. */
+  put({ row, colour, made, plants, mean }: Row): void {
+    const { making } = this
+    this.colour.put(row, colour)
+    this.made.put(row, made)
+    making.plants.set(plants, row * MAP)
+    making.mean.set(mean, 3 * row * MAP)
+  }
+
+  /** Who paints a whole land knows nothing of footprints, swamps and fresh earth. So these cells come once more. */
+  addOwn(): void {
+    const { making, digs } = this
+    for (let cell = 0; cell < CELLS; cell++) if (making.hasMore(cell)) this.add(cell)
+    for (const hole of digs?.holes.values() ?? []) digs!.paint(hole)
   }
 
   private take(): number {
@@ -289,30 +271,19 @@ export class Materials {
   /** The tables of another landscape. */
   private load(painter: Painter, colours: Colours): void {
     this.bank = colours.bank
-    this.table.fill(0)
-    for (let step = 0; step < STEPS; step++) {
-      const calm = painter.calmOf(step, EVEN)
-      for (let row = 0; row < ROWS; row++) {
-        const at = 4 * row
-        if (calm[at + 3] === WATERY) continue
-        const [grains, plants] = madeOf(calm[at]!, calm[at + 1]!, calm[at + 2]!, painter.isDesert)
-        this.table[2 * (step * ROWS + row)] = 255 * grains
-        this.table[2 * (step * ROWS + row) + 1] = 255 * plants
-      }
-    }
-    this.detail = colours.file('disp0')
+    this.making.load(painter)
+    const detail = colours.file('disp0')
     paintRelief(
-      this.detail,
+      detail,
       (this.details.image.data as Uint8Array).subarray(
         4 * SIDE * SIDE * PICTURES,
         4 * SIDE * SIDE * (PICTURES + 1)
       )
     )
-    this.walls.load(painter, this.detail)
+    this.walls.load(painter, detail)
     this.isDesert = painter.isDesert
     this.dunes.value.set(...(DUNES[colours.bank] ?? DUNE))
     this.details.needsUpdate = true
-    for (let cell = 0; cell < CELLS; cell++) this.add(cell)
   }
 
   /** Swamps come and go without a change of the land. */
@@ -320,177 +291,21 @@ export class Materials {
     const { game } = this.stage
     if (game.state.turn === this.turn.value) return
     this.turn.value = game.state.turn
-    const { marked, swamps } = this
+    const { marked, making } = this
+    const { swamps } = making
     marked.fill(0)
     game.each(({ model, x, y }) => {
       if (model !== SWAMP) return
       for (let i = 0; i < 9; i++)
-        marked[placeOf((x >> 9) + (i % 3) - 1, (y >> 9) + Math.floor(i / 3) - 1)] = 1
+        marked[cellAt((x >> 9) + (i % 3) - 1, (y >> 9) + Math.floor(i / 3) - 1)] = 1
     }, EFFECTS)
     for (let cell = 0; cell < CELLS; cell++) {
       if (marked[cell] === swamps[cell]) continue
       // Its border runs through the cells around it
-      for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) this.add(beside(cell, x, y))
+      for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) this.add(next(cell, x, y))
     }
-    this.swamps = marked
+    making.swamps = marked
     this.marked = swamps
-  }
-
-  /** A cell into both pictures, from the texel `at` of a row that is `width` wide. */
-  private paint(painter: Painter, cell: number, at: number, width: number): void {
-    const { rows, cliffs, darkness } = painter
-    const { table, detail } = this
-    const [colour, made] = this.bytes
-    const [b, c, d] = [beside(cell, 1, 0), beside(cell, 0, 1), beside(cell, 1, 1)]
-    const high = (corner: number) => rows[corner]! - (cliffs[corner] ? CLIFF_ROW : GROUND_ROW)
-    const [across, down] = [high(b) + high(d), high(cell) + high(c)]
-    const steep = Math.hypot(across - down, high(c) + high(d) - high(cell) - high(b)) / 512
-    const slope = ramp(STEEP[0], STEEP[1], steep)
-    const four = [cell, b, c, d]
-    const [sands, highs] = [four.map(one => painter.sandAt(one)), four.map(high)]
-    const steeps = four.map(one => painter.steepAt(one))
-    // The shore is known once there are colours
-    painter.calmOf(0, EVEN)
-    const wanders = patches()
-    const { shore } = painter
-    const { onPixels } = this.stage.footprints
-    let isTrodden = false
-    for (let i = 0; i < 9; i++)
-      isTrodden ||= Boolean(onPixels[beside(cell, (i % 3) - 1, Math.floor(i / 3) - 1)])
-    if (isTrodden) this.addMarks(cell)
-    const isWet = this.swampsNear(cell)
-    const step = FINE / PARTS
-    let most = 0
-    const sums = [0, 0, 0]
-    for (let i = 0; i < PARTS * PARTS; i++) {
-      const [x, y] = [i % PARTS, Math.floor(i / PARTS)]
-      const [u, v] = [(x + 0.5) / PARTS, (y + 0.5) / PARTS]
-      // Shares of the four corners
-      const [ka, kb, kc, kd] = [(1 - u) * (1 - v), u * (1 - v), (1 - u) * v, u * v]
-      const row = rows[cell]! * ka + rows[b]! * kb + rows[c]! * kc + rows[d]! * kd
-      const cliff = cliffs[cell]! * ka + cliffs[b]! * kb + cliffs[c]! * kc + cliffs[d]! * kd
-      const dark = darkness[cell]! * ka + darkness[b]! * kb + darkness[c]! * kc + darkness[d]! * kd
-      const isLava = cliff >= LAVA
-      const calm = painter.calmOf(cliff >> 2, isLava ? EVEN : dark)
-      const strength = Math.min(Math.max(3 * row - 64, 320), 1024)
-      let [red, green, blue, grains, plants] = [0, 0, 0, 0, 0]
-      for (let k = 0; k < 4; k++) {
-        const left = ((cell & 7) * FINE + x * step + 2 * (k & 1) + 1) & 255
-        const top = (((cell >> 7) & 7) * FINE + y * step + 2 * (k >> 1) + 1) & 255
-        const bump = (detail[(top << 8) + left]! << 24) >> 24
-        const rough = Math.min(Math.max(Math.round(row + (strength * bump) / 1024), 0), ROWS - 1)
-        red += calm[4 * rough]!
-        green += calm[4 * rough + 1]!
-        blue += calm[4 * rough + 2]!
-        const from = 2 * ((cliff >> 2) * ROWS + rough)
-        grains += table[from]!
-        plants += table[from + 1]!
-      }
-      const [least, brightest] = [Math.min(red, green, blue), Math.max(red, green, blue, 1)]
-      // Snow also lies on what is steep
-      const white = painter.isDesert
-        ? 0
-        : ramp(0.24, 0.1, 1 - least / brightest) * ramp(4 * 80, 4 * 130, brightest)
-      // Dull grey ground is stone, also where it is flat
-      const grey = ramp(0.32, 0.18, 1 - least / brightest) * ramp(4 * 130, 4 * 100, brightest)
-      const wet = isLava ? 1 : isWet ? this.wetAt(cell, u, v) : 0
-      const stone = Math.max(ramp(CLIFFS[0], CLIFFS[1], cliff), slope, grey) * (1 - white)
-      // The mud of a swamp covers it: rock and water that are more than 1 together are lava, see `lavaOf`
-      const rock = isLava ? 1 : Math.min(stone, 1 - wet)
-      const bare = isLava ? 0 : 1 - rock
-      const worn = isTrodden ? this.wornAt(x, y) : 0
-      // As the painter does it, see `Painter.shored`
-      const wander =
-        wanders[
-          (((cell >> 7) * FINE + y * step + 2) & 255) * 256 +
-            (((cell & 7) * FINE + x * step + 2) & 255)
-        ]!
-      const between = (of: number[]) => of[0]! * ka + of[1]! * kb + of[2]! * kc + of[3]! * kd
-      const sand = isLava ? -1 : sandLeft(between(sands), between(highs), between(steeps), wander)
-      const beach = ramp(-0.12, 0.12, sand)
-      const broken = isLava ? 0 : this.brokenAt(cell, u, v, wander)
-      const grown =
-        Math.max(plants / 4, 160 * wet) *
-        bare *
-        (1 - ramp(0.25, 0.75, worn)) *
-        (1 - ramp(-0.9, 0.05, sand)) *
-        (1 - ramp(0.3, 0.6, broken))
-      const to = 4 * (y * width + at + x)
-      colour[to] = (red / 4) * (1 - beach) + shore.sand[0]! * beach
-      sums[0]! += red / 4
-      sums[1]! += green / 4
-      sums[2]! += blue / 4
-      colour[to + 1] = (green / 4) * (1 - beach) + shore.sand[1]! * beach
-      colour[to + 2] = (blue / 4) * (1 - beach) + shore.sand[2]! * beach
-      // The other way round, because it is hardly ever there
-      colour[to + 3] = 255 * (1 - broken)
-      made[to] = Math.max(grains / 4, 255 * beach) * bare * (1 - wet)
-      made[to + 1] = grown
-      made[to + 2] = 255 * rock
-      made[to + 3] = 255 * wet
-      most = Math.max(most, grown)
-    }
-    this.plants[cell] = most
-    for (let k = 0; k < 3; k++) this.mean[3 * cell + k] = sums[k]! / PARTS ** 2
-  }
-
-  /**
-   * How deep people have worn a path in this part of the cell, 0 to 1: a little after some steps, and never
-   * more than the ground gives way. The parts around count too, also those of the cells beside it, so it is
-   * one path and no row of squares.
-   */
-  private wornAt(x: number, y: number): number {
-    const { trodden } = this
-    const at = (y + 1) * (PARTS + 2) + x + 1
-    const line = (from: number) => trodden[from - 1]! + 2 * trodden[from]! + trodden[from + 1]!
-    const sum = line(at - PARTS - 2) + 2 * line(at) + line(at + PARTS + 2)
-    const mean = sum / (16 * (FINE / PARTS) ** 2)
-    return mean / (mean + WORN)
-  }
-
-  /** Counts the footprints on each part of a cell, and on the parts around it. */
-  private addMarks(cell: number): void {
-    const { onPixels } = this.stage.footprints
-    const step = FINE / PARTS
-    for (let y = -1, to = 0; y <= PARTS; y++) {
-      const row = Math.floor(y / PARTS)
-      for (let x = -1; x <= PARTS; x++, to++) {
-        const column = Math.floor(x / PARTS)
-        const pixels = onPixels[beside(cell, column, row)]
-        let sum = 0
-        if (pixels) {
-          const from = ((y - row * PARTS) * FINE + x - column * PARTS) * step
-          for (let i = 0; i < step; i++) {
-            for (let k = 0; k < step; k++) sum += pixels[from + i * FINE + k]!
-          }
-        }
-        this.trodden[to] = sum
-      }
-    }
-  }
-
-  private brokenAt(cell: number, u: number, v: number, wander: number): number {
-    const { digs } = this
-    if (!digs?.holes.size) return 0
-    return digs.brokenAt(((cell & (MAP - 1)) + u) * 512, ((cell >> 7) + v) * 512, wander)
-  }
-
-  private swampsNear(cell: number): boolean {
-    for (let i = 0; i < 9; i++) {
-      if (this.swamps[beside(cell, (i % 3) - 1, Math.floor(i / 3) - 1)]) return true
-    }
-    return false
-  }
-
-  /** Swamps end softly half a cell around their cells. */
-  private wetAt(cell: number, u: number, v: number): number {
-    const [x, y] = [Math.floor(u - 0.5), Math.floor(v - 0.5)]
-    const [right, low] = [u - 0.5 - x, v - 0.5 - y]
-    const has = (more: number, below: number) => this.swamps[beside(cell, x + more, y + below)]!
-    const sum =
-      (has(0, 0) * (1 - right) + has(1, 0) * right) * (1 - low) +
-      (has(0, 1) * (1 - right) + has(1, 1) * right) * low
-    return ramp(0.2, 0.8, sum)
   }
 
   /** The bays and the flecks of a border between two kinds of ground at a place, -0.5 to 0.5: see patches.ts. */
@@ -1110,22 +925,6 @@ const whiteOf = (colour: Node<'vec3'>) => {
 /** A read of bytes around 128, as -1 to 1. */
 const signed = (read: Node<'vec4'>): Node<'vec4'> => read.mul(255).sub(128).div(127)
 
-const WORKER = new URL('./details-worker.ts', import.meta.url)
-export const detailsFile = (): Promise<void> => arrived(WORKER.href)
-/** The pictures of `details.ts`, painted once for all missions. */
-const pictures = late(async () => {
-  await detailsFile()
-  const worker = new Worker(WORKER, { type: 'module' })
-  try {
-    return await new Promise<Uint8Array<ArrayBuffer>>((resolve, reject) => {
-      worker.addEventListener('message', ({ data }) => resolve(data))
-      worker.addEventListener('error', ({ message }) => reject(new Error(message)))
-    })
-  } finally {
-    worker.terminate()
-  }
-})
-
 /**
  * The relief of a landscape from its detail (`disp0`), as bytes around 128: the slope to the right and
  * down, and the height compared with its surroundings. The fourth number is that of patches.ts.
@@ -1155,7 +954,3 @@ export function paintRelief(detail: Uint8Array, out: Uint8Array): void {
     out[4 * i + 3] = byteOf(2 * wanders[i]!)
   }
 }
-
-const placeOf = (column: number, row: number) => (row & (MAP - 1)) * MAP + (column & (MAP - 1))
-const beside = (cell: number, x: number, y: number) =>
-  placeOf((cell & (MAP - 1)) + x, (cell >> 7) + y)

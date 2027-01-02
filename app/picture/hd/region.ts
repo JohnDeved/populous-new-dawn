@@ -3,6 +3,9 @@ import { dot, length, max, select, uniform, vec2, vec3 } from 'three/tsl'
 import { type Node, Vector2, type Vector3, Vector4 } from 'three/webgpu'
 import { entry, unwrapped } from '../ball.ts'
 
+/** A circle of land: its middle from the camera, in camera units. */
+export type Land = Pick<Region, 'middleX' | 'middleZ' | 'reach'>
+
 /** What it needs to know of the view, see `View`. */
 export interface Eyes {
   right: { value: Vector3 }

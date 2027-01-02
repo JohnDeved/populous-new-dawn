@@ -209,7 +209,7 @@ export class Grass {
       const isBare = data.getUint32(cells + CELL * cell, true) & BARE
       const now = grown[cell]! + (isBare ? -2 : 1) * change
       grown[cell] = Math.min(Math.max(now, 0), 1)
-      const plants = materials.plants[cell]! / 255
+      const plants = materials.making.plants[cell]! / 255
       // None stands in the mist
       const open = this.hd.mist?.openAt(cell) ?? 1
       if (!plants || !grown[cell] || !open) continue
