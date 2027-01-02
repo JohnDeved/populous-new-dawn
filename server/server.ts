@@ -413,7 +413,7 @@ export class Match extends DurableObject<Env> {
     if (host) this.room.owner ??= id
     const away = this.forget(id)
     if (back && !(runs && back.out && !played)) {
-      back.heard = this.turn
+      back.heard = this.due()
       // Ready was the page that he had before
       if (back.version !== release.version) back.ready = false
       if (name && !playing) back.name = name
