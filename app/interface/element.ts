@@ -129,6 +129,9 @@ function turnBefore(spot: Spot | undefined): Spot | undefined {
   return { ...spot, x: x - way.x, y: y - way.y, height: height - way.height }
 }
 
+/** The next whole number of pixels for a unit. */
+const hard = (scale: number) => Math.ceil(scale - 1e-6)
+
 /** Some items on one sheet. */
 class Painting implements Part, Sheet {
   /** Around the items. */
@@ -248,7 +251,8 @@ class Painting implements Part, Sheet {
     const still = !glide && !at
     const width = Math.round((still ? x + box.width : box.width) * wide) - (still ? atX : 0)
     const height = Math.round((still ? y + box.height : box.height) * scale) - (still ? atY : 0)
-    card.sheet(this, atX, atY, width, height, left, right, screen.across)
+    // As sharp as its own size allows, however small the world is
+    card.sheet(this, atX, atY, width, height, hard(wide), hard(scale), left, right)
   }
 
   /** How much of its height is before land, at the left and at the right. */
