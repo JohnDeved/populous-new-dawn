@@ -73,6 +73,9 @@ export class Watched {
   private readonly rates: number[] = []
   private last: number | undefined
   private second = { from: 0, pictures: 0 }
+  /** Since the last minute: pictures in the slowest second, and the longest time between two. */
+  private slow = Infinity
+  private longest = 0
   private behind = 0
   /** A page that loads in the middle of a match first has to catch up. That does not count. */
   private isBehind = true
@@ -89,12 +92,15 @@ export class Watched {
     if (isBehind && !this.isBehind) this.behind++
     this.isBehind = isBehind
     const isFresh = this.last === undefined || now - this.last > RESTS
+    if (!isFresh) this.longest = Math.max(this.longest, now - this.last!)
     this.last = now
     if (isFresh) return void (this.second = { from: now, pictures: 0 })
     this.second.pictures++
     const length = now - this.second.from
     if (length < 1000) return
-    this.rates.push((1000 * this.second.pictures) / length)
+    const rate = (1000 * this.second.pictures) / length
+    this.slow = Math.min(this.slow, rate)
+    this.rates.push(rate)
     if (this.rates.length > SECONDS) this.rates.shift()
     this.second = { from: now, pictures: 0 }
   }
@@ -102,6 +108,13 @@ export class Watched {
   failed(words: string, ...secrets: string[]): void {
     this.errors++
     this.error ??= withoutSecrets(words, secrets)
+  }
+
+  /** See `PageMinute.fps`. The next minute begins. */
+  minute(): number[] | undefined {
+    const { slow, longest } = this
+    ;[this.slow, this.longest] = [Infinity, 0]
+    return slow === Infinity ? undefined : [Math.round(slow), Math.round(longest)]
   }
 
   get health(): Health {

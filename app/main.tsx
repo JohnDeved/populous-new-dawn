@@ -26,6 +26,7 @@ import { createCrowd, WIDEST } from './developer/crowd.ts'
 import { createMissions } from './developer/missions.ts'
 import { createPerformance, showPerformance } from './developer/performance.ts'
 import { startOf, unpack, unpackMemory } from './developer/recording.ts'
+import { computerOf } from './developer/machine.ts'
 import { readMatch, showReplay } from './developer/replay.ts'
 import { createReports, reportStart } from './developer/report.ts'
 import { SpeedTest } from './developer/speedtest.ts'
@@ -330,6 +331,7 @@ async function start() {
     stands: () => flow.ready && picture.isSettled,
     look: () => camera.look,
     opens: () => camera.opens,
+    computer: computerOf(picture),
     ...(replay && { now: replay.now, line: replay.line(() => room), isReplay: true }),
   })
   if (replay) showReplay(replay)

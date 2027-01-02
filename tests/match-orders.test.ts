@@ -667,15 +667,18 @@ test(
   'a better guess gets more time after some in vain, but not without a limit',
   { skip },
   async t => {
-    const { match, turn } = await table(t)
+    const { game, match, turn } = await table(t)
     for (let i = 0; i < 25; i++) turn()
-    // Each look at the clock is a millisecond later
+    // Each turn takes a millisecond
     let now = 0
-    t.mock.method(performance, 'now', () => now++)
+    t.mock.method(performance, 'now', () => now)
+    const mod = game.mod('time')
+    t.after(() => mod.remove())
+    mod.hook('main_loop_inner', { before: () => void now++ })
     for (const [vain, turns] of [
-      [0, 2],
-      [2, 8],
-      [9, 11],
+      [0, 3],
+      [2, 9],
+      [9, 12],
       [30, 20],
     ] as const) {
       match['shown'].wrong = true

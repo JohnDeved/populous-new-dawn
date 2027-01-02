@@ -50,6 +50,7 @@ The page records every mission while it is played. A recording holds what reache
 | `match-sum.ts` | The number that must be the same for all players after a turn |
 | `match-file.ts` | What it takes to play a match again: its plan and its orders, for reports |
 | `match-log.ts` | What one player saw of a match and did: breaks, corrections, lost orders, presses, sums. For the same reports |
+| `match-minute.ts` | The same of each minute in a few numbers, for the records of the server |
 | `built.ts` | Reads the built files and the packs, for tests in Node |
 
 ## How it works
@@ -133,6 +134,7 @@ To read: `trip` is the way to the server and back in milliseconds, time for a si
 - A tick changes nothing that counts, but the interface may keep numbers of objects. Whatever a page keeps itself, such as the person whom the camera follows, can be gone after a tick.
 - The engine deletes a guard post without an order. The match remembers that, but not when the page is loaded again: then the post is there once more, without any effect on the match.
 - `log` writes down for a report what was different on this screen, see "Reports of players" in `app/docs/platform.md`. It only reads. `log.corrected` compares the picture, with people where they were drawn, with the better guess that takes its place: 0.02 ms with 400 people and spells everywhere.
+- `log.minute` counts the same for the records of the server, see [Records](../server/README.md#records). The page takes it once a minute, and with that the next one begins.
 - A mod that changes the engine must be the same for all, or the games differ.
 - `tests/match-memory.test.ts` finds by itself what a match leaves behind when it goes back. What a page adds to the memory of the engine belongs to `SCREEN` in `match-memory.ts`, or to the match for all.
 - What a tick changes in the match belongs to `playTicks` in `match.ts` too. Otherwise it comes again whenever the match goes back. `tests/match-ticks.test.ts` looks at that.

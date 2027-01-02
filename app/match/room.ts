@@ -140,6 +140,8 @@ interface Needs {
   /** Where the player looks now, and whether that is still the flight to the land at the beginning. */
   look(): Look
   opens(): boolean
+  /** The card, the size of the picture and its settings, for the records. */
+  computer?(): string
 }
 /** The page remembers who has said something also when he has another seat by then. */
 interface Said extends Talk {
@@ -639,6 +641,10 @@ export function createRoom(needs: Needs): MatchRoom {
     if (!watched || watches) return
     toldHealth = now()
     line?.say({ health: watched.health })
+    const minute = match?.log.minute.take()
+    const fps = watched.minute()
+    // A server of before does not know it, and lets it be
+    if (minute) line?.say({ minute: { ...minute, ...(fps && { fps }), about: needs.computer?.() } })
   }
 
   /** The page has left the match. The line stays for the chat, but not if the others are still playing. */
