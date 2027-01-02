@@ -17,7 +17,7 @@ const STEP = 0.1
 
 /**
  * As the engine: WebAssembly. It has a memory `m`, and `f(end)` goes through that from 0 on, until a number is 1 or the
- * end is there, and gives the place:
+ * end is there, and gives the place behind the last one that it has seen:
  *
  *     loop: if (load(at) !== 1 & (at += 4) < end) goto loop
  */
@@ -59,6 +59,11 @@ export function isInterpreted({ numbers, own } = compiled(), now = () => perform
 let known: boolean | undefined
 /** The same, asked only once. `again`: who seems to be slow gets another chance. */
 export function isSlow(again = false): boolean {
-  if (known === undefined || (again && known)) known = isInterpreted()
+  try {
+    if (known === undefined || (again && known)) known = isInterpreted()
+  } catch {
+    // It only gives advice. The game must not hang on that
+    known = false
+  }
   return known
 }

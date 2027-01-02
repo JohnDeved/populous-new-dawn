@@ -648,7 +648,9 @@ if (address.has('viewer')) {
 } else
   start().catch((error: unknown) => {
     notes.fail(error, RESTARTS)
-    // Without a line, or in a browser that cannot draw, there is nothing to repair
-    if (error instanceof NotLoaded || !document.createElement('canvas').getContext('webgl2')) return
+    // Without a line, or in a browser that cannot run it or draw, there is nothing to repair
+    const canRun =
+      'WebAssembly' in globalThis && document.createElement('canvas').getContext('webgl2')
+    if (error instanceof NotLoaded || !canRun) return
     reportStart(error, lines)
   })
