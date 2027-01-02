@@ -743,7 +743,7 @@ if (runs('front')) {
     await page.mouse.click(640, at, { delay: 60 })
     await page.waitForTimeout(400)
   }
-  const [NEW_GAME, TUTORIAL] = [1, 2]
+  const [NEW_GAME, TUTORIAL] = [1, 3]
   await choose(NEW_GAME)
   say((await state(page))[1] === FIRST_TIME, 'New Game asks for the tutorial')
   await load(page)
