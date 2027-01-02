@@ -503,7 +503,7 @@ export class Match {
     // Where all pictures take so long it is no freeze, and who watches may fall behind
     const isFreeze = !this.watches && gap > LATE && this.lastGap <= LATE
     this.lastGap = gap
-    this.time0.shown += (isFreeze ? TURN : gap) * this.pace
+    this.time0.shown += isFreeze ? TURN : gap * this.pace
     this.time0.real = real
     return this.time0.shown
   }

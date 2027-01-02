@@ -588,6 +588,10 @@ test(
       // So many times as fast
       if (i < 4) assert.ok((match.time(1050 + 20 * i) - at) / 20 > 2)
     }
+    // It stands once more, while it runs fast
+    assert.ok(match['pace'] > 2)
+    const again = match.time(1210)
+    assert.ok(match.time(2210) - again < 100)
     // His order comes in time for a turn that is still to come, and not for one that is over
     assert.ok(given > from + 10, `${given}`)
     server(given - 1, record(given, 0, orders()[0]!))
