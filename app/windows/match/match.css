@@ -23,6 +23,23 @@
 :is(.pop-blue, .pop-red, .pop-yellow, .pop-green) {
   color: var(--cream);
 }
+.plain-letters {
+  .pop-blue {
+    color: #8cc4ff;
+  }
+  .pop-red {
+    color: #ff9a82;
+  }
+  .pop-yellow {
+    color: #ffeb50;
+  }
+  .pop-green {
+    color: #82eb82;
+  }
+  .pop-gold {
+    color: #ffc85a;
+  }
+}
 /* They would be larger than those of the small font */
 @font-face {
   font-family: 'Small Others';
@@ -108,7 +125,7 @@
   }
   small {
     font:
-      calc(16 * var(--u)) / 0.8 'Populous Small',
+      calc(16 * var(--u) * var(--small, 1)) / calc(12.8 * var(--u)) 'Populous Small',
       'Small Others',
       sans-serif;
     white-space: nowrap;
@@ -162,7 +179,7 @@
   width: calc(256 * var(--u));
   max-width: 100%;
   font:
-    calc(16 * var(--u)) / 1 'Populous Small',
+    calc(16 * var(--u) * var(--small, 1)) / calc(16 * var(--u)) 'Populous Small',
     sans-serif;
 }
 /* It takes back that he is ready. That is not the next thing to do */
@@ -252,7 +269,7 @@
   min-height: var(--line);
   border: calc(1 * var(--u)) dashed rgb(255 214 130 / 0.4);
   font:
-    calc(16 * var(--u)) / 0.8 'Populous Small',
+    calc(16 * var(--u) * var(--small, 1)) / calc(12.8 * var(--u)) 'Populous Small',
     sans-serif;
   .pop-pair > .pop-new > & {
     min-height: max(26 * var(--u), var(--finger));
@@ -275,7 +292,7 @@
   padding: 0 max(9 * var(--u), 0.35 * var(--finger));
   background: var(--light);
   font:
-    calc(16 * var(--u)) / 0.8 'Populous Small',
+    calc(16 * var(--u) * var(--small, 1)) / calc(12.8 * var(--u)) 'Populous Small',
     sans-serif;
   font-palette: normal;
   white-space: nowrap;
@@ -396,7 +413,7 @@
   min-height: 0;
   padding: 0;
   font:
-    calc(16 * var(--u)) / 0.8 'Populous Small',
+    calc(16 * var(--u) * var(--small, 1)) / calc(12.8 * var(--u)) 'Populous Small',
     'Small Others',
     sans-serif;
   > div:not(.pop-choices),
@@ -704,7 +721,7 @@
 .pop-talk {
   :is(nav, table) {
     font:
-      calc(16 * var(--u)) / 0.6875 'Populous Small',
+      calc(16 * var(--u) * var(--small, 1)) / calc(11 * var(--u)) 'Populous Small',
       'Small Others',
       sans-serif;
   }

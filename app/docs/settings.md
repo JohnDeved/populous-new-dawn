@@ -93,6 +93,8 @@ New windows are made with React. The parts look like the original and work with 
 
 **Letters** are fonts. `font.ts` makes them out of the letter pictures of the game when the first window opens, with a shape for each colour of a letter (the tables COLR and CPAL). So text in a window is ordinary text: it wraps, it is sharp at every size, and `font-family: Populous` is all that a window needs. There are `Populous`, `Populous Small` and `Populous Large`, each with a golden palette, `font-palette: --gold`, and those of the tribes: `--blue`, `--red`, `--yellow`, `--green`. Nothing of the original's artwork is in the repository.
 
+**A browser can refuse them,** by a setting (Firefox: "Allow pages to choose their own fonts") or an add-on. They are loaded then, and still not used. `art.ts` measures a few words to find that out and gives the page the class `plain-letters`. With it small text gets smaller, so that its lines do not lie over each other, headings and the names of tribes get a plain colour, and the page Game says why.
+
 **Pictures** are variables of CSS: `--glass`, `--button`, `--button-lit`, `--button-held`, `--tab`, `--tab-open`, `--tab-lit`, `--bar`, `--knob`, `--knob-lit`, `--handle`, `--handle-lit`. The painter of the interface makes them, enlarged to the next whole size. Use them with `border-image`, as `parts.css` does. They are made anew when a mission brings other colours, a mod other files, or the window another size.
 
 The darker glass for windows and dropdowns has its backing in the picture, so its corners stay clear. The rail of a dropdown, switch or slider uses the full picture of the bar. The small texture of the original loses its right and bottom edges.

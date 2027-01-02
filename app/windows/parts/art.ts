@@ -59,6 +59,19 @@ export interface Dress {
   renew(): boolean
 }
 
+/** Class of the page while the browser does not use its fonts: a setting, or an add-on that guards the player. */
+const PLAIN = 'plain-letters'
+export const hasPlainLetters = (): boolean => document.documentElement.classList.contains(PLAIN)
+/** A font that is used makes words as wide, whatever stands behind it. One can be loaded and still not be used. */
+function isUsed(font: string): boolean {
+  const context = document.createElement('canvas').getContext('2d')!
+  const [one, other] = ['monospace', 'serif'].map(next => {
+    context.font = `32px '${font}', ${next}`
+    return context.measureText('Will it fit').width
+  })
+  return one === other
+}
+
 let made: Dress | undefined
 /** One for the whole page. */
 export const dress = (art: Art): Dress => (made ??= make(document.documentElement, art))
@@ -75,6 +88,13 @@ function make(place: HTMLElement, art: Art): Dress {
       const face = new FontFace(name, fontOf(name, art.letters(font as keyof typeof FONTS)))
       document.fonts.add(face)
       return face
+    })
+    const look = () => place.classList.toggle(PLAIN, !isUsed(FONTS.plain))
+    look()
+    // Some browsers need a moment
+    Promise.all(fonts.map(font => font.loaded)).then(look, error => {
+      look()
+      console.error('The letters:', error)
     })
   }
   /** `pictures`: they are new. */
