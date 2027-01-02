@@ -583,7 +583,7 @@ for (const { net, page } of seats) {
     report(good, `${net.name}: ${what} is in the first picture, after milliseconds`, milliseconds)
   }
   // Two clicks before the page gets round to them, and his people stay selected. Last, because after that the picture is
-  // late for some seconds, and an order waits for its turn
+  // late for a moment, and an order waits for its turn
   if (await page.evaluate(() => settings.get('stay selected'))) {
     await click(await shaman())
     const { mouse } = page
