@@ -374,17 +374,9 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
       )
       const action = name === undefined ? row?.action : rowNamed(name)
       const all = own.list()
-      const moving = keys.moves.userOf(event)
+      const moving = keys.moves.userOf(place, held)
       // With Ctrl too the key belongs to the camera, unless that is what asks
-      const alone = keys.moves.has(asks)
-        ? undefined
-        : keys.moves.userOf({
-            ...event,
-            shiftKey: false,
-            ctrlKey: false,
-            altKey: false,
-            metaKey: false,
-          })
+      const alone = keys.moves.has(asks) ? undefined : keys.moves.userOf(place)
       const way = keys.moves.list().find(one => one.action === (moving ?? alone))
       return (way ?? all.find(one => one.action === action))?.name
     },
