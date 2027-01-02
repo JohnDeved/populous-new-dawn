@@ -5,15 +5,17 @@ import { test } from 'node:test'
 import { skip } from './match-play.ts'
 import { BRAVE, PERSON, play, table } from './match-table.ts'
 
-/** Commands: choose only this one, and send. The first walks to a place. */
-const [PICK, SEND, WALK] = [0x7b, 0x57, 3]
+/** Commands: choose only this one, one more, and send. The first walks to a place. */
+const [PICK, PICK_MORE, SEND, WALK] = [0x7b, 0x2a, 0x57, 3]
 const WARRIOR = 3
 /** In this turn so many people of each kind and tribe come, some to fight and the others to walk around. */
 const [BEGINS, GROUP] = [12, 20]
 /** The order comes so many turns after its own: as many as a page is ahead at a ping of 275 ms. */
 const LATE = 6
-/** He, and somebody whom he meets. */
-const FEW = 3
+/** Each of them draws random numbers. */
+const STEPS = ['step_marching_formation', 'step_person', 'step_fight'] as const
+/** Somebody whom he meets. */
+const FEW = 2
 
 test('a late order changes only whom it is about', { skip }, async t => {
   const one = await table(t)
@@ -34,7 +36,20 @@ test('a late order changes only whom it is about', { skip }, async t => {
             create(PERSON, model, 0, (i % 5) * 300, down + Math.floor(i / 5) * 300).tribe = seat
     },
   })
-  play(one, 40)
+  play(one, 30)
+  // Some of both walk for so long that they march in groups
+  for (const seat of [0, 1]) {
+    const { start_x, start_y } = game.tribe(1 - seat)
+    const far = ((start_x >> 8) & 0xfe) | (start_y & 0xfe00)
+    const group = one.braves(seat).slice(0, 8)
+    const at = match.turn + 1
+    server(
+      match.closed,
+      ...group.map(({ id }, i) => other(at, seat, i ? PICK_MORE : PICK, 0, id)),
+      other(at, seat, SEND, WALK, far)
+    )
+  }
+  play(one, 50)
   server(match.turn)
   turn()
   const first = match.turn
@@ -53,12 +68,26 @@ test('a late order changes only whom it is about', { skip }, async t => {
   const count = () =>
     [...people()].filter(([who, was]) => seen.get(who) !== was && who !== id).length
 
-  // Each step of his takes one number more. Somebody near him can meet him elsewhere
-  mod.hook('step_person', {
-    before: ({ person }) => void (person.id === id && (game.state.random ^= 0x5555)),
-  })
-  one.goBack()
-  assert.ok(count() <= FEW, `${count()} of ${seen.size} others are different after his steps`)
+  // Whatever one of them draws, the next one begins with the same number
+  let more = 0
+  const began = new Map<string, number[]>()
+  for (const name of STEPS) {
+    mod.hook(name, {
+      before: () => void began.get(name)!.push(game.state.random),
+      after: () => void (game.state.random ^= more),
+    })
+  }
+  const numbers = (draws: number) => {
+    more = draws
+    for (const name of STEPS) began.set(name, [])
+    one.goBack()
+    return structuredClone(began)
+  }
+  const usual = numbers(0)
+  for (const [name, all] of usual) assert.ok(new Set(all).size > LATE, `${all.length} ${name}`)
+  assert.deepEqual(numbers(0x5555), usual)
+  assert.equal(count(), 0, `${count()} of ${seen.size} people are different after other draws`)
+  more = 0
 
   // And the order itself
   const { start_x, start_y } = game.tribe(1)

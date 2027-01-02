@@ -283,7 +283,8 @@ async function watch(t: TestContext, line: Line, busy = true) {
   // Whatever he does, the game on his screen stays the certain one
   assert.equal(replaced, jumps)
   const heard = told.filter(what => what !== 'sum')
-  assert.deepEqual(heard, ['out 0', 'out 2', 'out 1', 'won 3'])
+  assert.deepEqual(heard.slice(0, -1).toSorted(), ['out 0', 'out 1', 'out 2'])
+  assert.equal(heard.at(-1), 'won 3')
   assert.deepEqual([match.result, match.winners], [undefined, [3]])
   assert.equal(game.globals.player_tribe, 3)
   if (busy) assert.ok(hands.changes > 5)

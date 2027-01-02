@@ -65,7 +65,9 @@ static void step_formations() {
   for (Tribe &tribe : game_state.tribes) {
     for (Object *formation = tribe.formations, *next; formation; formation = next) {
       next = formation->next_in_list;
-      if (formation->kind != Kind::none) step_marching_formation(formation);
+      if (formation->kind == Kind::none) continue;
+      give_own_random(formation->id);
+      step_marching_formation(formation);
     }
   }
 }
@@ -184,6 +186,7 @@ static bool begins() {
 static void ends() {
   go_on_with_random();
   step_late_objects();
+  go_on_with_random();
   step_guard_orders();
   step_shaman_guards();
   step_short_lived_objects();
