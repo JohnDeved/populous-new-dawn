@@ -5,11 +5,12 @@
 import assert from 'node:assert/strict'
 import { mock } from 'node:test'
 import { isBuilt, isPacked, readProgram } from '../bridge/built.ts'
-import { Clock, SHOW_TURN } from '../bridge/clock.ts'
+import { Clock, SHOW_TURN, type Tick } from '../bridge/clock.ts'
 import { Game } from '../bridge/game.ts'
-import { Match, TOO_FAR } from '../bridge/match.ts'
+import { GAP, Match, TOO_FAR } from '../bridge/match.ts'
 import type { MatchFile } from '../bridge/match-file.ts'
 import type { MatchPlan } from '../bridge/match-start.ts'
+import { ALLOWED } from '../bridge/match-orders.ts'
 import { sumOf } from '../bridge/match-sum.ts'
 import { Bot, dice, SPELLS } from './match-bot.ts'
 import { packedFiles } from './packs.ts'
@@ -24,6 +25,12 @@ const [MARCHES, LARGE_MARCH, NEAR] = [0x2d, 0x30, 12]
 const TICKS = 3
 /** Bytes of one attack group in the list of those that are on their way. */
 const MARCH = 11
+/** The page works on the match in a picture that stands still, and when news comes and it has no ticks for so long. */
+const [CATCHES_UP, STANDS] = [20, 100]
+/** Bytes of an order, the first one after its turn, and the place of its command. */
+const [ORDER, AFTER_TURN, COMMAND] = [15, 4, 12]
+/** So many ms before a trouble of a line and after it an order can be lost. */
+const [BEFORE, AFTER] = [2000, 5000]
 /** Virtual milliseconds of one turn of the engine, as on a normal computer. */
 export const WORK = 0.7
 /** Place in the state of what `break` changes: the mana of tribe 0. The random number would be right again in a turn. */
@@ -52,7 +59,7 @@ export async function booted(map: number, complain: Complain = fails): Promise<G
 /** A match once more from its file, all at once. Gives the sum of its last turn. `watch` gets it before that. */
 export function again(
   game: Game,
-  { plan, turns, orders }: MatchFile,
+  { plan, turns, orders }: Pick<MatchFile, 'plan' | 'turns' | 'orders'>,
   watch = (_match: Match) => {}
 ): number {
   const match = new Match(game, plan, { send() {}, now: () => 0 })
@@ -112,31 +119,37 @@ export function stage(game: Game, { people = 30, storm = false, armageddon, bare
 
 /** See `Result.lost`. */
 const OFTEN = 20
-/** One number for a turn and the sound in it. */
-const IN_TURN = 0x1000
-/** What somebody hears of people and things: how often each sound in each turn, and the attack groups by themselves. */
-class Ears {
-  readonly sounds = new Map<number, number>()
+/** What somebody hears of people and things, and the attack groups by themselves. */
+export class Ears {
   readonly marches: March[] = []
+  /** Each of them that comes from a turn, with the turn that was on the screen. The plain game has no others. */
+  readonly all: Heard[] = []
 
-  constructor(game: Game, turn: () => number) {
+  constructor(game: Game, match: Match) {
     game.events.on('play_sound', (object, sound) => {
       if (!object) return
-      if (sound >= MARCHES && sound <= LARGE_MARCH)
-        this.marches.push({ turn: turn(), leader: game.view('object', object).id, size: sound })
-      else {
-        const key = turn() * IN_TURN + sound
-        this.sounds.set(key, (this.sounds.get(key) ?? 0) + 1)
-      }
+      const { id, x, y } = game.view('object', object)
+      const turn = match['plays'] ? match['turnNow'] : match.turn
+      const isMarch = sound >= MARCHES && sound <= LARGE_MARCH
+      if (isMarch || match['plays'])
+        this.all.push({ sound, id, x, y, isMarch, turn, at: Math.max(match.turn, turn) })
+      if (isMarch) this.marches.push({ turn, leader: id, size: sound })
     })
   }
   /** How many there were of these, without some turns. */
   count(some: ReadonlySet<number>, silent: ReadonlySet<number>): number {
-    let count = 0
-    for (const [key, times] of this.sounds)
-      if (some.has(key % IN_TURN) && !silent.has(Math.floor(key / IN_TURN))) count += times
-    return count
+    return this.all.filter(({ sound, turn }) => some.has(sound) && !silent.has(turn)).length
   }
+}
+export interface Heard {
+  sound: number
+  /** Of who or what makes it, and where that is. */
+  id: number
+  x: number
+  y: number
+  isMarch: boolean
+  turn: number
+  at: number
 }
 interface March {
   turn: number
@@ -154,7 +167,8 @@ export function stateOf({ engine, globals }: Game): string {
 function plainly(game: Game, plan: MatchPlan) {
   const match = new Match(game, plan, { send() {}, now: () => 0 })
   match['playTicks'] = () => {}
-  return (turn: number, orders: Match['orders']) => {
+  const ears = new Ears(game, match)
+  const next = (turn: number, orders: Match['orders']) => {
     match['orders'].set(turn, orders.get(turn) ?? [])
     match.closed = turn
     // As if each turn were on a screen, or nobody would hear it
@@ -162,6 +176,7 @@ function plainly(game: Game, plan: MatchPlan) {
     match['playCertain']()
     const state = stateOf(game)
     for (let i = 0; i < TICKS; i++) {
+      // By the engine, and not by the match, or nobody would find a mistake of the match in it
       game.engine.call('announce_combat_marches')
       // Who prays is quiet for a while when his picture is over, as in every game
       game.engine.call('step_animations')
@@ -169,6 +184,7 @@ function plainly(game: Game, plan: MatchPlan) {
     }
     return state
   }
+  return { match, ears, next }
 }
 
 export type Trouble =
@@ -177,6 +193,17 @@ export type Trouble =
   | { at: number; what: 'freeze'; seconds: number }
   | { at: number; who: number; what: 'cut' | 'reload' | 'leave' | 'break' }
   | { at: number; who: number; what: 'stall' | 'hide'; seconds: number }
+/** Who sits at a page. Without one a player is a bot, and a spectator does nothing. */
+export interface Sitter {
+  /** Before the ticks of a picture, `now` in ms since he came into the match. A page that is loaded again goes on. */
+  picture?(now: number): void
+  /** The next tick has to come now, see clock.ts. */
+  hurries?(): boolean
+  /** One tick of the game. `left`: see clock.ts. Gives the milliseconds of it that were not the work of the page. */
+  tick(due: Tick, left: number): number
+  /** After them, with the `tickPart` of the clock. */
+  drawn?(part: number): void
+}
 export interface Plan {
   name: string
   map: number
@@ -192,8 +219,30 @@ export interface Plan {
   troubles?: Trouble[]
   /** Nothing but what the players do, so that it plays again from its file. */
   bare?: boolean
+  /** As in `MatchPlan`. */
+  seed?: number
+  teams?: readonly number[]
+  /** Seconds in which somebody comes who only watches. His `delay` and his number in `troubles` follow the players. */
+  watchers?: number[]
   /** What a turn of the engine takes on the computers of these players, in place of `WORK`. */
   work?: number[]
+  sits?: (match: Match, game: Game) => Sitter | undefined
+  /** Gets the plain game after each turn. True: the match ends here. */
+  isOver?: (plain: Game, turn: number, match: Match) => boolean
+}
+/** What counts for one page. */
+export interface Counts {
+  orders: number
+  moved: number
+  jumps: number
+  stood: number
+  told: number
+  /** Orders that he gave on a calm line and that never counted, and orders that counted more often than he gave them. */
+  vanished: number
+  doubled: number
+  /** Turns that were compared with the plain game, and how many of them were the same. */
+  compared: number
+  same: number
 }
 export interface Result {
   turns: number
@@ -231,18 +280,27 @@ export interface Result {
   people: number
   did: Bot['did']
   seconds: number
+  /** Also of those who watch. */
+  pages: (Counts & {
+    /** What he heard, and the turns that he saw, one after the other, and has heard. */
+    ears: Ears[]
+    shown: Set<number>
+  })[]
+  /** The plain game, to play it again. */
+  file: Pick<MatchFile, 'plan' | 'turns' | 'orders'>
   /** All orders with their turn and seat, as they have come to the server. */
   came: number[][]
 }
 
 /** `watch` gets each match as it begins. */
 export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Promise<Result> {
-  const { map, players, seconds, delay, jitter, troubles = [], work = [] } = plan
-  const random = dice(map * 7919 + players)
+  const { map, players, seconds, delay, jitter, troubles = [], seed = 0, teams, sits } = plan
+  const { watchers = [], work = [] } = plan
+  const random = dice(map * 7919 + players + 104729 * seed)
   const chance = () => random(1 << 20) / (1 << 20)
   const spare: Game[] = []
   const reloads = troubles.filter(({ what }) => what === 'reload').length
-  for (let i = 0; i < players + reloads + 1; i++) spare.push(await booted(map))
+  for (let i = 0; i < players + watchers.length + reloads + 1; i++) spare.push(await booted(map))
   // Last: it puts stand-ins in place of what the files need, also of the time
   const { pass, Place } = await import('../server/place.ts')
   // Every match begins at the same time, and nothing is left of the one before it, also if that has failed
@@ -250,38 +308,44 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
   mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 0 })
   const place = new Place()
   const states = new Map<number, string>()
-  const result = {
-    same: 0,
-    differs: '',
-    told: 0,
-    orders: 0,
-    moved: 0,
-    jumps: 0,
-    stood: 0,
-    people: 0,
-  }
-  const did = { boxes: 0, clicks: 0, places: 0, prayers: 0 }
+  const result = { differs: '', people: 0 }
+  const bots: Bot[] = []
   const ticks: number[] = []
   // How far a match gets in a tick must not hang on what else this computer does, or each run would be another one
   let worked = 0
   const matchPlan = {
     map,
     empty: [0, 1, 2, 3].filter(seat => seat >= players),
+    seed,
+    ...(teams && { teams }),
   }
 
-  // The game that never goes back. It gets each turn as soon as the first player has it
+  // The game that never goes back. It gets each turn as soon as the first player has it. It has the eyes of somebody
+  // who stays: the engine leaves his own tribe to a player who has gone
+  const leaves = troubles.flatMap(one => (one.what === 'leave' ? [one.who] : []))
+  const stays = Array.from({ length: players }, (_, seat) => seat).find(
+    one => !leaves.includes(one)
+  )
   const plain = spare.pop()!
-  const truth = plainly(plain, { ...matchPlan, seat: 0 })
+  const {
+    match: truth,
+    ears: real,
+    next: playPlain,
+  } = plainly(plain, { ...matchPlan, seat: stays ?? 0 })
+  const { marches } = real
   stage(plain, plan)
-  const heard = new Ears(plain, () => states.size + 1)
-  const { marches } = heard
   const equal: boolean[] = []
-  function compare(match: Match, state: string, who: number) {
+  /** The second in which it ends. */
+  let ends = seconds
+  function compare(match: Match, state: string, who: number, counts: Counts) {
     const { certainTurn: turn } = match
-    for (let next = states.size + 1; next <= turn; next++)
-      states.set(next, truth(next, match['orders']))
+    for (let next = states.size + 1; next <= turn; next++) {
+      states.set(next, playPlain(next, match['orders']))
+      if (plan.isOver?.(plain, next, truth)) ends = 0
+    }
     equal[who] = states.get(turn) === state
-    if (equal[who]) result.same++
+    counts.compared++
+    if (equal[who]) counts.same++
     else result.differs ||= `player ${who} in turn ${turn}`
   }
 
@@ -296,13 +360,33 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
     /** It plays nothing until then, and hears nothing. */
     asleep = 0
     deaf = 0
-    ears: Ears | undefined
+    ears: Ears[] = []
+    private start: number | undefined
+    /** Each order that he gave, and when. */
+    readonly given: { at: number; order: string }[] = []
+    readonly counts: Counts = {
+      orders: 0,
+      moved: 0,
+      jumps: 0,
+      stood: 0,
+      told: 0,
+      vanished: 0,
+      doubled: 0,
+      compared: 0,
+      same: 0,
+    }
+    readonly shown = new Set<number>()
+    private ticked = 0
     /** Turns of a gap, for example after a restart of the server. Their sounds come too late. */
     readonly silent = new Set<number>()
+    private readonly told = new Set<number>()
     private spoke = 0
 
     constructor(seat: number) {
       this.seat = seat
+    }
+    private get watches() {
+      return this.seat >= players
     }
     /** Later, but never in another order. */
     private line() {
@@ -314,10 +398,14 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
       }
     }
     join(fresh = false) {
-      const { match, seat } = this
+      const { match, seat, watches } = this
       const [up, down] = [this.line(), this.line()]
       const have = String(match?.closed ?? 0)
-      const page = place.join(`player${seat}`, { have, ...(fresh && { new: '1' }) })
+      const page = place.join(`player${seat}`, {
+        have,
+        ...(fresh && { new: '1' }),
+        ...(watches && { watch: '1' }),
+      })
       const { socket } = page
       const isOpen = () => socket.readyState === WebSocket.OPEN
       const link = {
@@ -338,17 +426,18 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
         socket.heard(news instanceof Uint8Array ? news : JSON.stringify(news))
     }
     private hear(data: string | Uint8Array) {
-      const { link, match, seat } = this
+      const { link, match, seat, counts } = this
       if (typeof data === 'string') {
         const said = JSON.parse(data)
         assert.ok(!said.refused, `refused: ${said.refused}`)
         if (said.differs !== undefined) {
-          result.told++
+          counts.told++
           match?.again(said.differs)
         }
         if (!said.seats) return
         const ready = said.seats.filter((one: { ready: boolean } | null) => one?.ready).length
         if (said.playing) this.begin()
+        else if (this.watches) return
         else if (!said.seats[said.you].ready) link!.say({ ready: said.choice })
         else if (said.you === said.host && ready === players) link!.say({ start: true })
         return
@@ -358,20 +447,22 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
       const view = new DataView(data.buffer, data.byteOffset)
       for (let at = 4; at < data.length; at += 20)
         if (data[at + 4] === seat && view.getUint32(at, true) !== view.getUint32(at + 5, true))
-          result.moved++
+          counts.moved++
+      // A page that nobody sees has no ticks
+      if (!this.gone && Date.now() - this.ticked > STANDS) match!.work(CATCHES_UP)
       if (Date.now() - this.spoke < 1000) return
       this.spoke = Date.now()
       link!.say('here')
     }
     private begin() {
-      const { game, seat } = this
+      const { game, seat, counts, watches } = this
       if (this.match) return
       const match = (this.match = new Match(
         game,
-        { ...matchPlan, seat },
+        { ...matchPlan, seat: watches ? -1 : seat },
         {
           send: bytes => {
-            if (bytes.length === 15) result.orders++
+            if (bytes.length === 15) counts.orders++
             this.link?.bytes(bytes)
           },
           now: Date.now,
@@ -380,9 +471,19 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
       stage(game, plan)
       const cost = work[seat] ?? WORK
       game.mod('work').hook('main_loop_inner', { before: () => void (worked += cost) })
-      this.ears = new Ears(game, () => (match['plays'] ? match['turnNow'] : match.turn))
+      this.ears.push(new Ears(game, match))
       match.measured(2 * delay[seat]!)
       watch(match)
+      const give = match['giveWaiting'].bind(match)
+      match['giveWaiting'] = () => {
+        // Before the match has it, or nobody would miss one that the match loses
+        const { address, command } = game.waitingOrder
+        if (ALLOWED.has(command)) {
+          const packet = game.engine.bytes.slice(address, address + ORDER)
+          this.given.push({ at: Date.now(), order: nameOf(packet) })
+        }
+        give()
+      }
       const play = match['playCertain'].bind(match)
       match['playCertain'] = () => {
         // It tells the attack groups of the last certain turn first. Now and then the match leaves the sounds of that
@@ -391,21 +492,48 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
         const turn = match.certainTurn
         const far = Math.max(Math.abs(match.turn - turn), match.closed - turn)
         const mayBe = far > TOO_FAR || match['jumps'](Date.now())
-        if (mayBe && match['isTooFar'](turn)) this.silent.add(turn)
+        // After a reload he may have heard them already
+        if (!mayBe || !match['isTooFar'](turn)) this.told.add(turn)
+        else if (!this.told.has(turn)) this.silent.add(turn)
         play()
-        compare(match, stateOf(game), seat)
+        compare(match, stateOf(game), seat, counts)
       }
-      const [bot, clock] = [new Bot(game, 5 + 17 * seat + map), new Clock()]
+      const [sitter, clock] = [sits?.(match, game) ?? this.sits(match, game), new Clock()]
+      const start = (this.start ??= Date.now())
+      this.ticked = Date.now()
       const tick = () => {
-        if (this.gone || this.match !== match) return void Object.assign(did, add(did, bot.did))
+        if (this.gone || this.match !== match) return
         setTimeout(tick, TICK)
-        if (Date.now() < this.asleep) return
-        for (const due of clock.advance(match.time(Date.now()), () => game.tickLength)) {
+        const now = Date.now()
+        if (now < this.asleep) return
+        this.ticked = now
+        sitter.picture?.(now - start)
+        const hurries = () => sitter.hurries?.() ?? false
+        for (const due of clock.advance(match.time(now), () => game.tickLength, hurries)) {
           if (due === SHOW_TURN) continue
           const before = match.turn
+          const began = realTime()
+          const own = sitter.tick(due, clock.left)
+          if (match.turn > 100) ticks.push(realTime() - began - own)
+          if (match.turn === before + 1) this.shown.add(match.turn)
+          else if (match.turn !== before) counts.jumps++
+          else if (due.turn) counts.stood++
+        }
+        sitter.drawn?.(clock.tickPart)
+        // The picture stands still until it has caught up
+        if (match.behind > GAP) match.work(CATCHES_UP)
+      }
+      setTimeout(tick, random(83))
+    }
+    private sits(match: Match, game: Game): Sitter {
+      const { seat, watches } = this
+      if (watches) return { tick: due => (game.tick({ ...due, controls: () => match.give() }), 0) }
+      const bot = new Bot(game, 5 + 17 * seat + map)
+      bots.push(bot)
+      return {
+        tick(due) {
           const isLive = !match.out[seat] && !match.behind
           bot.point()
-          const began = realTime()
           let own = 0
           game.tick({
             ...due,
@@ -423,13 +551,9 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
               match.give()
             },
           })
-          if (match.turn > 100) ticks.push(realTime() - began - own)
-          if (!due.turn) continue
-          if (match.turn === before) result.stood++
-          else if (match.turn !== before + 1) result.jumps++
-        }
+          return own
+        },
       }
-      setTimeout(tick, random(83))
     }
     meets(trouble: Trouble) {
       const now = Date.now()
@@ -451,14 +575,19 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
     }
   }
 
-  const pages = Array.from({ length: players }, (_, seat) => new Page(seat))
-  const began = realTime()
-  pages.forEach((page, seat) => page.join(!seat))
-  const rest = troubles.toSorted((a, b) => a.at - b.at)
+  const pages = Array.from({ length: players + watchers.length }, (_, seat) => new Page(seat))
+  const playing = pages.slice(0, players)
   const { now } = performance
   performance.now = () => Date.now() + worked
+  const began = realTime()
+  playing.forEach((page, seat) => page.join(!seat))
+  const rest = troubles.toSorted((a, b) => a.at - b.at)
+  let left: Page[]
+  let came: number[][]
+  let ended = 0
   try {
-    for (let second = 0; second < seconds; second++) {
+    for (let second = 0; second < ends; second++) {
+      for (const [i, at] of watchers.entries()) if (at === second) pages[players + i]!.join()
       for (; rest[0] && rest[0].at <= second; rest.shift()) {
         const [trouble] = rest
         if (trouble!.what === 'restart') place.restart()
@@ -466,62 +595,105 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
         else pages[trouble!.who]!.meets(trouble!)
       }
       pass(1000)
-      for (const { game } of pages) checkObjects(game)
+      for (const { game, match } of pages) if (match) checkObjects(game)
       let living = 0
       plain.each(() => living++, PERSON)
       result.people = Math.max(result.people, living)
     }
+    left = pages.filter(page => !page.gone)
+    ended = Date.now()
+    came = place.match['log'].map(record => {
+      const turn = new DataView(record.buffer, record.byteOffset).getUint32(0, true)
+      return [turn, ...record.subarray(4)]
+    })
   } finally {
+    // Or this match goes on beside the next one of this worker
+    for (const page of pages) page.gone = true
+    place.restart()
+    pass(1000)
     performance.now = now
   }
-  const left = pages.filter(page => !page.gone)
-  const turns = left.map(({ match }) => match!.certainTurn)
+  const turns = left.flatMap(({ seat, match }) => (seat < players ? [match!.certainTurn] : []))
   assert.ok(Math.max(...turns) - Math.min(...turns) < 12, `turns ${turns}`)
-  const came = place.match['log'].map(record => {
-    const turn = new DataView(record.buffer, record.byteOffset).getUint32(0, true)
-    return [turn, ...record.subarray(4)]
-  })
-  // It ends, and the bots say what they did
-  for (const page of pages) page.gone = true
-  place.restart()
-  pass(1000)
-  const there = pages.filter(
+  const there = playing.filter(
     ({ seat }) => !troubles.some(trouble => 'who' in trouble && trouble.who === seat)
   )
+  for (const { seat, given, counts } of playing) {
+    const own = troubles.filter(one => !('who' in one) || one.who === seat)
+    // What he gave at the end is still on its way
+    const isCalm = (at: number) =>
+      at < ended - BEFORE &&
+      own.every(one => {
+        const lasts = 'seconds' in one ? one.seconds : 0
+        return at < one.at * 1000 - BEFORE || at > (one.at + lasts) * 1000 + AFTER
+      })
+    const carried = [...truth['orders'].values()]
+      .flat()
+      .filter(one => one.seat === seat && ALLOWED.has(one.packet[COMMAND]!))
+      .map(({ packet }) => nameOf(packet))
+    const all = given.map(({ order }) => order)
+    const sure = given.filter(({ at }) => isCalm(at)).map(({ order }) => order)
+    counts.vanished = without(sure, carried)
+    counts.doubled = without(carried, all)
+  }
   ticks.sort((a, b) => a - b)
   const at = (part: number) => ticks[Math.floor(ticks.length * part)] ?? 0
-  // Some others belong to the ticks. The plain game has none
-  const kinds = new Set([...heard.sounds.keys()].map(key => key % IN_TURN))
+  const total = (name: keyof Counts) => sum(pages.map(({ counts }) => counts[name]))
+  // The screen of a player decides about some others, and the plain game has none of them
+  const kinds = new Set(real.all.flatMap(({ sound, isMarch }) => (isMarch ? [] : sound)))
   return {
     ...result,
+    same: total('same'),
+    told: total('told'),
+    orders: total('orders'),
+    moved: total('moved'),
+    jumps: total('jumps'),
+    stood: total('stood'),
     turns: Math.min(...turns),
     // Also of those who have left: they can have won before that
-    ends: pages.map(({ match }) => match!.result),
+    ends: playing.map(({ match }) => match!.result),
     out: left[0]!.match!.out.slice(0, players),
     healed: left.every(({ seat }) => equal[seat]),
     sounds: there.map(
-      ({ ears, silent }) => ears!.count(kinds, silent) / heard.count(kinds, silent)
+      ({ ears, silent }) => ears[0]!.count(kinds, silent) / real.count(kinds, silent)
     ),
     lost: there
       .filter(({ seat }) => !seat)
       .flatMap(({ ears, silent }) =>
         [...kinds].filter(kind => {
           const one = new Set([kind])
-          const all = heard.count(one, silent)
-          return all >= OFTEN && ears!.count(one, silent) < all / 2
+          const all = real.count(one, silent)
+          return all >= OFTEN && ears[0]!.count(one, silent) < all / 2
         })
       ),
     marches: {
       all: marches.length,
       players: there.map(({ ears, silent }) => {
         const counts = (turn: number) => turn <= Math.min(...turns) && !silent.has(turn)
-        return differences(marches, ears!.marches, counts)
+        return differences(marches, ears[0]!.marches, counts)
       }),
     },
     ticks: [at(0.5), at(0.99), ...ticks.slice(-3)],
-    did,
+    did: {
+      boxes: sum(bots.map(({ did }) => did.boxes)),
+      clicks: sum(bots.map(({ did }) => did.clicks)),
+      places: sum(bots.map(({ did }) => did.places)),
+      prayers: sum(bots.map(({ did }) => did.prayers)),
+    },
     came,
     seconds: (realTime() - began) / 1000,
+    pages: pages.map(({ counts, ears, shown, silent }) => ({
+      ...counts,
+      ears,
+      shown: new Set([...shown].filter(turn => !silent.has(turn))),
+    })),
+    file: {
+      plan: truth.plan,
+      turns: states.size,
+      orders: [...truth['orders']].flatMap(([turn, all]) =>
+        all.map(({ seat, packet }) => [turn, seat, ...packet])
+      ),
+    },
   }
 }
 
@@ -572,9 +744,12 @@ function differences(all: March[], heard: March[], counts: (turn: number) => boo
   return result
 }
 
-const add = (a: Bot['did'], b: Bot['did']): Bot['did'] => ({
-  boxes: a.boxes + b.boxes,
-  clicks: a.clicks + b.clicks,
-  places: a.places + b.places,
-  prayers: a.prayers + b.prayers,
-})
+/** The same order is one with the same bytes, whatever its turn is. */
+const nameOf = (packet: Uint8Array) => packet.slice(AFTER_TURN).join()
+/** How many of the first ones have none of the others for themselves. */
+function without(all: string[], others: string[]): number {
+  const left = Map.groupBy(others, one => one)
+  return all.filter(one => !left.get(one)?.pop()).length
+}
+
+const sum = (all: number[]) => all.reduce((a, b) => a + b, 0)
