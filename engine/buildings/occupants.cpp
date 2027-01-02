@@ -20,11 +20,22 @@ static i32 first_taken_place(const Object &building) {
   return place;
 }
 
-/** The building of his tribe that has him among its people, wherever he is. */
-static Object *home_of(const Object &person) {
-  for (Object *building = tribe_of(person.tribe).buildings; building; building = building->next_in_list)
+static Object *home_among(Object *buildings, const Object &person) {
+  for (Object *building = buildings; building; building = building->next_in_list)
     if (place_of(*building, person) < places) return building;
   return nullptr;
+}
+
+/**
+ * The building that has him among its people, wherever he is. The original only searches those of his tribe. But who
+ * dies hypnotised gets his own tribe back before that, and he can be in a building of the other one.
+ */
+static Object *home_of(const Object &person) {
+  Object *home = home_among(tribe_of(person.tribe).buildings, person);
+  if (!has(SessionFlag2::improved)) return home;
+  for (Tribe &tribe : game_state.tribes)
+    if (!home) home = home_among(tribe.buildings, person);
+  return home;
 }
 
 /** Note with each one in a school whether he learns there. Only in one of the two cases the original calls live_object. */
@@ -51,6 +62,19 @@ static void count_trainees_again(Object &school) {
     part.clear(BuildingFlag::trains);
   }
   mark_trainees(school, goes_on);
+}
+
+void forget_strangers(Object &school) {
+  bool is_changed = false;
+  for (ObjectId &place : school.as_building.occupants) {
+    if (place == ObjectId::none) continue;
+    const Object *const person = find_living(place);
+    if (person && person->kind == Kind::person && person->has(Flag2::indoors)) continue;
+    place = ObjectId::none;
+    school.as_building.inside--;
+    is_changed = true;
+  }
+  if (is_changed) count_trainees_again(school);
 }
 
 /** He looks to the place beside the door, and rests there later. */

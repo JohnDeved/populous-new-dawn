@@ -142,23 +142,12 @@ static void remove_trainees(Object &school, PersonModel product) {
   }
 }
 
-/** A number of somebody who is not inside: he died when the game did not repair this yet, see leave_building_slot. */
-static void forget_strangers(BuildingPart &school) {
-  for (ObjectId &place : school.occupants) {
-    if (place == ObjectId::none) continue;
-    const Object *const person = find_living(place);
-    if (person && person->kind == Kind::person && person->has(Flag2::indoors)) continue;
-    place = ObjectId::none;
-    school.inside--;
-  }
-}
-
 // 00405b80
 // The original also asks whether this is a plan, but only finished buildings come here
 HOOKABLE void step_training_conversion(Object *school) {
   BuildingPart &part = school->as_building;
   const auto product = PersonModel(type_of_building(*school).product);
-  if (has(SessionFlag2::improved)) forget_strangers(part);
+  if (has(SessionFlag2::improved)) forget_strangers(*school);
   if (!part.has(BuildingFlag::trains)) return make_room(*school, product);
 
   open_activity_panel(school);

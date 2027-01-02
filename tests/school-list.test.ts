@@ -15,6 +15,8 @@ const MISSION = 5
 /** Classes of objects, and models. */
 const [PERSON, BUILDING, SCENERY] = [1, 2, 5]
 const [WARRIOR, SCHOOL] = [3, 5]
+/** Bit of `building.building_flags`. */
+const TRAINS = 0x80
 /** Bits of `cell.building`: which building or plan stands there. */
 const NUMBER = 0x3ff
 
@@ -51,8 +53,10 @@ async function thrownOut(isImproved: boolean, onto?: number) {
   cell.building = (cell.building & ~NUMBER) | there
   return { engine, game, school, warrior: warrior!, other: other!, at, list }
 }
-async function afterDeath(isImproved: boolean, onto?: number) {
-  const { engine, warrior, list } = await thrownOut(isImproved, onto)
+async function afterDeath(isImproved: boolean, onto?: number, isHypnotised = false) {
+  const { engine, game, warrior, list } = await thrownOut(isImproved, onto)
+  // He was of this tribe until he died, and gets his own one back
+  if (isHypnotised) game.view('person', warrior.address).tribe = 1
   engine.call('delete_object', warrior.address)
   return list()
 }
@@ -60,6 +64,7 @@ async function afterDeath(isImproved: boolean, onto?: number) {
 const skip = !isBuilt() || !isPacked()
 test('a school forgets who dies at another house', { skip }, async () => {
   assert.deepEqual(await afterDeath(true, BUILDING), [])
+  assert.deepEqual(await afterDeath(true, BUILDING, true), [])
 })
 test('without improved gameplay it keeps him, as the original does', { skip }, async () => {
   assert.equal((await afterDeath(false, BUILDING)).length, 1)
@@ -82,4 +87,11 @@ test('a school forgets a number that an older save has left in it', { skip }, as
   engine.call('step_training_conversion', school.address)
   assert.deepEqual(list(), [warrior.id])
   assert.equal(game.view('building', school.address).inside, inside)
+
+  // With nobody left inside it does not train, or its panel would stay open
+  engine.data.setUint16(at, other.id, true)
+  game.view('building', school.address).building_flags |= TRAINS
+  engine.call('step_training_conversion', school.address)
+  const { inside: left, building_flags } = game.view('building', school.address)
+  assert.deepEqual([list(), left, building_flags & TRAINS], [[], 0, 0])
 })
