@@ -12,7 +12,7 @@ const MOST = 12
 export function ghostOf(
   program: Program,
   files: Pick<Files, 'read'>,
-  { plan, came = [], tracks = [] }: MatchFile,
+  { plan, turns, came = [], tracks = [] }: MatchFile,
   seat: number,
   match: () => Match | undefined
 ): Ghost | undefined {
@@ -21,7 +21,7 @@ export function ghostOf(
   if (!track || !match()) return undefined
   const game = new Game(program, { readFile: files.read })
   game.boot()
-  const again = new Again(game, { ...plan, seat }, allowed(came), track.parts, frames)
+  const again = new Again(game, { ...plan, seat }, allowed(came), track.parts, turns, frames)
   return {
     game,
     show(since, turned) {

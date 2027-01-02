@@ -12,6 +12,8 @@ const SPEEDS = [1, 2, 4, 8]
 /** Ten seconds. */
 const STEP = 120
 
+const isList = (one: unknown): boolean => Array.isArray(one)
+
 /** The match in a file, if there is one. */
 export async function readMatch(
   name: string,
@@ -28,6 +30,17 @@ export async function readMatch(
   const file = JSON.parse(text) as MatchFile | undefined
   if (!file?.plan || !Number.isInteger(file.turns) || !Array.isArray(file.orders))
     throw new Error('This is no match')
+  const hasTracks =
+    isList(file.came) &&
+    file.came!.every(isList) &&
+    isList(file.tracks) &&
+    file.tracks!.every(
+      one =>
+        [0, 1, 2, 3].includes(one?.seat) &&
+        isList(one.parts) &&
+        one.parts.every(part => typeof part === 'string')
+    )
+  if (!hasTracks) delete file.tracks
   return file
 }
 

@@ -564,6 +564,8 @@ export class Match {
     this.redone = undefined
     this.given = []
     this.isCut = false
+    const own = [...this.orders].filter(([, all]) => all.some(({ seat }) => seat === this.seat))
+    this.lastTurn = own.reduce((last, [of]) => Math.max(last, of), 0)
     this.shown = new Guess()
     this.shown.turn = frame.turn
     this.shown.wrong = this.seeks = true

@@ -29,6 +29,8 @@ const [AROUND, STAYS] = [360, 120]
 const BACK = 500
 /** At the beginning of a part nobody knows who was still gliding to his place, and which orders were on their way. */
 const BEFORE = 3000
+/** So many turns a page can be ahead of the last closed one, and a bit more. */
+const AHEAD = 60
 
 /** `[turn, seat, ...15 bytes]` */
 type Order = readonly number[]
@@ -46,6 +48,8 @@ export class Again {
   readonly pages: readonly Page[]
   private readonly game: Game
   private readonly parts: readonly Part[]
+  /** When the track of a part ends, if the next one does not go on there: it is lost, or his page was gone. */
+  private readonly ends: readonly number[]
   private readonly frames: Pick<Frames, 'before'>
   /** All orders as they came to the server, and how many of them he has. */
   private readonly orders: readonly Order[]
@@ -60,7 +64,8 @@ export class Again {
   private isCut = false
 
   /**
-   * `orders` in the order in which they came. `texts`: the parts of his track, one for each minute. `frames`: those of the
+   * `orders` in the order in which they came. `texts`: the parts of his track, one for each minute. `turns`: so
+   * many the match had. `frames`: those of the
    * same match, to begin in the middle of it, or only its start.
    */
   constructor(
@@ -68,11 +73,16 @@ export class Again {
     plan: MatchPlan,
     orders: readonly Order[],
     texts: readonly string[],
+    turns: number,
     frames?: Pick<Frames, 'before'>
   ) {
     this.game = game
     this.orders = orders
-    this.parts = texts.flatMap(text => readPart(text) ?? [])
+    this.parts = texts.flatMap(text => {
+      const part = readPart(text)
+      return part && isWithin(part, turns) ? part : []
+    })
+    this.ends = this.parts.map((part, i) => endOf(part, this.parts[i + 1]))
     this.pages = pagesOf(this.parts)
     this.match = new Match(game, plan, { send() {}, now: () => this.time })
     this.match.obey()
@@ -102,7 +112,7 @@ export class Again {
 
   /**
    * To the moment at which the match was so far, with a part of a turn. Calls `turned` after each turn on his screen, and
-   * says how much of the last one is over. Nothing: his page was not there, or it takes longer than `most`
+   * says how much of the last one is over. Nothing: his page or its track was not there, or it takes longer than `most`
    * milliseconds to get there and has to go on later.
    */
   show(turn: number, turned: () => void, most = Infinity): number | undefined {
@@ -115,6 +125,8 @@ export class Again {
       return part
     }
     const part = partAt(time)
+    // Nobody knows what he saw then. If he stood still there, it would look like a freeze
+    if (time > this.ends[part]! + TURN_TIME) return undefined
     const isNear = part === this.part || part === this.part + 1
     if (this.part < page.first || !isNear || time < this.time - BACK) {
       this.begin(partAt(time - BEFORE))
@@ -201,6 +213,22 @@ export class Again {
     match.tell(false)
     for (let i = 0; i < TICKS; i++) game.tick()
   }
+}
+
+/** The track can have been made by anybody, and a turn that never was would take for ever. */
+const isWithin = ({ turn, closed, events }: Part, turns: number): boolean =>
+  Math.max(turn, closed) <= turns + AHEAD &&
+  events.every(({ kind, more }) => kind !== OTHER || more[0] !== JUMP || more[1]! <= turns + AHEAD)
+
+function endOf({ at, turn, closed, events }: Part, next: Part | undefined): number {
+  const end = events.at(-1)?.at ?? at
+  for (const { kind, more } of events) {
+    if (kind === CLOSED) closed++
+    else if (kind !== OTHER) turn++
+    else if (more[0] === NEWS) closed += Math.max(more[1]!, 0)
+    else if (more[0] === JUMP) turn = more[1]!
+  }
+  return next && next.turn === turn && next.closed === closed && next.at >= end ? Infinity : end
 }
 
 function pagesOf(parts: readonly Part[]): Page[] {
