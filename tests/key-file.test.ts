@@ -18,6 +18,9 @@ import { begin } from './first.ts'
 const skip = !isBuilt() || !isPacked()
 const [SPELL_IN_HAND, ANY] = [13, 0x40]
 
+/** Not those of the beginning. */
+const HABITS = { camera: true, wheel: false }
+
 /** A file as players of 1.5 have them: some other keys, and W, A, S, D for the camera. `is16`: an older one. */
 function players(is16 = false) {
   const file = firstFile()
@@ -420,7 +423,7 @@ test('own keys come back after a set, a file or Reset', { skip }, async () => {
   const none = { shiftKey: false, ctrlKey: false, altKey: false, metaKey: false }
   assert.equal(sets.kept, 0)
   sets.choose('Original and 1.5')
-  sets.keep(true)
+  sets.keep(HABITS)
   sets.choose('W A S D')
   assert.equal(sets.kept, 0, 'a set is nothing of his own')
   const action = (name: string) => ownKeys.list().find(row => row.name === name)!.action
@@ -435,21 +438,21 @@ test('own keys come back after a set, a file or Reset', { skip }, async () => {
   assert.ok(ownKeys.change('zoom mod', { code: 'KeyR', key: 'r', ...none, ctrlKey: true }))
   const before = keysNow(one)
   const brings = (place = 0) => {
-    assert.deepEqual(sets.bringOwn(place), { gone: [], camera: true })
+    assert.deepEqual(sets.bringOwn(place), { gone: [], habits: HABITS })
     assert.deepEqual(keysNow(one), before)
     assert.equal(sets.now, undefined)
   }
-  for (const name of sets.names) sets.choose(name, true)
+  for (const name of sets.names) sets.choose(name, HABITS)
   assert.notDeepEqual(keysNow(one), before)
   brings()
   assert.equal(sets.kept, 0, 'it is what he has now')
-  sets.keep(true)
+  sets.keep(HABITS)
   ownKeys.reset()
   brings()
-  sets.open(writeFile(firstFile()), true)
+  sets.open(writeFile(firstFile()), HABITS)
   // A change during the try is another one, and takes the place of nothing
   ownKeys.clear(action('Blast'))
-  sets.choose('W A S D', true)
+  sets.choose('W A S D', HABITS)
   assert.equal(sets.kept, 2)
   brings(1)
   assert.equal(sets.kept, 1)
@@ -464,7 +467,7 @@ test('own keys come back after a set, a file or Reset', { skip }, async () => {
   const last = keysNow(one)
   const [good] = JSON.parse(localStorage.getItem('kept keys')!) as Record<string, unknown>[]
   const broken: unknown[] = [{}, 5, null, [[]], firstFile(), [{ ...good, moves: 'x' }], good]
-  for (const name of ['original', 'camera', 'moves', 'rows', 'actions'])
+  for (const name of ['original', 'camera', 'wheel', 'moves', 'rows', 'actions'])
     for (const value of [null, 5, { Blast: 5 }]) broken.push([{ ...good, [name]: value }])
   for (const value of broken) {
     localStorage.setItem('kept keys', JSON.stringify(value))
@@ -472,6 +475,9 @@ test('own keys come back after a set, a file or Reset', { skip }, async () => {
     assert.deepEqual(sets.bringOwn(0).gone, [])
     assert.deepEqual(keysNow(one), last)
   }
+  // Kept before the wheel had a switch
+  localStorage.setItem('kept keys', JSON.stringify([{ ...good, camera: true, wheel: undefined }]))
+  assert.deepEqual(sets.bringOwn(0).habits, { camera: true, wheel: true })
 })
 
 test(

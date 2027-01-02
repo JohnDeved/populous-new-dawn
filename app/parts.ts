@@ -725,26 +725,34 @@ export interface Opened {
   wrong: number
 }
 /** All keys at once. */
+/** What belongs to the hands of a player beside his keys. */
+export interface Habits {
+  /** He has the original camera. */
+  camera: boolean
+  /** The wheel zooms. */
+  wheel: boolean
+}
+
 export interface KeySets {
   /** To choose from, and which one it is now, if any. Each also chooses between W A S D and the original keys. */
   readonly names: readonly string[]
   readonly now: string | undefined
   /**
    * The set comes before the keys of mods. Gives those that are gone. What the player has made himself is kept,
-   * and with it whether he had the original camera.
+   * and with it his habits.
    */
-  choose(name: string, camera?: boolean): readonly string[]
+  choose(name: string, habits?: Habits): readonly string[]
   /** So many of what he had made himself before are kept, the last ones first. */
   readonly kept: number
   /** Keeps what he has now, if he has made it himself. */
-  keep(camera: boolean): void
+  keep(habits: Habits): void
   /** Brings one back, and keeps what he has now. `gone`: those that could not be had. */
-  bringOwn(place: number, camera?: boolean): { gone: readonly string[]; camera: boolean }
+  bringOwn(place: number, habits?: Habits): { gone: readonly string[]; habits: Habits }
   readonly isOriginal: boolean
   /** All keys as the file `key_def.json` of version 1.5. */
   save(): string
   /** Takes the keys of such a file. Nothing if it is none. */
-  open(text: string, camera?: boolean): Opened | undefined
+  open(text: string, habits?: Habits): Opened | undefined
 }
 
 /** What a player says about something that is wrong. */

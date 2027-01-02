@@ -785,7 +785,7 @@ export function createControls(
     const rested = timeStamp - wheel.time > SWIPE
     wheel.time = timeStamp
     if (interfaces.wheel(way * unit, notchesOf(way, rested)) || locked()) return
-    // Two fingers on a trackpad come with Ctrl, and nobody does that by accident
+    // A pinch on a trackpad comes with Ctrl, and nobody does that by accident
     if (!controls.wheelZooms && !ctrlKey) return
     if (camera.isFree) return camera.turnWheel(way, ctrlKey, landUnder(rested))
     // The finger that holds the wheel down turns it by accident

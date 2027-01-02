@@ -110,7 +110,7 @@ There is no group table. Each person has a byte at +0x7a: bit 7 selected, bits 1
 
 0 none, 4 text entry, 7 building or guard post, 9 dragging a box, 0xc people selected, 0xd spell, 0xe raise land (editor), 0xf and 0x10 press on a person or on ground that is not yet a drag, 0x11 ask for help. Setting 0 while people are selected gives 0xc. A drag starts when the pointer leaves the person or moves more than 256 units.
 
-Cursor picture from `point0-0.dat`: 14 arrow, 14 + number of planned orders when an order is possible, 30-33 spell (animated by frame), 13 help, 1 middle drag (28 or 29 is drawn instead, and goes with the pointer: 004adbb0 writes its place `middle_drag_x` in each frame), 27 while Alt is held in the building phase that opens some network games. Hot spot is always the top left corner.
+Cursor picture from `point0-0.dat`: 14 arrow, 14 + number of planned orders when an order is possible, 30-33 spell (animated by frame), 13 help, 1 middle drag (28 or 29 is drawn instead, and goes with the pointer: 004adbb0 writes its place `middle_drag_x` in each frame while the button is down), 27 while Alt is held in the building phase that opens some network games. Hot spot is always the top left corner.
 
 ## Control panel
 
