@@ -232,17 +232,18 @@ export async function keepTrack(
  * only the owner has it. Nothing is unpacked here: the free plan has 10 milliseconds for an answer.
  */
 export async function replayOf(db: Database, room: string): Promise<object | undefined> {
-  const [found, minutes, tracks] = await db.batch<Record<string, unknown>>([
+  const answers = await db.batch<Record<string, unknown>>([
+    ...TABLES.map(table => db.prepare(table)),
     db
       .prepare(
         'SELECT turns, time, plan, hex(orders) AS orders, hex(sums) AS sums FROM replays WHERE room = ?1'
       )
       .bind(room),
-    db.prepare('SELECT seat, seen FROM minutes WHERE room = ?1 ORDER BY seat, turn').bind(room),
     db.prepare('SELECT seat, track FROM tracks WHERE room = ?1 ORDER BY seat, part').bind(room),
   ])
+  const [found, tracks] = answers.slice(TABLES.length)
   const [replay] = found!.results
-  return replay && { ...replay, minutes: minutes!.results, tracks: tracks!.results }
+  return replay && { ...replay, tracks: tracks!.results }
 }
 
 /** Once a day. */

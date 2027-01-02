@@ -9,8 +9,8 @@ export interface Kept {
   plan: string
   orders: string
   sums: string
-  minutes: { seat: number; seen: string }[]
-  tracks: { seat: number; track: string }[]
+  minutes?: { seat: number; seen: string }[]
+  tracks?: { seat: number; track: string }[]
 }
 
 /** Bytes of an order with its turn and seat, and of a sum. */
@@ -32,11 +32,11 @@ export async function fileOfKept(kept: Kept): Promise<MatchFile> {
     orders.getUint32(at, true),
     ...new Uint8Array(orders.buffer, at + 4, RECORD - 4),
   ])
-  const minutes = kept.minutes.flatMap(({ seat, seen }) => {
+  const minutes = (kept.minutes ?? []).flatMap(({ seat, seen }) => {
     const one: unknown = JSON.parse(seen)
     return isMinute(one) ? [{ ...one, seat }] : []
   })
-  const tracks = Map.groupBy(kept.tracks, ({ seat }) => seat)
+  const tracks = Map.groupBy(kept.tracks ?? [], ({ seat }) => seat)
   return {
     version,
     plan,

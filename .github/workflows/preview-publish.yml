@@ -87,22 +87,6 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           wranglerVersion: '4.136.1'
           command: versions upload --config wrangler.json --preview-alias ${{ steps.settings.outputs.alias }} --tag ${{ env.COMMIT }}
-      # A match can only be played again with the game that its players had. So each version of the game has an address
-      # of its own for the last page with it, see app/developer/kept.ts
-      - name: Version of the game
-        id: game
-        if: github.event.workflow_run.event == 'push'
-        run: |
-          game=$(jq -r .game page/release.json)
-          [[ $game =~ ^[0-9a-f]{24}$ ]] && echo "game=$game" >> "$GITHUB_OUTPUT"
-      - name: Its address
-        if: github.event.workflow_run.event == 'push' && steps.game.outputs.game
-        continue-on-error: true
-        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          wranglerVersion: '4.136.1'
-          command: versions upload --config wrangler.json --preview-alias m-${{ steps.game.outputs.game }}
       - name: Its name at Cloudflare
         id: version
         if: github.event.workflow_run.event == 'push'
@@ -111,6 +95,25 @@ jobs:
         run: |
           version=$(grep -oP '^Worker Version ID: \K[0-9a-f-]{36}$' <<< "$OUTPUT")
           echo "version=$version" >> "$GITHUB_OUTPUT"
+      # A match can only be played again with the game that its players had. So each version of the game has an address
+      # of its own for the last page with it, see app/developer/kept.ts.
+      # Nothing here may stop a release
+      - name: Version of the game
+        id: game
+        if: github.event.workflow_run.event == 'push'
+        continue-on-error: true
+        run: |
+          game=$(jq -r .game page/release.json)
+          [[ $game =~ ^[0-9a-f]{24}$ ]] && echo "game=$game" >> "$GITHUB_OUTPUT"
+      - name: Its address
+        if: github.event.workflow_run.event == 'push' && steps.game.outputs.game
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: cloudflare/wrangler-action@953926a2e2182532811c01a25e53647d93bf07c0 # v4.1.3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          wranglerVersion: '4.136.1'
+          command: versions upload --config wrangler.json --preview-alias m-${{ steps.game.outputs.game }}
 
   prod:
     needs: publish

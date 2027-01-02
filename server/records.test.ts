@@ -234,7 +234,8 @@ test('who has the link of a match gets all of it, with what each player saw', as
     [10, 0],
   ])
   assert.deepEqual(turns(file.orders), turns(file.came!).toReversed())
-  assert.deepEqual([file.plan.names!.slice(0, 2), file.minutes!.length], [['ann', 'bob'], 1])
+  // The computers of the players are nobody's business
+  assert.deepEqual([file.plan.names!.slice(0, 2), file.minutes], [['ann', 'bob'], undefined])
   assert.equal((await get(crypto.randomUUID())).status, 404)
   assert.equal((await get(room!.id, 'https://example.com')).status, 403)
   assert.equal((await get(room!.id, ours, false)).status, 429)

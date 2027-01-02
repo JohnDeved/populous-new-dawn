@@ -6,7 +6,7 @@ import type { Room, Talk } from '../../parts.ts'
 
 /** What the server writes down of a match, see server/records.ts. */
 export const KEPT =
-  'We keep names, countries, pings, browsers, graphics cards, cores, picture settings, speed, errors, the moves of a match and when your screen showed them for 30 days.'
+  'We keep names, countries, pings, browsers, graphics cards, cores, picture settings, speed, errors, the moves of a match and when your screen showed them for 30 days. Who has the link of a match can watch it.'
 /** So many letters of a name fit into the engine, and of a line the server takes no more. */
 export const [NAME, WORDS] = [15, 200]
 /** Whoever has typed no name is called that. The server can give him his number. */
