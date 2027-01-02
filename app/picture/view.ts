@@ -117,6 +117,9 @@ export const ramp = ([from, to]: readonly [number, number], back: number): numbe
   return part * part * (3 - 2 * part)
 }
 
+/** See `View.version`: units of the map, and such a part of all other numbers. */
+const [BESIDE, ALIKE] = [0.02, 1e-5]
+
 export class View {
   /** See `Camera.far`: for `ramp`. */
   out = EYE
@@ -152,6 +155,21 @@ export class View {
   constructor(exact: boolean) {
     this.exact = exact
     this.shift = exact ? EXACT_SHIFT : 0
+  }
+
+  /**
+   * Another number once the camera or the screen is another one. 2D-HD comes nearer and nearer to where it goes for many
+   * seconds. Less than a hundredth of a pixel away from where it was at the last change is the same.
+   */
+  version = 0
+  private seen: number[] = []
+  /** The first two numbers are the place on the map. */
+  private note(...all: number[]): void {
+    const isSame = (one: number, i: number) =>
+      Math.abs(one - this.seen[i]!) <= (i < 2 ? BESIDE : ALIKE * Math.max(Math.abs(one), 1))
+    if (this.seen.length && all.every(isSame)) return
+    this.version++
+    this.seen = all
   }
 
   /** The cell under the camera. The order in a bucket counts from it. */
@@ -211,6 +229,15 @@ export class View {
     const [halfWidth, halfHeight] = [screen.width / 2, screen.height / 2]
     this.zoom.value.set(this.scale / halfWidth, this.scale / halfHeight)
     this.middle.value.set(this.centre.x / halfWidth - 1, 1 - this.centre.y / halfHeight)
+    const [{ x, y }, right, up, ahead] = [this.camera, this.right, this.up, this.ahead].map(
+      one => one.value
+    ) as [Vector2, Vector3, Vector3, Vector3]
+    // prettier-ignore
+    this.note(
+      x, y, ...right, ...up, ...ahead, camera.curvature, this.scale,
+      this.centre.x, this.centre.y, this.out, this.back.value, over, Number(this.isRound),
+      screen.width, screen.height, screen.panel
+    )
   }
 
   /** The direction of a place of the picture, 0 to 1 from its left top: right and up from ahead. */

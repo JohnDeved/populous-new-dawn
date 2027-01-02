@@ -49,3 +49,27 @@ test('places on the map land where the original has them, also over the seam of 
     assert.equal(view.locate(moment.camera.x, moment.camera.y - 32000, 0), false)
   }
 })
+
+test('a picture notices another camera, also one that creeps, and nothing that nobody can see', () => {
+  const view = new View(false)
+  const look = (camera: Partial<Moment['camera']>, screen: Partial<Moment['screen']> = {}) => {
+    const before = view.version
+    view.look({ camera: { ...moment.camera, ...camera }, screen: { ...moment.screen, ...screen } })
+    return view.version !== before
+  }
+  assert.ok(look({}))
+  assert.ok(!look({}))
+  const { x, angle, pitch, scale, curvature } = moment.camera
+  for (const other of [{ x: x + 1 }, { angle: angle + 0.05 }, { pitch: pitch + 0.05 }])
+    assert.ok(look(other) && look({}), JSON.stringify(other))
+  for (const other of [{ scale: scale + 2 }, { curvature: curvature + 2 }, { back: 9000 }])
+    assert.ok(look(other) && look({}), JSON.stringify(other))
+  assert.ok(look({}, { width: 541 }) && look({}))
+  // It comes nearer and nearer to where it goes
+  assert.ok(!look({ x: x + 1e-6, angle: angle + 1e-6, scale: scale + 1e-5 }))
+  assert.ok(look({ x: x + 0.05 }) && look({}), 'a place on the map')
+  // Many small steps are a way
+  let changes = 0
+  for (let i = 1; i <= 1000; i++) changes += Number(look({ x: x + i / 1000 }))
+  assert.ok(changes > 1 && changes <= 1000, `${changes}`)
+})

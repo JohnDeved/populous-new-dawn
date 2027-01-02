@@ -110,6 +110,16 @@ const BUCKETS = 3585
 /** Room for the things of a cell with the same step: all that are in the game. With more, `place` has too few bits. */
 const ORDERS = MOST_OBJECTS
 
+/** Things of an older picture, see `Sorted.keep`. */
+export interface Kept {
+  count: number
+  place: Int32Array
+  bucket: Int32Array
+  start: Int32Array
+  entries: Float32Array
+  spots: Float32Array | undefined
+}
+
 /**
  * Everything half transparent, back to front, for one draw call. Things come in any order,
  * each with its bucket and its place there. Of two at the same place the first is on top. All
@@ -125,6 +135,7 @@ export class Sorted {
   private place = new Int32Array(1024)
   private next = new Int32Array(1024)
   private start = new Int32Array(1025)
+  private bucket = new Int32Array(1024)
   private things = 0
   /** Depth of what is added now. An array, because a fraction in a field is garbage. */
   private readonly paint = new Float64Array(1)
@@ -200,6 +211,7 @@ export class Sorted {
       this.next = twice(this.next)
       this.start = twice(this.start)
       this.place = twice(this.place)
+      this.bucket = twice(this.bucket)
     }
     const thing = this.things++
     this.spot[3] = AS_IT_IS
@@ -207,6 +219,11 @@ export class Sorted {
     this.start[thing] = this.used
     const place = (this.place[thing] = (cell * STEPS + step) * ORDERS + order)
     this.paint[0] = paintOf(bucket, cell, step)
+    this.link(thing, bucket, place)
+  }
+
+  private link(thing: number, bucket: number, place: number): void {
+    this.bucket[thing] = bucket
     // A layer adds its things in the order of their places, so this is short
     let before = -1
     let after = this.head[bucket]!
@@ -217,6 +234,41 @@ export class Sorted {
     this.next[thing] = after
     if (before < 0) this.head[bucket] = thing
     else this.next[before] = thing
+  }
+
+  /** So many things are in it. For `keep`. */
+  get size(): number {
+    return this.things
+  }
+  /** All things from this one on, to add them once more in a later picture: see `again`. */
+  keep(from: number): Kept {
+    const { things, used, start, place, bucket, entries, spots } = this
+    const first = from < things ? start[from]! : used
+    return {
+      count: things - from,
+      place: place.slice(from, things),
+      bucket: bucket.slice(from, things),
+      start: start.slice(from, things).map(at => at - first),
+      entries: entries.slice(first, used),
+      spots: this.isLit ? spots.slice(first / SPOTS, used / SPOTS) : undefined,
+    }
+  }
+  /** What `keep` gave, as if it were worked out again. */
+  again({ count, place, bucket, start, entries, spots }: Kept): void {
+    while (this.things + count > this.next.length) {
+      this.next = twice(this.next)
+      this.start = twice(this.start)
+      this.place = twice(this.place)
+      this.bucket = twice(this.bucket)
+    }
+    const at = this.room(entries.length / STRIDE)
+    this.entries.set(entries, at)
+    if (spots && this.isLit) this.spots.set(spots, at / SPOTS)
+    for (let i = 0; i < count; i++) {
+      const thing = this.things++
+      this.start[thing] = at + start[i]!
+      this.link(thing, bucket[i]!, (this.place[thing] = place[i]!))
+    }
   }
 
   /**
@@ -562,7 +614,7 @@ export class Sorted {
   private room(many: number): number {
     const at = this.used
     this.used += many * STRIDE
-    if (this.used > this.entries.length) {
+    while (this.used > this.entries.length) {
       this.entries = twice(this.entries)
       if (this.isLit) this.spots = twice(this.spots)
     }

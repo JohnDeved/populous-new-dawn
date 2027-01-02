@@ -29,6 +29,7 @@ function topView(points: number[], triangles: Float32Array) {
   }
   const banks = {
     models: { points, triangles },
+    moves: new Uint8Array(256),
     shownTiles: { image: { data: new Float32Array(256) } },
   } as unknown as Banks
   const faces = new Triangles({ game, banks, view, exact: false })

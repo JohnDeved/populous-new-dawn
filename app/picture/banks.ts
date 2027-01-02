@@ -173,6 +173,8 @@ export class Banks {
 
   private withInsect = false
   private moving: Records['tile_animation'][] = []
+  /** By the number of the tile: it has several pictures, such as a flame. */
+  readonly moves = new Uint8Array(256)
   /** `AL` of the landscape: colour, opacity, background give a palette number. */
   private mixed!: Uint8Array
   private readonly game: Game
@@ -234,6 +236,11 @@ export class Banks {
     fill(this.triangles, this.models.triangles)
     fill(this.points, this.models.points)
     this.moving = game.list('tile_animations', 'tile_animation')
+    this.moves.fill(0)
+    for (const { flags, tile } of this.moving) {
+      if (flags & 1) break
+      this.moves[tile] = 1
+    }
     const shown = this.shownTiles.image.data as Float32Array
     for (let tile = 0; tile < TILES; tile++) shown[tile] = tile
     this.shownTiles.needsUpdate = true

@@ -71,6 +71,7 @@ import {
 import { CLINGING } from './hd/plumes.ts'
 import { FACE, GLOWS, litTile } from './sorted.ts'
 import { type Layer, PASS, type Stage } from './stage.ts'
+import { Still } from './still.ts'
 import { STEP } from './view.ts'
 
 /**
@@ -415,7 +416,7 @@ const front = (a: Node<'vec2'>, b: Node<'vec2'>, c: Node<'vec2'>) => {
 
 /** Buildings, trees and other models. */
 export function models(stage: Stage): Layer {
-  const { records, scene, sorted, things } = stage
+  const { exact, records, scene, sorted, things, view } = stage
   const faces = new Triangles(stage)
   const mesh = new Mesh(new InstancedBufferGeometry(), createMaterial(stage))
   mesh.frustumCulled = false
@@ -423,6 +424,7 @@ export function models(stage: Stage): Layer {
   mesh.name = 'models'
   scene.add(mesh)
   let version = -1
+  const still = new Still()
 
   /** The card's buffer grows with the list. */
   const allocate = (data: Float32Array) => {
@@ -450,8 +452,12 @@ export function models(stage: Stage): Layer {
   }
 
   return {
-    mission: () => records.mission(),
+    mission() {
+      records.mission()
+      still.forget()
+    },
     restyle() {
+      still.forget()
       mesh.material.dispose()
       mesh.material = createMaterial(stage)
       stage.hd?.cast(mesh, createMaterial(stage, true))
@@ -467,14 +473,25 @@ export function models(stage: Stage): Layer {
       }
       // Only the card needs the model in pieces. Its faces share a pose and a test against the screen.
       let visible = false
+      let chosen = -1
+      // Exact pictures are compared with the original, each of them
+      if (!exact) still.begin(view.version, performance.now())
+      const { data, thing } = records
       for (let i = 0; i < records.count; i++) {
         const at = i * STRIDE
-        if (!i || records.thing[i] !== records.thing[i - 1]) {
-          faces.of(records.data, at, turnPart)
+        const id = things.id[thing[i]!]!
+        if (!exact && still.again(sorted, i, id, data)) continue
+        if (thing[i] !== chosen) {
+          chosen = thing[i]!
+          faces.of(data, at, turnPart)
           visible = faces.inPicture(screen)
         }
-        faces.dirt = stage.hd?.digs.dirtOf(things.id[records.thing[i]!]!) ?? 0
+        faces.dirt = stage.hd?.digs.dirtOf(id) ?? 0
+        faces.flickers = false
+        const from = sorted.size
         if (visible) faces.addTo(sorted, false, stage.hd?.lamps, at, screen)
+        if (!exact && !faces.flickers && !faces.dirt)
+          still.keep(sorted, from, i, id, data, Boolean(faces.wind))
       }
       stage.hd?.digs.draw(moment)
     },
