@@ -263,8 +263,8 @@ export interface World {
    * cell. `colour` is a number such as 0xff0000, or a node.
    */
   thing(shape: THREE.BufferGeometry, colour: number | THREE.Node<'vec3'>): Thing
-  /** A mesh with a material of your own. Its `vertexNode` can use `onScreen`. */
-  add(mesh: THREE.Mesh): void
+  /** A mesh with a material of your own, or a group of them. Its `vertexNode` can use `onScreen`. */
+  add(mesh: THREE.Object3D): void
   /** From a place on the map (x, y and height) to the screen, behind and in front of all else as it should. */
   onScreen(place: THREE.Node<'vec3'>): THREE.Node<'vec4'>
   /** Where an object is seen now, between its last two turns. */
