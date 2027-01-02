@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { stripTypeScriptTypes } from 'node:module'
 import { test } from 'node:test'
 import { browserOf } from './browser.ts'
+import { isInterpreted } from './slow.ts'
 
 const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)'
 const KIT = 'AppleWebKit/537.36 (KHTML, like Gecko)'
@@ -34,4 +38,20 @@ test('on an iPhone and an iPad another browser is no help', () => {
   // It says that it is a Mac, but no Mac has a screen for fingers
   const ipad = `${MAC} AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.2 Safari/605.1.15`
   assert.deepEqual(browserOf(ipad, 5), { name: 'Safari', free: false })
+})
+
+test('a page without a compiler is found, and a slow computer is none', () => {
+  assert.equal(isInterpreted(), false)
+  // All takes ten times as long there
+  assert.equal(
+    isInterpreted(() => 10 * performance.now()),
+    false
+  )
+  const source = stripTypeScriptTypes(readFileSync(new URL('slow.ts', import.meta.url), 'utf8'))
+  const says = `${source}; console.log(isInterpreted())`
+  const without = execFileSync(process.execPath, ['--jitless', '--input-type=module', '-e', says], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore'],
+  })
+  assert.equal(without.trim(), 'true')
 })

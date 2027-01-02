@@ -1,5 +1,6 @@
 import type { Game } from '../../bridge/game.ts'
 import type { Picture, Screen } from '../parts.ts'
+import { isSlow } from '../windows/browser/slow.ts'
 import { clockStep } from './meter.ts'
 
 /** `object.class` of people. */
@@ -18,7 +19,7 @@ export function computerOf(picture: Picture): () => string {
       .card.replace(/^ANGLE \(|\)$/g, '')
       .slice(0, 80)
     const size = `${innerWidth} x ${innerHeight} at ${Number(devicePixelRatio.toFixed(2))}`
-    return `${card}; ${navigator.hardwareConcurrency} cores; ${size}; ${picture.about()}`
+    return `${card}; ${navigator.hardwareConcurrency} cores; ${size}; ${picture.about()}${isSlow() ? '; no JIT' : ''}`
   }
 }
 

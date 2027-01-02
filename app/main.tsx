@@ -377,7 +377,7 @@ async function start() {
   // A program that drives the page only sees it with ?browser
   const tells =
     address.has('browser') || !(plain || isProgram)
-      ? tellBrowser(windows, address.has('browser'), complain)
+      ? tellBrowser(windows, address.get('browser'), complain)
       : undefined
   const flow = createFlow({
     game,

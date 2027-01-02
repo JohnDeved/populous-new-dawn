@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { MAIN_MENU, MENUS } from '../../../bridge/situation.ts'
+import { MAIN_MENU, MENUS, MULTIPLAYER } from '../../../bridge/situation.ts'
 import { Button, Text, Window } from '../parts/parts.tsx'
 import { useGame } from '../place.tsx'
 import type { Browser } from './browser.ts'
@@ -11,10 +11,12 @@ const WAITS = 900
 
 /** Over the main menu, once the title page has been seen. */
 export function Note({ onThere, ...given }: Browser & { onThere(): void; onClose(): void }) {
+  const { slow } = given
   const isThere = useGame(
     ({ globals }) =>
       globals.interface_state === MENUS &&
-      globals.menu === MAIN_MENU &&
+      // Who comes with the link of a friend does not see the main menu, and there it matters most
+      (globals.menu === MAIN_MENU || (slow === true && globals.menu === MULTIPLAYER)) &&
       Boolean(globals.startup_page_seen)
   )
   // From now on it hears of every tick
@@ -22,7 +24,24 @@ export function Note({ onThere, ...given }: Browser & { onThere(): void; onClose
   return isThere ? <Words {...given} /> : null
 }
 
-function Words({ name, free, onClose }: Browser & { onClose(): void }) {
+/** The words of Edge itself, so that one finds them. */
+const WAY =
+  'Click the lock beside the address, then "Enhanced security is active for this site", and switch off "Use enhanced security for this site". Then load the page again.'
+const SLOW_WAY =
+  'Look for it in the security settings of the browser, often as JIT or V8, and allow it for this site. Or play in another browser.'
+
+function Slow({ name }: Pick<Browser, 'name'>) {
+  return (
+    <>
+      <Text>
+        {`${name === 'Edge' ? 'Edge' : 'Your browser'} runs this page in a slow mode, as it does with sites that it does not know. The game can stutter, and in a match people can jump.`}
+      </Text>
+      <Text>{name === 'Edge' ? WAY : SLOW_WAY}</Text>
+    </>
+  )
+}
+
+function Words({ name, free, slow, onClose }: Browser & { onClose(): void }) {
   const [works, setWorks] = useState(false)
   useEffect(() => {
     const timer = setTimeout(() => setWorks(true), WAITS)
@@ -30,12 +49,17 @@ function Words({ name, free, onClose }: Browser & { onClose(): void }) {
   }, [])
   return (
     <Window place="short" title="Your browser" onClose={stay}>
-      <Text>
-        {free
-          ? `It's recommended to play in a Chromium browser such as Chrome, Edge or Opera. In ${name} some things may look wrong or run slower.`
-          : "It's recommended to play on a computer, in a Chromium browser such as Chrome, Edge or Opera. On an iPhone or iPad some things may look wrong or run slower."}
-      </Text>
+      {slow ? (
+        <Slow name={name} />
+      ) : (
+        <Text>
+          {free
+            ? `It's recommended to play in a Chromium browser such as Chrome, Edge or Opera. In ${name} some things may look wrong or run slower.`
+            : "It's recommended to play on a computer, in a Chromium browser such as Chrome, Edge or Opera. On an iPhone or iPad some things may look wrong or run slower."}
+        </Text>
+      )}
       <footer>
+        {slow && <Button onClick={() => location.reload()}>Load again</Button>}
         <Button disabled={!works} onClick={onClose}>
           Play anyway
         </Button>

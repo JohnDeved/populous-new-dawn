@@ -65,6 +65,8 @@ Before a game it stands below the title. During a mission it stands on the left 
 
 **Who plays in Firefox or Safari** gets a window over the main menu (`app/windows/browser/`): it recommends a Chromium browser such as Chrome, Edge or Opera. The menu waits for the button "Play anyway". Neither Esc nor Enter closes it, so that nobody misses it who hurries through the film. Then it never comes again, `localStorage` keeps that. On an iPhone or iPad it recommends a computer, because every browser there is Safari inside. `?browser` shows it everywhere.
 
+**Who has a browser in a slow mode** gets the same window with other words, also over the menu of the multiplayer. Edge runs sites that it does not know without its compiler if "Enhance your security on the web" is on, and then the engine is many times slower. `app/windows/browser/slow.ts` finds that out in a few milliseconds: a loop of ours against the same one of the browser. A slow computer makes no difference there. The records of a match say `no JIT` beside the graphics card. `?browser=slow` shows the window everywhere.
+
 - The film shows the same seconds of a recorded game of mission 1 in both looks, one above the other, so they cannot drift apart. `node tools/looks.ts` makes it anew. **Do that after the look of 2D-HD has clearly changed.** The rewards over the Stone Heads are left out.
 - There are two sizes. Windows with more than 1920 pixels in a row get 2560 x 1440 in AV1, if the device plays that smoothly. All others get 1920 x 1080 in H.264.
 - Until the film comes, or if the browser does not play it, its first picture stands there.
