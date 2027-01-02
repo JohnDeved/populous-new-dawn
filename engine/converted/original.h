@@ -6550,7 +6550,7 @@ extern int32_t DAT_0089768d;
 extern int32_t DAT_00897691;
 extern int32_t DAT_00897695;
 extern uint16_t DAT_00897995;
-extern int32_t DAT_00899ed3;
+extern uint16_t people_shown_last[9][6];
 extern int32_t DAT_0089bba7;
 extern uint16_t camera_goal_x;
 extern uint16_t camera_goal_y;

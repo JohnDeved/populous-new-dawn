@@ -7,9 +7,10 @@
 
 enum class TribeFlag : u32 {
   site_wave_runs = 0x1,
-  has_started = 0x2,     // the Shaman has done her opening walk
-  uses_vehicles = 0x20,  // routes may lead over boats and balloons
-  only_nearby = 0x80,    // the panel counts only what the camera sees
+  has_started = 0x2,        // the Shaman has done her opening walk
+  uses_vehicles = 0x20,     // routes may lead over boats and balloons
+  only_nearby = 0x80,       // the panel counts only what the camera sees
+  went_to_shaman = 0x1000,  // by her portrait, a lesson asks. Always in the first tribe
   has_trainees = 0x4000,
   was_attacked = 0x8000,
   no_reincarnation = 0x10000,
@@ -39,7 +40,7 @@ enum class TribeFlag2 : u32 {
 enum class PlayerType : u8 { computer = 1, human = 2 };
 
 constexpr int follower_tasks = 6;
-constexpr int selected_task = 1;
+constexpr int any_task = 0, selected_task = 1;
 
 #pragma pack(push, 1)
 

@@ -34,7 +34,7 @@ void clear_level_interface(void)
   level_flags_2 = level_flags_2 & 0xfdafffff;
   _DAT_0089bc22 = 0;
   _DAT_0089bc26 = 0;
-  puVar2 = &DAT_00899ed3;
+  puVar2 = (int *)people_shown_last;
   for (iVar1 = 0x2e; iVar1 != 0; iVar1 = iVar1 + -1) {
     *puVar2 = 0;
     puVar2 = puVar2 + 1;

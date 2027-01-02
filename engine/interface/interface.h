@@ -24,6 +24,10 @@ extern "C" {
   /** It comes up again. */
   void release_button(Button *button, i32 *held, void *click);
   void button_tooltip(Button *button);
+  /** A right click on a kind of people, or on the Shaman's portrait: the camera goes to the next of them. */
+  void visit_follower(Button *button);
+  /** The same for those of a model, 0 for any, who do this. With `also_ghosts` to ghosts too. */
+  void focus_next_person(i8 model, i8 task, u32 also_ghosts);
   /** 1 opens it, -1 closes it, 0 changes between the two. */
   void toggle_encyclopaedia(i8 how);
   i32 open_panel(i32 panel);

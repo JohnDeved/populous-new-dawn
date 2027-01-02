@@ -126,3 +126,26 @@ HOOKABLE void step_hud() {
     release_button(&button, &button.right_held, button.on_right);
   }
 }
+
+static bool is_key_down(u8 key) { return keys_down[key] && !keys_up[key]; }
+static bool is_shift_down() {
+  constexpr u8 left_shift = 0x2a, right_shift = 0x36;
+  return is_key_down(left_shift) || is_key_down(right_shift);
+}
+
+// 004a1010
+/**
+ * While only people nearby count, the original finds the Shaman far away only if she is the one shown last. At first,
+ * and when she has come back to life, nothing happens. With improved gameplay it finds her, as if she were. With Shift
+ * the clicks go round her and her ghosts, so there whoever was shown last stays.
+ */
+HOOKABLE void visit_follower(Button *button) {
+  const i32 model = button->key;
+  const Object *const shaman = tribe_of(player_tribe).shaman;
+  if (model == i32(PersonModel::shaman) && shaman) {
+    game_state.tribes[0].set(TribeFlag::went_to_shaman);
+    ObjectId &last = people_shown_last[model][any_task];
+    if (has(SessionFlag2::improved) && (last == ObjectId::none || !is_shift_down())) last = shaman->id;
+  }
+  focus_next_person(model, any_task, is_shift_down());
+}
