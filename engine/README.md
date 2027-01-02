@@ -45,6 +45,7 @@ Here ours does something else on purpose:
 
 | Function | Ours |
 | --- | --- |
+| `remove_person_order` | Who is sent from tree to tree keeps his wood in the original, and works at the second tree for nothing, because he can carry no more. With improved gameplay he puts it down before he goes on, as in version 1.5 |
 | `rebuild_object_lists`, `clear_objects_and_cells`, `create_object` | With a crowd they also give out the objects behind those of the original |
 | `main_loop_inner` | The same. With a crowd the page plays it in parts instead, by `begin_turn` and `go_on_with_turn`, which are ours. Only what happens between two parts, such as a click, can change the turn |
 | `allocate_person_order` | With a crowd people who ask for themselves get one of the orders behind those of the original, and none when nearly all of these are in use. So the 800 are there for the player |

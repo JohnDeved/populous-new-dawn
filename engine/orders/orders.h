@@ -13,6 +13,8 @@ extern "C" {
   /** People like him in his cell, who do the same, get this order too, as an immediate one. */
   void share_combat_order(const Object *person, u32 order);
   void remove_current_order(Object *person);
+  /** Takes an order from a place of his queue, -1 for the immediate one. The record is free when nobody has it any more. */
+  void remove_person_order(Object *person, i8 place);
   u32 order_walk_to(Object *person, MapPoint *goal);
   void order_build(Object *person, Object *plan);
   /** `building` is its address. */

@@ -263,3 +263,9 @@ HOOKABLE u16 select_firewarrior_target(Object *shooter, const Order *order, u8 *
   reserve_combat_target(chosen, shooter);
   return u16(chosen->id);
 }
+
+// 0051ff40
+HOOKABLE void release_attack_reservation(Object *target) {
+  target->clear(Flag4::reserved);
+  if (target->reaction_timer != 0) target->reaction_timer--;
+}

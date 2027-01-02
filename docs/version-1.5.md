@@ -65,6 +65,10 @@ Loading and saving at once (64 and 66, F8 and F9) have `Flags` 2, so they only w
 
 **Actions.** All numbers and names are in [version-1.5-keys.md](version-1.5-keys.md), from the function of the program that names them (0x4ce4f0) [P]. Up to 67 they are those of the original. Then the order is the same, but some are gone: those with 93 and 95 in the original are 8 less here, 96 to 99 are 7 less, and 123 to 206 are 6 less. Its own ones are 88, 110, 215 to 220 and 226 to 264. 62 and 63 are called SPEED UP and SPEED DOWN, but are slower and faster in the original.
 
+## 2.1 People
+
+- **From tree to tree with Ctrl:** they put the wood down at each tree and then cut the next one [S]. In the original their hands stay full, and the next tree keeps its wood. Improved gameplay does as 1.5. Where exactly the wood lies there, and what happens with a log in place of a tree, we do not know.
+
 ## 3. The key file
 
 `key_def.json` in the folder SAVE. Players give it to each other. JSON with four spaces and no line end behind it [E]:

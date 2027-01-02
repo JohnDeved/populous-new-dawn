@@ -7349,7 +7349,7 @@ void init_fight_state(int param_1);
 void start_firewarrior_response(T_person *person);
 byte detect_firewarrior_target(T_person *param_1,undefined2 param_2,int param_3,int param_4,char param_5,char param_6);
 void step_melee_encounter(T_melee_encounter *encounter);
-void release_attack_reservation(int param_1);
+void release_attack_reservation(T_object *param_1);
 size_t _fread(void *_DstBuf,size_t _ElementSize,size_t _Count,FILE *_File);
 wchar_t * _wcscpy(wchar_t *_Dest,wchar_t *_Source);
 void entry(void);

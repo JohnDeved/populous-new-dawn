@@ -8,6 +8,8 @@ enum class Seen : u8 { nothing, fight, person, building };
 extern "C" {
   /** Count down how many attackers have chosen a person or building, and free it for others in the end. */
   void step_attack_reservation(Object *object);
+  /** One of those who have chosen it goes for something else. */
+  void release_attack_reservation(Object *target);
   /** Whether a Spy now looks like a member of this tribe. */
   u32 spy_shows_tribe(const Object *person, u32 tribe);
   u8 firewarrior_can_shoot(const Object *shooter, const Object *target, i8 longer_range);
