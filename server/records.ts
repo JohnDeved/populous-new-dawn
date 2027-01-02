@@ -18,6 +18,8 @@ const TABLES = [
    PRIMARY KEY (room, person)) WITHOUT ROWID`,
   `CREATE TABLE IF NOT EXISTS replays (room TEXT PRIMARY KEY, turns INTEGER NOT NULL, time INTEGER,
    plan TEXT NOT NULL, orders BLOB NOT NULL, sums BLOB NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS minutes (room TEXT NOT NULL, seat INTEGER NOT NULL, turn INTEGER NOT NULL,
+   seen TEXT NOT NULL, PRIMARY KEY (room, seat, turn)) WITHOUT ROWID`,
 ]
 
 /** `waits`: nobody has started. `plays`. `over`: one team is left. `left`: all have gone before that, or before a start. */
@@ -191,6 +193,20 @@ export async function keep(db: Database, one: Replay): Promise<void> {
   ])
 }
 
+/** How a minute of a match was for one player, as his page says it. It has the form of bridge/match-minute.ts. */
+export async function keepMinute(
+  db: Database,
+  room: string,
+  seat: number,
+  one: Clean
+): Promise<void> {
+  await db.batch([
+    ...TABLES.map(table => db.prepare(table)),
+    db
+      .prepare('INSERT OR IGNORE INTO minutes VALUES (?1, ?2, ?3, ?4)')
+      .bind(room, seat, one.turn, JSON.stringify(one)),
+  ])
+}
 /** Once a day. */
 export async function forget(db: Database): Promise<void> {
   const before = Date.now() - KEPT
@@ -201,6 +217,9 @@ export async function forget(db: Database): Promise<void> {
       .bind(before),
     db
       .prepare('DELETE FROM replays WHERE room IN (SELECT id FROM rooms WHERE made < ?1)')
+      .bind(before),
+    db
+      .prepare('DELETE FROM minutes WHERE room IN (SELECT id FROM rooms WHERE made < ?1)')
       .bind(before),
     db.prepare('DELETE FROM rooms WHERE made < ?1').bind(before),
   ])
@@ -230,4 +249,30 @@ export function healthOf(said: unknown): Health | undefined {
     ...(error && { error }),
     ...((result === 'won' || result === 'lost') && { result }),
   }
+}
+
+/** Numbers under short names, in lists of two levels at most, and one text. */
+type Clean = { turn: number; about?: string } & Record<string, unknown>
+/** Names, letters of a name, and entries of a list. */
+const [NAMES, NAME, ENTRIES] = [30, 12, 120]
+/**
+ * A minute as a page says it. Anybody can send anything, and a later page can send more, so this only looks at the form:
+ * numbers, and nothing that could be a word but `about`.
+ */
+export function minuteOf(said: unknown): Clean | undefined {
+  if (typeof said !== 'object' || said === null) return undefined
+  const clean = (value: unknown, depth = 0): unknown => {
+    if (typeof value === 'number') return Number.isFinite(value) ? value : undefined
+    if (!Array.isArray(value) || depth > 1 || value.length > ENTRIES) return undefined
+    return value.map(one => clean(one, depth + 1) ?? 0)
+  }
+  const { about, ...all } = said as Record<string, unknown>
+  const known = Object.entries(all)
+    .slice(0, NAMES)
+    .filter(([name]) => name.length <= NAME && /^[a-z]+$/.test(name))
+    .map(([name, value]) => [name, clean(value)])
+  const one = Object.fromEntries(known) as Clean
+  if (!Number.isInteger(one.turn) || one.turn < 0) return undefined
+  if (typeof about === 'string') one.about = about.replace(/\p{C}/gu, '').trim().slice(0, 400)
+  return one
 }

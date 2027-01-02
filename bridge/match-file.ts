@@ -1,6 +1,7 @@
 /** All that it takes to play a match again: how it began, and its orders. For reports. */
 import type { Match } from './match.ts'
 import type { Seen } from './match-log.ts'
+import type { PageMinute } from './match-minute.ts'
 import type { MatchPlan } from './match-start.ts'
 
 export interface MatchFile {
@@ -18,6 +19,8 @@ export interface MatchFile {
   seen?: Seen
   /** Of the game after some turns, as the server has heard them. See server/records.ts. */
   sums?: [turn: number, sum: number][]
+  /** How each minute was for each player, as the server has heard it. */
+  minutes?: (PageMinute & { seat: number })[]
 }
 
 export function fileOf(match: Match, version: string): MatchFile {

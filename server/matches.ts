@@ -2,8 +2,10 @@
  * Who plays, and who has played: asks the records of the match server, see records.ts.
  *
  *   node server/matches.ts              what goes on now, and the last matches
+ *                                       `moved`: people who had to be elsewhere, in the worst minute of a player
  *   node server/matches.ts days         how many matches, players and minutes on each day, by the clock of Greenwich
  *   node server/matches.ts errors       which errors there were, and on what
+ *   node server/matches.ts minutes ID   how each minute was for each player: his line, corrections, his computer
  *   node server/matches.ts replay ID    a match as a file, to play it again. Without ID: the last one
  *   node server/matches.ts watch ID     the same, and shows it on the live page, or on PAGE=http://localhost:5173/
  *   node server/matches.ts "SELECT …"   any other question
@@ -14,6 +16,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import type { MatchFile } from '../bridge/match-file.ts'
+import { isMinute, tellMinute } from '../bridge/match-minute.ts'
 
 /** A match counts as one that runs as long as it was seen in these milliseconds. It writes once in a minute. */
 const LIVES = 150_000
@@ -26,6 +29,9 @@ const PERSON = `name || ' (' || coalesce(country, '?') || coalesce(', ' || how, 
 const WHO = `(SELECT group_concat(${PERSON}, char(10)) FROM people WHERE room = rooms.id AND `
 const FIELDS = `map, ${WHO} team IS NOT NULL) AS players, ${WHO} team IS NULL) AS watch`
 const LENGTH = 'round((coalesce(ended, seen) - began) / 60000.0, 1) AS minutes'
+
+/** People who had to be elsewhere, in the worst minute of each match. */
+const MOVED = `SELECT substr(room, 1, 8) AS id, max(json_extract(seen, '$.moved')) AS moved FROM minutes GROUP BY room`
 
 const QUESTIONS: Record<string, [title: string, query: string][]> = {
   now: [
@@ -93,7 +99,7 @@ function ask(query: string): Record<string, unknown>[] {
   } catch (error) {
     const { stdout = '', stderr = '' } = error as { stdout?: string; stderr?: string }
     // The first room makes the tables
-    if (/no such table: (rooms|people|replays)\b/.test(stdout + stderr)) return []
+    if (/no such table: (rooms|people|replays|minutes)\b/.test(stdout + stderr)) return []
     console.error(stderr || stdout)
     process.exit(1)
   }
@@ -109,6 +115,12 @@ const shown = (name: string, value: unknown) =>
 function tell(asked: string) {
   for (const [title, query] of QUESTIONS[asked] ?? [['', asked]]) {
     const rows = ask(query)
+    // By itself, because the table comes with the first minute that somebody sends
+    const moved = asked === 'now' ? ask(MOVED) : []
+    for (const row of rows) {
+      const found = moved.find(({ id }) => id === row.id)
+      if (found) row.moved = found.moved
+    }
     if (title) console.log(`\n${title}: ${rows.length || 'nobody'}`)
     const named = rows.map(row =>
       Object.fromEntries(Object.entries(row).map(([name, value]) => [name, shown(name, value)]))
@@ -164,7 +176,17 @@ function saveReplay(id: string): string | undefined {
     heard.readUInt32LE(8 * i),
     heard.readUInt32LE(8 * i + 4),
   ])
-  const file: MatchFile = { version, plan, turns: row.turns, result: undefined, out, orders, sums }
+  const minutes = minutesOf(row.room)
+  const file: MatchFile = {
+    version,
+    plan,
+    turns: row.turns,
+    result: undefined,
+    out,
+    orders,
+    sums,
+    ...(minutes.length && { minutes }),
+  }
   const folder = new URL('../work/', import.meta.url)
   mkdirSync(folder, { recursive: true })
   const name = `match-${row.room.slice(0, 8)}.json.gz`
@@ -172,11 +194,33 @@ function saveReplay(id: string): string | undefined {
   const released = row.time ? new Date(row.time * 1000).toISOString() : 'an unknown time'
   console.log(`${orders.length} orders in ${row.turns} turns, version ${version} of ${released}`)
   console.log(`To play it again: node tests/original/replay.ts work/${name}`)
+  console.log(`As one of them has seen it: node tests/match-seat.ts work/${name} SEAT`)
   return name
 }
 
+/** Older matches have none. */
+const minutesOf = (id: string) =>
+  ask(`SELECT seat, seen FROM minutes WHERE room LIKE '${id}%' ORDER BY seat, turn`).flatMap(
+    row => {
+      const one: unknown = JSON.parse(row.seen as string)
+      return isMinute(one) ? [{ ...one, seat: row.seat as number }] : []
+    }
+  )
+function tellMinutes(id: string) {
+  if (!/^[\da-f-]{4,}$/.test(id)) return console.log('That is no ID')
+  const [kept] = ask(`SELECT plan FROM replays WHERE room LIKE '${id}%'`)
+  const names = kept ? (JSON.parse(kept.plan as string) as MatchFile['plan']).names : []
+  const all = Map.groupBy(minutesOf(id), ({ seat }) => seat)
+  if (!all.size) console.log('There are no minutes of this match')
+  for (const [seat, minutes] of all) {
+    console.log(`\n${names?.[seat] ?? 'somebody'}, seat ${seat}: ${minutes.at(-1)!.about ?? ''}`)
+    for (const one of minutes) console.log(tellMinute(one))
+  }
+}
+
 const [asked = 'now', id = ''] = process.argv.slice(2)
-if (asked === 'replay') saveReplay(id)
+if (asked === 'minutes') tellMinutes(id)
+else if (asked === 'replay') saveReplay(id)
 else if (asked === 'watch') {
   const name = saveReplay(id)
   const { PAGE = 'https://stonehead.app/' } = process.env

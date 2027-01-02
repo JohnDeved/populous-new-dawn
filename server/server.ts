@@ -34,6 +34,8 @@ import type { Health } from '../app/match/health.ts'
 import {
   forget,
   healthOf,
+  keepMinute,
+  minuteOf,
   type How,
   keep,
   keyOf,
@@ -88,6 +90,8 @@ const [BEACONS, BEACONS_BURST] = [1000 / (18 * LENGTH), 2]
 const TOGETHER = 1000
 /** Turns between two entries of a match in the records, and milliseconds between two when people come and go. */
 const [MINUTE, SOON] = [60 * SECOND, 3000]
+/** What a page says of its last minute: so often in a second, and at once. At the end comes a short one. */
+const [MINUTES, MINUTES_BURST] = [1 / 40, 4]
 /** Letters of a text, or bytes. Lines of one room, also those that are being closed, until nobody new gets in. */
 const [LARGEST, LINES] = [2000, 64]
 /** People of a room, those who play and those who watch. There is still room for lines that are being closed. */
@@ -575,6 +579,7 @@ export class Match extends DurableObject<Env> {
       }
       return this.note()
     }
+    if (playing && player && said.minute !== undefined) return this.keepMinute(seat, said.minute)
     if (playing) return
     if ('updates' in said) this.update(id, said.updates === true)
     if (typeof said.name === 'string') this.rename(id, clean(said.name, 24))
@@ -1019,6 +1024,14 @@ export class Match extends DurableObject<Env> {
       const all = { room: room.record.id, turns, time, plan, orders: this.log, sums: this.allSums }
       this.ctx.waitUntil(keep(env.RECORDS, all).catch(() => {}))
     } catch {}
+  }
+  /** A match never waits for it, as in `note`. */
+  private keepMinute(seat: number, said: unknown) {
+    const { room, env } = this
+    const minute = minuteOf(said)
+    if (!env.RECORDS || !room?.record?.began || !minute) return
+    if (!this.may(`minutes of ${seat}`, 1, MINUTES, MINUTES_BURST)) return
+    this.ctx.waitUntil(keepMinute(env.RECORDS, room.record.id, seat, minute).catch(() => {}))
   }
   /** All who are here or have a seat, as the records have them. */
   private everybody(isOver = false): Person[] {

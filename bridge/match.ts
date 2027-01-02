@@ -382,6 +382,7 @@ export class Match {
   hear(message: Uint8Array): void {
     const now = this.now()
     const view = new DataView(message.buffer, message.byteOffset, message.length)
+    const closed = view.getUint32(0, true)
     for (let at = 4; at + RECORD <= message.length; at += RECORD) {
       const turn = view.getUint32(at, true)
       if (turn <= this.closed) continue
@@ -389,9 +390,11 @@ export class Match {
       this.orders.set(turn, [...(this.orders.get(turn) ?? []), { seat, packet }])
       if (seat !== this.seat) continue
       this.lastTurn = turn
+      const isLate = turn > new DataView(packet.buffer).getUint32(0, true)
+      // After a reload the old ones come again
+      if (isLate && closed - this.turn <= GAP) this.log.minute.count('late')
       this.answered(packet, now)
     }
-    const closed = view.getUint32(0, true)
     if (closed > this.closed) {
       const start = now - closed * TURN
       const isLate = start - Math.min(...this.starts) > STOOD_STILL
@@ -899,7 +902,9 @@ export class Match {
     // For the statistics. In a game on one computer a pause stops the clock of the engine at the end
     if (this.took !== undefined) game.state.level_clock = this.took
     const [jumps, last] = [this.jumps(real), this.last(real)]
-    if (this.certainTurn === last && !jumps && this.fits(this.shown)) {
+    const isRight = !jumps && this.fits(this.shown)
+    this.log.minute.isWrong(!isRight)
+    if (isRight && this.certainTurn === last) {
       this.redone = undefined
       this.vain = 0
       if (this.replayed === undefined) return
@@ -1115,6 +1120,7 @@ export class Match {
   private play(which: keyof Match['copies'], turn: number, orders: Order[]): void {
     const { game } = this
     const { globals, engine, state } = game
+    const began = performance.now()
     this.run(which, turn, () => {
       for (const order of orders) this.carryOut(order)
       for (const post of this.freed) if (post.turn === turn) this.free(post)
@@ -1130,6 +1136,7 @@ export class Match {
         state.random = ((this.plan.seed ?? 0) + Math.imul(turn, 0x9e3779b1)) >>> 0
       engine.call('main_loop_inner')
     })
+    this.log.minute.cost(performance.now() - began)
   }
 
   /** Something that belongs to a turn. */

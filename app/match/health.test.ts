@@ -41,6 +41,22 @@ test('a usual second and a slow one, without the time in which nobody looks', ()
   assert.equal(again.health.behind, 1)
 })
 
+test('of a minute it says the slowest second and the longest picture', () => {
+  const watched = new Watched('here')
+  let now = 0
+  const pictures = (seconds: number, rate: number) => {
+    for (let i = 0; i < seconds * rate; i++) watched.picture((now += 1000 / rate), false)
+  }
+  assert.equal(watched.minute(), undefined)
+  pictures(20, 60)
+  watched.picture((now += 400), false)
+  pictures(20, 30)
+  pictures(20, 60)
+  assert.deepEqual(watched.minute(), [30, 400])
+  pictures(20, 60)
+  assert.deepEqual(watched.minute(), [60, 17])
+})
+
 test('of errors it says how many there were, and the first one without an address', () => {
   const watched = new Watched('here')
   watched.failed(

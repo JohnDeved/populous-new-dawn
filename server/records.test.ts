@@ -37,6 +37,7 @@ function records() {
     rooms: () => all('SELECT * FROM rooms ORDER BY made'),
     people: () => all('SELECT * FROM people ORDER BY name'),
     replays: () => all('SELECT * FROM replays'),
+    minutes: () => all('SELECT * FROM minutes ORDER BY seat, turn'),
     get batches() {
       return batches
     },
@@ -159,9 +160,43 @@ test('a match whose players are all gone ends where its clock stood', async () =
   assert.ok(kept.people().every(({ here }) => here === 0))
 })
 
+test('of each minute it keeps what a player saw, and nothing but numbers', () => {
+  const kept = records()
+  const place = new Place(kept.db)
+  const { a, b } = begin(place)
+  const watcher = place.join('eve')
+  const minute = {
+    turn: 1,
+    moved: 3,
+    quiet: [90, 400],
+    worst: [[700, 3, 512, 0, 7]],
+    about: 'a card',
+  }
+  b.say({ minute })
+  // The same one again, and one who only watches
+  b.say({ minute: { ...minute, moved: 9 } })
+  watcher.say({ minute })
+  a.say({ minute: { ...minute, name: 'a word', deep: [[[1]]], long: Array(130).fill(1), x1: 5 } })
+  for (const wrong of ['word', 5, null, [], {}, { turn: -1 }, { turn: 'a word' }])
+    a.say({ minute: wrong })
+  const [first, second, ...more] = kept.minutes()
+  assert.deepEqual(more, [])
+  assert.deepEqual([first!.seat, second!.seat], [0, 1])
+  assert.deepEqual(JSON.parse(second!.seen as string), minute)
+  assert.deepEqual(JSON.parse(first!.seen as string), { ...minute, deep: [[0]] })
+  // Nobody can fill the records
+  for (let turn = 2; turn < 50; turn++) b.say({ minute: { turn } })
+  assert.ok(kept.minutes().length < 8)
+  for (let i = 0; i < 10; i++) {
+    answer(60, a, b)
+    b.say({ minute: { turn: 1000 + i } })
+  }
+  assert.equal(kept.minutes().filter(({ turn }) => (turn as number) >= 1000).length, 10)
+})
+
 test('after 30 days it is gone', async () => {
   const kept = records()
-  begin(new Place(kept.db))
+  begin(new Place(kept.db)).a.say({ minute: { turn: 1 } })
   pass(3000)
   await forget(kept.db)
   assert.equal(kept.rooms().length, 1)
@@ -169,7 +204,7 @@ test('after 30 days it is gone', async () => {
   Date.now = () => now() + 31 * 24 * 3600 * 1000
   await forget(kept.db)
   Date.now = now
-  assert.deepEqual([kept.rooms(), kept.people()], [[], []])
+  assert.deepEqual([kept.rooms(), kept.people(), kept.minutes()], [[], [], []])
 })
 
 test('it says how each one has ended, and how well it ran there', () => {

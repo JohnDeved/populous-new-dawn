@@ -6,6 +6,7 @@
 import type { Aside, Game } from './game.ts'
 import type { Match } from './match.ts'
 import { looksDead } from './match-deaths.ts'
+import { MinuteLog } from './match-minute.ts'
 
 /** Milliseconds since the page has the match, and the turn on the screen. */
 interface Moment {
@@ -131,6 +132,8 @@ export class MatchLog {
     differs: [],
     presses: [],
   }
+  /** The same in few numbers, for the records of the server. */
+  readonly minute: MinuteLog
   private readonly game: Game
   private readonly match: Match
   private readonly now: () => number
@@ -158,6 +161,7 @@ export class MatchLog {
     this.match = match
     this.now = now
     this.began = now()
+    this.minute = new MinuteLog(now)
   }
   private get at(): number {
     return Math.round(this.now() - this.began)
@@ -165,6 +169,7 @@ export class MatchLog {
 
   /** The page has measured the way to the server and back. `isBetter`: the last one was none, see `measured`. */
   way(trip: number, isBetter: boolean): void {
+    this.minute.way(trip, isBetter)
     const second = Math.floor(this.match.closed / 12)
     if (this.trips?.second !== second) this.trips = { second, all: [] }
     const { all } = this.trips
@@ -176,6 +181,7 @@ export class MatchLog {
   /** Something has come from the server. */
   hears(): void {
     const { closed, turn } = this.match
+    this.minute.heard()
     // The first message has all that was before
     if (!this.came && closed > GAP) this.seen.from = closed
     this.is('line', false)
@@ -204,6 +210,7 @@ export class MatchLog {
   tick(): void {
     const { at, last, match } = this
     const { turn } = match
+    this.minute.tick(turn, match.closed, match.waits)
     if (at - last.at > STANDS)
       this.trouble({ ...last, what: this.wasHidden ? 'hidden' : 'stood', ms: at - last.at })
     this.wasHidden = false
@@ -221,6 +228,7 @@ export class MatchLog {
     const { turn, closed, plan } = this.match
     const turns = Math.abs(turn - before.turn)
     if (turns > GAP) return
+    this.minute.count('skipped', turns)
     const { data } = game.engine
     const was = new DataView(old.buffer, old.byteOffset)
     const is = new DataView(data.buffer, STATE)
@@ -271,8 +279,9 @@ export class MatchLog {
       if (!way && life[0] === life[1]) continue
       shamans.push({ seat, far: way, life, ...(way && jumps(second) && { jumps: true }) })
     }
-    if (!moved && !changed && !shamans.length) return
     const [seat, model] = [is.getUint8(who + OWNER), is.getUint8(who + KIND + 1)]
+    this.minute.corrected(turn, { moved, jumped, changed }, [most, seat, model])
+    if (!moved && !changed && !shamans.length) return
     this.seen.corrected++
     const all = this.seen.corrections
     all.push({
@@ -297,10 +306,12 @@ export class MatchLog {
    * that can wait for a hit, see `carryOut` in at-once.ts. By then he may have pressed something else.
    */
   given(turn: number, command: number, waits = 0): void {
+    if (waits) this.minute.count('waited')
     const press = this.belongs(command === CAST ? this.click : this.press)
     if (press) (press.orders ??= []).push(waits ? [turn, command, waits] : [turn, command])
   }
   lost(turn: number, packet: Uint8Array, sent = true): void {
+    this.minute.count('lost')
     keep(this.seen.lost, { turn, sent, packet: [...packet] })
   }
   summed(turn: number, sum: number): void {
