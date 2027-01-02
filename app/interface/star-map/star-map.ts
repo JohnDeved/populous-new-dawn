@@ -18,8 +18,6 @@ const START_PLACE = [577, 430] as const
 const [TITLE, TOOLTIP] = ['felo20we', 'fettwe'] as const
 /** Behind the lists of the menu. */
 const [AMBER, AMBER_GLASS] = ['#e18100', 130 / 255] as const
-/** Letters of a title that the original has room for. */
-const TITLE_SIZE = 512
 /** Milliseconds until a tooltip shows. */
 const TOOLTIP_WAIT = 500
 
@@ -32,12 +30,9 @@ const isMenuOpen = ({ globals }: Game) => (globals.star_map_flags & STAR_MAP_MEN
 
 /** Number and name of the chosen level. */
 function title(game: Game): string {
-  const { engine, globals } = game
+  const { globals } = game
   const body = globals.star_map_bodies + globals.star_map_body * game.sizeOf('star_map_body')
-  return engine.borrow(TITLE_SIZE, at => {
-    engine.call('level_title', at, game.view('star_map_body', body).level, 1)
-    return game.words(at)
-  })
+  return game.levelTitle(game.view('star_map_body', body).level)
 }
 
 /** The holes of the open levels. `won`: 1 for the levels that are won. */

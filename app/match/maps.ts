@@ -1,15 +1,13 @@
-/** The original's maps for several players: their names, and small pictures of them from the game's files. */
+/** The maps of the original and of its expansion for several players: their names, and small pictures of them from the game's files. */
 import type { Game } from '../../bridge/game.ts'
 import type { Files, MapPicture, NetworkMap } from '../parts.ts'
 
 /** By the number of players. Byte 0x58 of a header says the same, but nobody should have to load it for a list. */
-const MAPS = {
-  2: [80, 82, 83, 84, 94],
-  3: [100, 109, 111, 112],
-  4: [120, 127, 128, 131, 133],
+export const MAPS = {
+  2: [80, 82, 83, 84, 85, 86, 94, 95, 96, 97, 99, 134],
+  3: [100, 101, 102, 109, 111, 112, 119],
+  4: [120, 124, 127, 128, 131, 133, 138, 139],
 } as const
-/** Bytes of the longest name. */
-const NAME = 256
 /** Cells of a side of the world, and bits of a place in it that are less than a cell. */
 const [CELLS, IN_CELL] = [128, 9]
 /** Place of the land in a header, and of the objects in the file of a level, and bytes of one of them. */
@@ -27,14 +25,7 @@ const DOT = 5
 /** All of them. After the start of the program, because the names are in its texts. */
 export const listMaps = (game: Game): NetworkMap[] =>
   ([2, 3, 4] as const).flatMap(players =>
-    MAPS[players].map(map => ({
-      map,
-      players,
-      name: game.engine.borrow(NAME, at => {
-        game.engine.call('level_title', at, map, 1)
-        return game.words(at)
-      }),
-    }))
+    MAPS[players].map(map => ({ map, players, name: game.levelTitle(map) }))
   )
 
 /** The land from above, and where each tribe begins. Nothing while the files of the map are not here. */

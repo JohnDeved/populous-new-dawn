@@ -105,6 +105,27 @@ const NEW_VIEW = 12
 /** What the line to type into is for: the word that switches the cheats on. */
 const CHEAT_WORD = 5
 const CHEATS_TEXT = 'Cheats on'
+/** Bytes for the title of a level. */
+const TITLE_SIZE = 512
+/**
+ * Titles that the program does not know: the maps of the expansion, as its own program `d3dpoptbuw.exe` gives them
+ * (004fe7e0), without the `*` before each. Both programs call the map of the demo "Multiple Choice" too.
+ */
+const TITLES: Record<number, string> = {
+  85: 'Barricade',
+  86: 'Battlements',
+  95: 'Cog',
+  96: 'Sliced Beetle',
+  97: 'Two-way',
+  99: 'Multiple Choice',
+  101: 'Angels',
+  102: 'Canyon',
+  119: 'Three Crabs',
+  124: 'Cog',
+  134: 'Demo',
+  138: 'Clockwise',
+  139: 'Walls',
+}
 /** Number of the text "Generating Level". */
 const GENERATING = 239
 /** What takes a step of the other screens, by `interface_state`: menus, star map, credits. */
@@ -726,6 +747,17 @@ export class Game {
   /** A text of the language file by its number. */
   text(number: number): string {
     return this.words(this.engine.data.getUint32(this.engine.address('texts') + 4 * number, true))
+  }
+
+  /** The title of a level. Nothing for one without. */
+  levelTitle(level: number): string {
+    return (
+      TITLES[level] ??
+      this.engine.borrow(TITLE_SIZE, at => {
+        this.engine.call('level_title', at, level, 1)
+        return this.words(at)
+      })
+    )
   }
 
   /** The text at an address, 16 bits for each letter. The same string again while it stays the same. */

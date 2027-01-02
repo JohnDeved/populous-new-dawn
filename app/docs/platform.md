@@ -25,8 +25,10 @@ Marks: **[T]** tested here with the running original (its real mixer `qmixer.dll
 | menu | 28 | 1,394,560 | 565,125 | at start |
 | star map | 75 | 7,063,894 | 2,095,371 | when the menu stands |
 | levels | 169 | 5,417,237 | 374,313 | with a mission |
-| models 6 | 6 | 758,498 | 127,379 | with missions 3, 5, 16, 22. The others use bank 2, which is in `core` |
-| land X, 21 packs | 11 each (g: 9) | 1.0 to 1.7 M | 0.4 to 1.24 M | with a mission |
+| maps | 104 | 5,256,215 | 412,229 | with the room of a match: 27 maps, and the colours of each land for their small pictures |
+| models 6 | 6 | 758,498 | 127,379 | with missions 3, 5, 16, 22 and maps 97, 120, 139. The others use bank 2, which is in `core` |
+| models 3, 5 | 6 each | 764,966, 768,002 | 128,299, 128,412 | with maps 85 and 86 |
+| land X, 23 packs | 11 each (g: 9) | 1.0 to 1.7 M | 0.4 to 1.24 M | with a mission |
 | effects | 372 | 19.4 M | 17,208,095 | behind a running mission |
 | ambience | 48 | 7.3 M | 6,493,887 | behind a running mission |
 | ambience g, m, u | 6, 20, 32 | 0.5, 2.1, 8.2 M | 0.5, 1.9, 7.2 M | the same, only in missions 18, 5 and 23 |
@@ -59,11 +61,11 @@ Bank of each mission (header byte 96):
 ### What is not needed
 
 - Programs and libraries, but for the icon of `d3dpoptb.exe`, which `tools/icons.ts` turns into those of the page and the app. `goggame.dll`, icons of the shop, PDFs, demo 4 of `rddata/`, which the list of demos leaves out.
-- 15 landscape banks no mission uses, all `*.tab`, `bl160`, `baclr0`, `bsclr0`, `plscv0`, `plsbackg`, `backpic`, `moonbak`, `isl_back`, `wld_back`, `globebak`, `bgghost`, `sky0-X` except g, `font*`, fonts in `f01*`, `f02*`, `edit0`.
+- 13 landscape banks no level of ours uses, all `*.tab`, `bl160`, `baclr0`, `bsclr0`, `plscv0`, `plsbackg`, `backpic`, `moonbak`, `isl_back`, `wld_back`, `globebak`, `bgghost`, `sky0-X` except g, `font*`, fonts in `f01*`, `f02*`, `edit0`.
 - Menu files for other alphabets (`*ee.spr`, `*ru.spr`, `font*j.fon`) and other languages. `lang01` to `lang11` are empty here.
 - `soundd2low.sdt` (low quality) and `popfight.sf2` (only for a sound card with its own memory).
-- Levels 80 to 133: 16 multiplayer maps, 3.1 MB raw. Good material for later.
-- Object bank files other than 2 and 6.
+- Level 110, a map for three players with object bank 7, and of the expansion its missions.
+- Object bank files other than 2, 3, 5 and 6.
 
 ### Formats
 
@@ -114,7 +116,7 @@ Files are opened in this order: `.hdr`, `cpatr`, `cpscr` (only for new numbers),
 
 ### Delivery
 
-1. **The original's files are not in the repository,** because it is public. The build downloads the installer with `tests/original/get_game.py`.
+1. **The original's files are not in the repository,** because it is public. The build downloads the installer with `tests/original/get_game.py`. The levels of the expansion are in it too.
 2. **One script, `tools/pack.ts`:** checks each file against its hash in `tools/files.json`, writes the packs of the table above and `index.json` into `packs/`. It is the only importer. `pnpm run dev` runs it, and `vite build --mode game` puts packs and rules into the build. Nothing is converted. `soundd2.sdt` and `popdrones22.sdt` come apart, because hosts such as Cloudflare Pages take files up to 25 MiB: each sample is a file of its own, `sound/effects/46` or `sound/drones/1`, with its 40 bytes of header. The cue table of the program says which samples are ambience, and `files.load('sounds 5')` fetches those that mission 5 can need. FLAC would save another 40 % of effects and drums, but needs an encoder.
 3. **A pack** is the files one after another, gzipped as a whole. `index.json` says for each pack its file name, with a hash of the content such as `land-c.90ffc629a557.pack` (not `.gz`: some hosts unpack that themselves), and `path: [start, length]` for each game file in it. Such a file never changes, so browsers may keep it for good. It also lists the packs of each mission, of each demo, and the sounds of each land.
 4. **In the browser** `app/files/files.ts` fetches and unpacks packs and gives out views of them:

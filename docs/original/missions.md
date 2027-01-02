@@ -284,6 +284,20 @@ The missions with [recorded times](tactics.md#recorded-wins) start as single lev
 | 24 | Stop the first party of the Matak on its own bridge with Lightning and Blasts, lure the rest onto Preachers and take their land by turn 8567. Build a second village there and hold the shallows until Blue has 125 people. Turn each full charge into an Angel from about 16700. Wear down the Chumara from 22989 and the Dakini from 29350 with a line of Firewarriors before the village, and hunt the rest with groups of Warriors. |
 | 25 | Kill the three Shamans with Lightning before turn 51, while they stand on their start cells. Let all Braves build schools and Convert the wild people. Hit the Dakini crowd near (122,21) with two Firestorms around turn 930. Take the Dakini, then the Matak, then the Chumara with one army and split it into fives when few are left. |
 
+## Maps for several players
+
+By the tribes in the header. The titles are those of `level_title` 004c3c40.
+
+| Players | Base game | Expansion, folder `levluw` |
+| ---: | --- | --- |
+| 2 | 80, 82, 83, 84, 94 | 85, 86, 95, 96, 97, 99, and 134 of the demo |
+| 3 | 100, 109, 110, 111, 112 | 101, 102, 119 |
+| 4 | 120, 127, 128, 131, 133 | 124, 138, 139 |
+
+- The expansion's own program `d3dpoptbuw.exe` gives the titles of its levels (004fe7e0), from `language/lang00uw.dat`. Each of its maps has a `*` before it.
+- Its scripts often have the same number as another one of the base game. A match needs none.
+- The fog bit in a header does not count in a match: `init_level_from_lobby` 00486240 sets it as the lobby says. Only 102 has it.
+
 ## Tutorial (level 79, script 57)
 
 - The script is a set of state machines in variables: 9 opening, 49 released, 1 fighting (goal 8), 13 settlement (goal 10), 30 and 40 spells (goals 9 and 1). All three done and the last Obelisk (72,22) used: message 141, then command 1170 two visits later.

@@ -22,10 +22,15 @@ const QUICK = [0x43, 0x42]
 test('each map has its name, its seats and a picture', { skip }, async () => {
   const game = await booted(80)
   const maps = listMaps(game)
-  assert.equal(new Set(maps.map(({ name, players }) => `${name} ${players}`)).size, 14)
-  assert.equal(maps.find(({ map }) => map === 133)!.name, 'Pressure Point')
+  assert.equal(new Set(maps.map(({ name, players }) => `${name} ${players}`)).size, 27)
+  for (const [number, title] of Object.entries({
+    99: 'Multiple Choice',
+    133: 'Pressure Point',
+    134: 'Demo',
+  }))
+    assert.equal(maps.find(({ map }) => map === Number(number))!.name, title)
   assert.equal(drawMap(game, { read: () => undefined }, 133), undefined)
-  // Nothing else, or the page would load ten lands for its small pictures
+  // Nothing else, or the page would load all the lands for its small pictures
   await files.load('maps')
   for (const { map, players } of maps) {
     const path = `levels/levl2${String(map).padStart(3, '0')}.hdr`

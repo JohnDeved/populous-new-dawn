@@ -14,14 +14,19 @@ from refinery.lib.inno.archive import InnoArchive
 URL = 'https://the-beginning.b-cdn.net/wp-content/downloads/other/PopulousTB-Setup.zip'
 SHA256 = '6aa6c366809ea1d9575ec1d31a24527a95c7332f0a1d2ab692f7a602e7e10702'
 INSTALLER = 'setup_populous_the_beginning.exe'
-BASE_GAME = ('', 'Component0')  # the other components belong to the expansion
+BASE_GAME = ('', 'Component0')
+EXPANSION, LEVELS = 'Component1', 'levluw/'  # only its levels. Other files of it have the names of the base game
 
 
 def files(archive):
-    """Yield (path, content) of each file of the base game."""
+    """Yield (path, content) of each file of the base game, and of the levels of the expansion."""
     for entry in archive.files:
-        if entry.path.startswith('data/{app}/') and entry.setup.Condition.Components in BASE_GAME:
-            path = PurePosixPath(entry.path.removeprefix('data/{app}/').lstrip('/').lower())
+        if not entry.path.startswith('data/{app}/'):
+            continue
+        name = entry.path.removeprefix('data/{app}/').lstrip('/').lower()
+        part = entry.setup.Condition.Components
+        if part in BASE_GAME or part == EXPANSION and name.startswith(LEVELS):
+            path = PurePosixPath(name)
             if '..' in path.parts or '\\' in str(path):
                 raise SystemExit(f'Unsafe path in the installer: {path}')
             yield path, archive.read_file_and_check(entry)

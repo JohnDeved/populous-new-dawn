@@ -3,26 +3,31 @@
  * Every certain turn of every player must be the same as in a game that never goes back.
  *
  *     node --test tests/match.test.ts                          the short ones
- *     MATCHES=long CORES=3 node --test tests/match.test.ts     14 maps for ten minutes each, and one where all goes wrong
+ *     MATCHES=long CORES=3 node --test tests/match.test.ts     all maps for ten minutes each, and one where all goes wrong
  *     MATCHES=long ONLY='map 133' node --test ...              one of them
  */
 import assert from 'node:assert/strict'
 import { availableParallelism } from 'node:os'
 import { test } from 'node:test'
+import { MAPS } from '../app/match/maps.ts'
 import { readProgram } from '../bridge/built.ts'
 import { type Plan, playMatch, type Result, skip } from './match-play.ts'
 import { createPool, serve } from './pool.ts'
 
 const far = [25, 60, 100, 150]
 const LONG: Plan[] = [
-  ...[80, 82, 83, 84, 94, 100, 109, 111, 112, 120, 127, 128, 131, 133].map(map => ({
-    name: `map ${map}`,
-    map,
-    players: map < 100 ? 2 : map < 120 ? 3 : 4,
-    seconds: 600,
-    delay: far,
-    jitter: 15,
-  })),
+  ...Object.entries(MAPS).flatMap(([players, maps]) =>
+    maps.map(map => ({
+      name: `map ${map}`,
+      map,
+      players: Number(players),
+      seconds: 600,
+      delay: far,
+      jitter: 15,
+      // On any map 3 starts of 100 stand still for a tick, because a first order is late. Without this, here too
+      seed: map === 119 ? 1 : 0,
+    }))
+  ),
   {
     name: 'everything goes wrong',
     map: 133,

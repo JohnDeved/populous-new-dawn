@@ -12,7 +12,7 @@ Several players in one game. [server/README.md](../../server/README.md) has the 
 | `app/match/line.ts` | One line to one room: pings, breaks, comes back. It knows nothing of the game |
 | `app/match/cameras.ts` | Where the players look: what the page of a player says of it, and what the page of somebody who watches makes of that |
 | `app/match/plan.ts` | What the host has chosen: whether that can be, what is missing, and the plan of the match |
-| `app/match/maps.ts` | The maps of the original for several players, with their names, and a small picture of each with the start places |
+| `app/match/maps.ts` | The maps of the original and of its expansion for several players, with their names, and a small picture of each with the start places |
 | `app/match/presses.ts` | What the player presses, for the log of the match, see [the reports](platform.md#reports-of-players). Nothing that he types |
 | `app/match/room.ts` | The room that the player is in, and the match that runs in it. The only file that knows both |
 
