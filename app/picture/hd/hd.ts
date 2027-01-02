@@ -662,11 +662,19 @@ export class Hd {
     return both(hazed, vec4(distance, shine, 0, 1))
   }
 
-  /** The same for what a mod draws. `adds`: its light comes on top of what is behind it. */
-  ofMod(light: Node<'vec3'>, alpha: Node<'float'>, distance: Node<'float'>, adds: boolean) {
+  /** The same for what a mod draws. `adds`: its light comes on top of what is there, and the distance stays. */
+  ofMod(
+    light: Node<'vec3'>,
+    alpha: Node<'float'>,
+    distance: Node<'float'>,
+    adds: boolean,
+    isMultiplied: boolean
+  ): Node<'vec4'> {
     const haze = this.hazeAt(distance, this.solid)
     const hazed = mix(light, adds ? vec3(0) : this.air.haze, haze)
-    return both(vec4(hazed, alpha), vec4(distance, 0, 0, adds ? 0 : alpha))
+    const cover = isMultiplied ? alpha : 1
+    const far = adds ? vec4(0) : vec4(distance.mul(cover), 0, 0, alpha)
+    return both(vec4(hazed.mul(cover), alpha), far)
   }
 
   /**

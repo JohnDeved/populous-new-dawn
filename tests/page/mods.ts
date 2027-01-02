@@ -211,14 +211,31 @@ const others = {
   shades: `for (const what of ['land', 'models'])
       api.picture.shade(what, (_, { tsl }) => tsl.vec3(0, 1, 0))
     api.picture.shade('world', colour => colour.yxz)`,
-  // One ball with our light and one of its own, side by side before the camera
-  things: `api.picture.layer(({ kit, thing }) => {
+  // Three balls side by side: red in our light, green as it is, and violet in a group under half a blue one
+  things: `api.picture.layer(({ kit, thing, add, onScreen }) => {
+    const { vec3, vec4, uniform, positionGeometry: p } = kit.tsl
     const shape = new kit.SphereGeometry(250)
-    const balls = [0xff0000, kit.tsl.vec3(1, 0, 0)].map(colour => thing(shape, colour))
-    return { draw: ({ camera: { x, y, angle } }) => balls.forEach((ball, i) => {
-      const way = (i - 0.5) * 1200
+    const at = uniform(new kit.Vector4())
+    const own = (colour, more) => {
+      const material = Object.assign(new kit.NodeMaterial(), { fragmentNode: colour }, more)
+      material.vertexNode = onScreen(vec3(at.x.add(p.x.mul(2)), at.y.add(p.z.mul(2)), at.z.add(p.y)))
+      const mesh = new kit.Mesh(shape, material)
+      mesh.frustumCulled = false
+      mesh.renderOrder = more ? 5 : 2
+      return mesh
+    }
+    const group = new kit.Group()
+    group.add(own(vec4(1, 0, 1, 1)), own(vec4(0, 0, 1, 0.5), { transparent: true }))
+    add(group)
+    const balls = [
+      thing(shape, 0xff0000).place,
+      thing(shape, vec3(0, 1, 0)).place,
+      (x, y, height) => at.value.set(x, y, height, 0),
+    ]
+    return { draw: ({ camera: { x, y, angle } }) => balls.forEach((place, i) => {
+      const way = (i - 1) * 1200
       const turn = (angle * Math.PI) / 1024
-      ball.place(x + way * Math.cos(turn), y - way * Math.sin(turn), 700)
+      place(x + way * Math.cos(turn), y - way * Math.sin(turn), 700)
     }) }
   })`,
 }
@@ -263,20 +280,22 @@ report(
   [complaints, early, late]
 )
 
-/** How much of the picture is red. 2D-HD makes a bright red paler. */
-async function red(name: string) {
+type Is = (red: number, green: number, blue: number) => boolean
+/** How much of the picture has each of these colours. */
+async function shares(name: string, ...colours: Is[]) {
   const { data } = readPng(await page.screenshot({ path: `work/mods-${name}.png` }))
-  let count = 0
+  const found = colours.map(() => 0)
   for (let at = 0; at < data.length; at += 3)
-    if (data[at]! > 90 && data[at]! > 2.2 * Math.max(data[at + 1]!, data[at + 2]!)) count++
-  return count / (data.length / 3)
+    colours.forEach((is, i) => is(data[at]!, data[at + 1]!, data[at + 2]!) && found[i]!++)
+  return found.map(count => count / (data.length / 3))
 }
+const red = async () => (await shares('shades', (r, g, b) => r > 250 && g < 5 && b < 5))[0]!
 await load('?mission=1&mods=shades')
 await page.waitForFunction(() => game.state.turn > 10, undefined, { timeout: 60_000 })
 await page.waitForTimeout(1000)
-const shadedBefore = await red('shades')
+const shadedBefore = await red()
 await newCard()
-const shadedAfter = await red('shades')
+const shadedAfter = await red()
 report(shadedBefore > 0.2 && shadedAfter > 0.2, 'another graphics card has the shades too', [
   shadedBefore,
   shadedAfter,
@@ -284,7 +303,13 @@ report(shadedBefore > 0.2 && shadedAfter > 0.2, 'another graphics card has the s
 
 complaints = []
 await load('?mission=1&mods=things&set=2d-hd:low')
-const things: number[] = []
+// 2D-HD makes strong colours paler
+const BALLS: Is[] = [
+  (r, g, b) => r > 90 && r > 2.2 * Math.max(g, b),
+  (r, g, b) => g > 150 && g > 1.8 * Math.max(r, b),
+  (r, g, b) => b > 150 && b > 1.2 * r && r > 1.2 * g,
+]
+const things: number[][] = []
 for (const hd of [undefined, 'off', 'low'] as const) {
   if (hd) await page.evaluate(level => picture.change({ hd: level }), hd)
   await page.waitForTimeout(500)
@@ -292,11 +317,11 @@ for (const hd of [undefined, 'off', 'low'] as const) {
     timeout: 60_000,
   })
   await page.waitForTimeout(1000)
-  things.push(await red(`things-${things.length}`))
+  things.push(await shares(`things-${things.length}`, ...BALLS))
 }
 report(
-  things.every(share => share > 0.02) && !complaints.length,
-  'things of a mod are there in 2D-HD, without it, and in it again',
+  things.flat().every(share => share > 0.01) && !complaints.length,
+  'things of a mod, a group and what is half transparent are in 2D-HD, without it, and in it again',
   [things, complaints]
 )
 
