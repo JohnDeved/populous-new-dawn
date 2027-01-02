@@ -7,9 +7,9 @@ const [KIND, TRIBE, PLACE] = [0x2a, 0x2f, 0x3d]
 const [PERSON, VEHICLE] = [1, 4]
 const glides = (kind: number) => kind === PERSON || kind === VEHICLE
 /**
- * In each turn he goes this part of the way that is left, but so many units at most: as far as he walks in a turn, or he
- * would sprint. 512 is a cell. Slower is calmer, but then he is drawn beside his place for long, and a Shaman in a duel
- * all the time.
+ * In each turn he goes this part of the way that is left, but so many units at most: as far as he walks in a turn. That is
+ * on top of his own steps, so for a moment he can look twice as fast. 512 is a cell. Slower is calmer, but then he is
+ * drawn beside his place for long, and a Shaman in a duel all the time.
  */
 const [NEAR, WALK] = [1 / 5, 64]
 /** From farther away he goes this part, and never more units than the last number. */

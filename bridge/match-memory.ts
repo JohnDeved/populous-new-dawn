@@ -85,7 +85,7 @@ const CLICK_AND_SHAKE = 0x60070
 /** Bits of `tribe.flags2`: there is a place of the camera. */
 const CAMERA_PLACES = 0x3c
 /** Bits of `tribe.flags` for the click: only ghosts are chosen, and somebody chosen has or will board a boat or balloon. */
-const CHOSEN = 0x44
+export const CHOSEN = 0x44
 
 /** The part of the player. It is taken before the match goes back, and put again afterwards. */
 export class Screen {

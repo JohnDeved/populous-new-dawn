@@ -67,8 +67,11 @@ const [TOO_EARLY, LATE_AT_START] = [6, 3]
  * first is more, because a turn can come on the screen almost a tick late.
  */
 const [MARGIN, SPARE] = [25, 5]
-/** The way to the server is measured by so many of the last orders. What comes in so few milliseconds is one of them. */
-const [MEASURED, TOGETHER] = [20, 40]
+/**
+ * The way to the server is measured by so many of the last orders. What comes in so few milliseconds is one of them. This
+ * part of them may take longer than the picture is ahead.
+ */
+const [MEASURED, TOGETHER, SELDOM] = [20, 40, 1 / 7]
 /**
  * The clock of the server follows from so many of the last turns. It can stand still, and goes on from there: then
  * all turns are more than so many milliseconds late, and those of before say nothing any more. After a hole in the
@@ -319,7 +322,7 @@ export class Match {
   private tickedAt = -Infinity
   /** Since when all of them come far too late. */
   private lateSince = Infinity
-  /** The last ways to the server and back, see `follow`. */
+  /** The last ways to the server and back. `least`: an order for turn 0 came in time until then, or even longer. */
   private readonly ways: { trip: number; least: number }[] = []
   private measuredAt = -Infinity
   private pace = 1
@@ -476,12 +479,11 @@ export class Match {
     })
   }
 
-  /** An order has come back, and the server had closed so many turns by then. Those before it never will. */
+  /** An order has come back, behind the news of so many closed turns. Those that were given before it never will. */
   private answered(packet: Uint8Array, now: number, closed: number): void {
     const at = this.given.findIndex(one => isSame(one.packet, packet))
     if (at < 0) return
-    const { at: sent } = this.given[at]!
-    this.follow(now - sent, sent - (closed + 1) * TURN)
+    this.follow(now - this.given[at]!.at, closed)
     const { log, given } = this
     for (const { turn, packet: lost } of given.splice(0, at + 1).slice(0, -1)) log.lost(turn, lost)
   }
@@ -489,12 +491,14 @@ export class Match {
   /** The page has measured the way to the server and back. */
   measured(trip: number): void {
     this.track?.trip(trip)
-    this.follow(trip)
+    this.follow(trip, this.closed)
   }
-  /** `least`: an order for turn 0 came in time at least until then. */
-  private follow(trip: number, least = -Infinity): void {
+  /** An answer has come, behind the news of so many closed turns. */
+  private follow(trip: number, closed: number): void {
     const now = this.now()
     const { ways } = this
+    // What it answers was there before the next turn was over, or that would have been told first
+    let least = now - trip - (closed + 1) * TURN
     // After a hole in the line all that has waited comes at once. Only the last one says how long the way is
     const isSame = now - this.measuredAt < TOGETHER
     if (isSame) {
@@ -505,13 +509,16 @@ export class Match {
     this.log.way(trip, isSame)
     ways.push({ trip, least })
     if (ways.length > MEASURED) ways.shift()
-    // An order was there before the next turn closed, however long the answer took. By the answer alone the picture would
-    // be too far ahead, and the more it is, the more of it is a guess. But no way is shorter than the shortest
     const first = Math.min(...this.starts)
     const shortest = Math.min(...ways.map(one => one.trip))
-    const trips = ways.map(one => Math.max(Math.min(one.trip, first - one.least), shortest))
-    // Now and then one takes very long. That is no reason to be far ahead all the time
-    this.trip = trips.toSorted((a, b) => b - a)[Math.ceil((trips.length - 1) / 4)]!
+    const trips = ways.map(one => {
+      // To be so far ahead of the news is enough for it, however long the answer has taken on its way back
+      const enough = first - one.least
+      // If that is much less than the shortest way, it was by another clock: the server has begun anew
+      return enough < shortest - TURN ? one.trip : Math.min(one.trip, enough)
+    })
+    // Now and then one takes very long. That is no reason to be far ahead all the time: what is ahead is a guess
+    this.trip = trips.toSorted((a, b) => b - a)[Math.ceil((trips.length - 1) * SELDOM)]!
   }
 
   /** The line to the server is new. It tells again what it has announced and not closed. */

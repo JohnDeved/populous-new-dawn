@@ -719,53 +719,81 @@ test(
   }
 )
 
-test('a line that brings the news unevenly does not drive the picture ahead', { skip }, async t => {
-  const { game, match, order, orders, server, wait } = await table(t)
-  // Each way takes so long, and the one back up to so much more. But nothing overtakes anything
-  const [WAY, UNEVEN] = [140, 250]
-  const random = dice(5)
-  /** An order, or a ping: when it left. */
-  type Word = Uint8Array | number | undefined
-  const up: { at: number; word: Word }[] = []
-  const down: { at: number; closed: number; word: Word }[] = []
-  let [real, closed, played, last, early, many] = [0, 0, 0, 0, 0, 0]
-  const tell = (word?: Word) => {
-    last = Math.max(last, real + WAY + random(UNEVEN))
-    down.push({ at: last, closed, word })
-  }
-  const begins = match.time(0)
-  while (real < 30_000) {
-    wait(1)
-    real++
-    if ((closed + 1) * TURN <= real) {
-      closed++
-      tell()
+/**
+ * A ping in a second and an order `every` so many milliseconds, over a line of 140 ms each way. Each can take up to so much
+ * longer `there` and `back`, but nothing overtakes anything. After 20 seconds the server begins anew, and is so many turns
+ * `ahead`. From then on so many of all orders may be too `late`, and they may be so many turns too `early`.
+ */
+const LINES: Record<
+  string,
+  { [key in 'there' | 'back' | 'ahead' | 'every' | 'late' | 'early']?: number }
+> = {
+  'an even line': { early: 0.5 },
+  // By the time until the answer alone it would be two turns
+  'a line that is uneven above all on the way back': {
+    there: 60,
+    back: 250,
+    every: 400,
+    early: 0.9,
+  },
+  'a line that is uneven on the way there': { there: 250, late: 0.06 },
+  'a line to a server that begins anew': { there: 150, ahead: 36 },
+}
+for (const [line, plan] of Object.entries(LINES))
+  test(`over ${line} orders are in time, and the picture is not far ahead`, { skip }, async t => {
+    const { game, match, order, orders, server, wait } = await table(t)
+    const { there = 0, back = 0, ahead = 0, every = 200, late = 0, early = 1.4 } = plan
+    const [WAY, TELLS, CHANGES, ENDS] = [140, 60, 20_000, 40_000]
+    const random = dice(2)
+    /** An order, or a ping: when it left. Nothing: only that a turn is closed. */
+    type Word = Uint8Array | number | undefined
+    const up: { at: number; word: Word }[] = []
+    const down: { at: number; told: number; word: Word }[] = []
+    /** When the server tells of each closed turn: it is written down first. */
+    const writes: number[] = []
+    let [real, closed, played, shortest] = [0, 0, 0, Infinity]
+    /** How many turns too early each order has come. */
+    const came: number[] = []
+    const after = (way: { at: number }[], uneven: number) =>
+      Math.max(way.at(-1)?.at ?? 0, real + WAY + random(uneven + 1))
+    const send = (word: Word) => up.push({ at: after(up, there), word })
+    const tell = (word?: Word) =>
+      down.push({ at: after(down, back), told: closed - writes.length, word })
+    const begins = match.time(0)
+    while (real < ENDS) {
+      wait(1)
+      real++
+      for (const due = real / TURN + (real < CHANGES ? 0 : ahead); closed + 1 <= due; closed++)
+        writes.push(Math.max(writes.at(-1) ?? 0, real + random(TELLS)))
+      for (; writes[0]! <= real; tell()) writes.shift()
+      while (up[0] && up[0].at <= real) {
+        const { word } = up.shift()!
+        tell(word)
+        // Nobody can help what was on its way when the server began anew
+        if (typeof word === 'object' && real > CHANGES + 1000) came.push(turnOf(word) - closed - 1)
+      }
+      while (down[0] && down[0].at <= real) {
+        const { told, word } = down.shift()!
+        if (typeof word === 'number') match.measured(real - word)
+        else server(told, ...(word ? [record(Math.max(turnOf(word), told + 1), 0, word)] : []))
+      }
+      if (real > CHANGES) shortest = Math.min(shortest, match.trip)
+      if (real % 1000 === 500) send(real)
+      if (real % 8) continue
+      for (const shown = match.time(real) - begins; (played + 1) * TURN <= shown; played++)
+        game.tick({ turn: true })
+      if (real % every) continue
+      order(LET_GO, 0, 0)
+      send(orders().at(-1))
     }
-    while (up[0] && up[0].at <= real) {
-      const { word } = up.shift()!
-      tell(word)
-      // At first the page does not know the line
-      if (typeof word !== 'object' || real < 10_000) continue
-      assert.ok(turnOf(word) > closed, `turn ${turnOf(word)} is over, ${closed}`)
-      early += turnOf(word) - closed - 1
-      many++
-    }
-    while (down[0] && down[0].at <= real) {
-      const { closed: turns, word } = down.shift()!
-      if (typeof word === 'number') match.measured(real - word)
-      else server(turns, ...(word ? [record(turnOf(word), 0, word)] : []))
-    }
-    if (real % 1000 === 0) up.push({ at: real + WAY, word: real })
-    if (real % 8) continue
-    for (const shown = match.time(real) - begins; (played + 1) * TURN <= shown; played++)
-      game.tick({ turn: true })
-    if (real % 200) continue
-    order(LET_GO, 0, 0)
-    up.push({ at: real + WAY, word: orders().at(-1) })
-  }
-  // On an even line it is a quarter of a turn. By the time until the answer alone it would be more than two
-  assert.ok(many > 90 && early / many < 1.6, `orders came ${early / many} turns early`)
-})
+    const all = came.length
+    const [tooLate, tooEarly] = [
+      came.filter(turns => turns < 0).length / all,
+      came.reduce((sum, turns) => sum + Math.max(turns, 0), 0) / all,
+    ]
+    const says = `of ${all} ${tooLate} late, ${tooEarly} turns early, ${shortest} ms`
+    assert.ok(all > 40 && tooLate <= late && tooEarly < early && shortest >= 2 * WAY, says)
+  })
 
 test('the clock does not run fast while nothing can be made good', { skip }, async t => {
   const it = await table(t)
