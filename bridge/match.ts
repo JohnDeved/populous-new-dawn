@@ -1004,7 +1004,10 @@ export class Match {
         }
         replaced = now && redone.turn >= goal
         if (replaced) this.playTicks('redone', redone.turn)
-      } else this.redone = undefined
+      } else {
+        this.redone = undefined
+        if (this.certainTurn === last) this.rightUntil = last
+      }
       if (this.replayed !== undefined && this.certainTurn === last) {
         change('again')
         do this.replay(this.replayed)
@@ -1018,6 +1021,7 @@ export class Match {
       // The own orders after it need the pause that this guess has left
       this.paused = globals.session_flags & PAUSED
       this.replace(isBare)
+      this.rightUntil = last
     }
     game.milliseconds = this.turn * COUNTED
     if (holds) engine.call('update_placement_preview')

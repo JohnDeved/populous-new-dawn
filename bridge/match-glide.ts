@@ -75,8 +75,10 @@ export class Glide {
         const way = before.getInt16(place, true) - data.getInt16(STATE + place, true)
         return (way << 16) >> 16
       }
-      const way = [far(0) + x, far(1) + y, far(2) + height] as const
-      if (Math.hypot(...way) <= Math.max(LARGE, WALKS * guessed)) this.put(id, ...way)
+      const [wayX, wayY, wayUp] = [far(0), far(1), far(2)] as const
+      // Only the new mistake: what is left of an older one was no Teleport then
+      if (Math.hypot(wayX, wayY, wayUp) > Math.max(LARGE, WALKS * guessed)) continue
+      this.put(id, wayX + x, wayY + y, wayUp + height)
     }
   }
 
