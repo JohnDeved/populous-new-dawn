@@ -58,8 +58,12 @@ function follow() {
     field.classList.add('game-hidden')
     const state = stateOf(field)
     const now = JSON.stringify(state)
-    if (now !== one.was) paint(field, one.over, state)
-    else if (one.isNew) reach(one.over)
+    if (now !== one.was) {
+      const { scrollTop, scrollLeft } = one.over
+      paint(field, one.over, state)
+      // Without its letters it is shorter for a moment, and the browser scrolls it back
+      queueMicrotask(() => Object.assign(one.over, { scrollTop, scrollLeft }))
+    } else if (one.isNew) reach(one.over)
     one.isNew = now !== one.was
     one.was = now
   }
@@ -169,7 +173,7 @@ function hearMouse(field: HTMLInputElement | HTMLTextAreaElement, over: HTMLElem
     const [first, last] = [Math.min(from, held[0]), Math.max(to, held[1])]
     field.setSelectionRange(first, last, from < held[0] ? 'backward' : 'forward')
   }
-  const placeAt = ({ clientX, clientY }: MouseEvent) => spotAt(over, clientX, clientY)
+  const placeAt = ({ clientX, clientY }: MouseEvent) => spotAt(over, field.value, clientX, clientY)
   const pull = (event: MouseEvent) => {
     const { place } = placeAt(event)
     mark(place, place)
@@ -211,7 +215,12 @@ function hearMouse(field: HTMLInputElement | HTMLTextAreaElement, over: HTMLElem
 }
 const middle = ({ left, right }: DOMRect) => (left + right) / 2
 /** The letter at this point of the screen, and the place before or behind it that is nearer. */
-function spotAt(over: HTMLElement, x: number, y: number): { letter: number; place: number } {
+function spotAt(
+  over: HTMLElement,
+  text: string,
+  x: number,
+  y: number
+): { letter: number; place: number } {
   const spots: { box: DOMRect; at: number }[] = []
   let at = 0
   const range = document.createRange()
@@ -234,7 +243,8 @@ function spotAt(over: HTMLElement, x: number, y: number): { letter: number; plac
   const [near] = (line.length ? line : spots).toSorted(
     (a, b) => Math.abs(middle(a.box) - x) - Math.abs(middle(b.box) - x)
   )
-  return near
-    ? { letter: near.at, place: near.at + Number(x > middle(near.box)) }
-    : { letter: 0, place: 0 }
+  if (!near) return { letter: 0, place: 0 }
+  // Nothing of this line comes behind its end
+  const isBehind = x > middle(near.box) && text[near.at] !== '\n'
+  return { letter: near.at, place: near.at + Number(isBehind) }
 }
