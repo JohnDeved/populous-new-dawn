@@ -57,8 +57,8 @@ const MAPS = 'maps'
  * column of `bigf0`, which has 256 in a row. The whole land would be a hundred times as large.
  */
 const [ROW, PLAIN] = [256, 64]
-/** The second bank of models. The other one is in `core`. */
-const OWN_MODELS = 6
+/** The folder with the levels of the expansion. Their numbers are free in `levels`, where the program looks. */
+const EXPANSION = 'levluw/'
 
 const hash = (content: Uint8Array) => createHash('sha256').update(content).digest('hex')
 /** The name of a file that never changes. */
@@ -142,7 +142,12 @@ function main(folder = '.tools/game', target = 'packs') {
     ])
   )
   const read = (name: string, wanted: string) => {
-    const content = readFileSync(join(folder, names.get(name) ?? name))
+    const path = names.get(name)
+    if (!path)
+      throw new Error(
+        `${name} is not in ${folder}. Delete the folder, and fetch it again with tests/original/get_game.py`
+      )
+    const content = readFileSync(join(folder, path))
     if (hash(content) !== wanted) throw new Error(`${name} is not the file of the original game`)
     return content
   }
@@ -165,7 +170,7 @@ function main(folder = '.tools/game', target = 'packs') {
         let sample = 0
         for (const one of samples('sound/drones', content)) add(`drone ${++sample}`, one)
       } else if (pack === 'films') films.set(name.match(/(\w+)\.tgq$/)![1]!, cutFilm(content))
-      else add(pack, [name, content])
+      else add(pack, [name.replace(EXPANSION, 'levels/'), content])
     }
   }
   const all = new Map([...packs.values()].flat())
@@ -215,7 +220,8 @@ function main(folder = '.tools/game', target = 'packs') {
         // Not the name of this pack: one header lies in `core`, because the program starts with it
         pack === MAPS ? MAPS : 'levels',
         `land ${bank(header[0x60]!)}`,
-        ...(header[0x61] === OWN_MODELS ? [`models ${OWN_MODELS}`] : []),
+        // Most have the models that are in `core`
+        ...(packs.has(`models ${header[0x61]}`) ? [`models ${header[0x61]}`] : []),
       ]
     }
   }

@@ -338,7 +338,7 @@ A post with a round top in the four tribe colours (`hfx0-0.dat` 294 to 297). **L
 | Tearing down a useless Boat House | computer tribes can do this at a small pond (script attribute 44) | complete |
 | Painted ground | one big picture as the ground, called "Island Level". The data file `topmap.wad` is missing | code only |
 | Two spare computer scripts | `cpscr081.dat`, almost the Matak of mission 17, and `cpscr099.dat`, a simple general one. Both in older formats the game cannot read | complete scripts |
-| Levels without a map | names for 28, 29, 30 ("The Journey Begins", "Eye of the Storm", "Under Fire") and 134 ("Multiple Choice"). Old `.inf` notes sort the levels into five islands with "portals" | names |
+| Levels without a map | the three missions and the map of the demo: names for 28, 29, 30 ("The Journey Begins", "Eye of the Storm", "Under Fire") and 134 ("Multiple Choice"). Old `.inf` notes sort the levels into five islands with "portals" | names |
 | Level editor | its button pictures, one with an animal (`edit0-0.dat`), and `editor.dat`. The editor itself is not here | leftover |
 | Second opening camera | a scripted scene with two message boxes that now show wrong texts (0041bae0) | partial |
 | CD music | plays tracks from a disc. The menu cannot choose it (only the [hidden list](#reachable-in-the-shipped-game) can, No. 4), and the files have no tracks | complete, no music |
@@ -409,6 +409,12 @@ Neither the manual nor the key card mentions any of this.
 | Three intro films, Japanese and Chinese pictures | versions for other languages |
 | `trailer.tgq` | "Coming Soon" in the main menu; it advertises another game |
 
-**Expansion disc.** Its files are not in our copy. We cannot say whether it uses animals, the three tree sets, the unused landscapes or anything else on this page.
+**Expansion disc.** "Undiscovered Worlds" has 12 missions and 12 maps for several players, in the folder `levluw` of the same installer. They use some of what is unused here:
+
+- Model sets 3 and 5, so two of the three sets of trees. Not set 4.
+- Landscapes 2, f, k and r.
+- Scenery 18 and 19, the free decoration. 18 is also in level 134, the map of the demo.
+
+It has no animals, and no scenery 14 to 16.
 
 **Still open.** Interface pictures count as unused when no fixed number leads to them. A calculated number could have been missed.
