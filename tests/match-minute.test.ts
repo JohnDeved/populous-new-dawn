@@ -85,6 +85,7 @@ test('what a page does while it catches up or nobody sees it is no trouble', { s
   server(first - 1, other(first, 1, PICK, 0, id), other(first, 1, SEND, WALK, to))
   game.tick({ turn: false })
   wait(30_000)
+  game.tick({ turn: false })
   turn()
   turn()
   const { wrong, away } = minute.take()!
@@ -94,6 +95,13 @@ test('what a page does while it catches up or nobody sees it is no trouble', { s
 test('not all that a page can send is a minute', () => {
   const good = { turn: 1, trip: [], quiet: [], ahead: [], wrong: [0, 0], worst: [] }
   assert.ok(isMinute(good))
-  const wrongs = [{ turn: 1 }, { ...good, worst: [1] }, { ...good, wrong: [] }, { ...good, fps: 5 }]
+  const wrongs = [
+    { turn: 1 },
+    { ...good, worst: [1] },
+    { ...good, wrong: [] },
+    { ...good, fps: 5 },
+    { ...good, moved: [1] },
+    { ...good, trip: [[1]] },
+  ]
   for (const wrong of wrongs) assert.ok(!isMinute(wrong))
 })

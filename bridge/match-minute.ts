@@ -110,7 +110,11 @@ export class MinuteLog {
   tick(turn: number, closed: number, waits: boolean): void {
     const { one, ticked } = this
     const now = (this.ticked = this.now())
-    if (ticked !== undefined && now - ticked > STANDS) one.away += Math.round(now - ticked)
+    if (ticked !== undefined && now - ticked > STANDS) {
+      one.away += Math.round(now - ticked)
+      // Nobody has seen it meanwhile
+      this.wrongSince = undefined
+    }
     if (waits) one.stood++
     if (!turn) return
     if (one.turn < 0) one.turn = turn
@@ -120,8 +124,6 @@ export class MinuteLog {
   /** Whether the page knows something better than what is on the screen. It asks in each tick. */
   isWrong(on: boolean): void {
     const now = this.now()
-    // Nobody has seen it meanwhile, see `away`
-    if (this.ticked !== undefined && now - this.ticked > STANDS) this.wrongSince = undefined
     if (on) return void (this.wrongSince ??= now)
     if (this.wrongSince === undefined) return
     this.addWrong(now - this.wrongSince)
@@ -172,19 +174,19 @@ export class MinuteLog {
   }
 }
 
+const isNumber = (value: unknown) => typeof value === 'number'
 const isList = (value: unknown, length = 0) =>
-  Array.isArray(value) && (!length || value.length === length)
+  Array.isArray(value) && value.every(isNumber) && (!length || value.length === length)
 /** The records have what a page has sent, and that can be anything. */
 export function isMinute(said: unknown): said is PageMinute {
-  const { turn, trip, quiet, ahead, wrong, worst, fps } = said as Partial<PageMinute>
+  const { trip, quiet, ahead, wrong, worst, fps, about: _, ...others } = said as Partial<PageMinute>
   return (
-    typeof turn === 'number' &&
-    isList(trip) &&
-    isList(quiet) &&
-    isList(ahead) &&
+    isNumber(others.turn) &&
+    Object.values(others).every(isNumber) &&
+    [trip, quiet, ahead].every(one => isList(one)) &&
     isList(wrong, 2) &&
-    isList(worst) &&
-    worst!.every(one => isList(one)) &&
+    Array.isArray(worst) &&
+    worst.every(one => isList(one)) &&
     (fps === undefined || isList(fps, 2))
   )
 }
