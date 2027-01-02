@@ -15,6 +15,8 @@ test('a minute has the line, the corrections and the orders of the player', { sk
   play(one, 30)
   const calm = minute.take()!
   assert.deepEqual([calm.turn, calm.turns, calm.moved, calm.skipped, calm.lost], [1, 29, 0, 0, 0])
+  // Turns that are closed now and as he has seen them are no mistake
+  assert.deepEqual(calm.wrong, [0, 0])
   assert.deepEqual(calm.trip, [100, 100, 100])
   assert.ok(calm.ahead[0]! >= 2 && calm.cost > 0)
   assert.ok(Math.max(...calm.quiet) < 100, `${calm.quiet}`)
@@ -32,7 +34,7 @@ test('a minute has the line, the corrections and the orders of the player', { sk
   assert.ok(hole.corrected >= 1 && hole.moved >= 1)
   const [at, people, way, seat] = hole.worst[0]!
   assert.ok(at! > closed && people! >= 1 && way! > 112 && seat === 1, `${hole.worst}`)
-  assert.ok(hole.wrong[0]! >= hole.wrong[1]!)
+  assert.ok(hole.wrong[1]! > 0 && hole.wrong[0]! >= hole.wrong[1]!)
 
   // The server gives his order a later turn. He has nobody in his hand, but it is an order
   play(one, 10)

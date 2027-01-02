@@ -900,9 +900,9 @@ export class Match {
     // For the statistics. In a game on one computer a pause stops the clock of the engine at the end
     if (this.took !== undefined) game.state.level_clock = this.took
     const [jumps, last] = [this.jumps(real), this.last(real)]
-    const isRight = this.certainTurn === last && !jumps && this.fits(this.shown)
+    const isRight = !jumps && this.fits(this.shown)
     this.log.minute.isWrong(!isRight)
-    if (isRight) {
+    if (isRight && this.certainTurn === last) {
       this.redone = undefined
       this.vain = 0
       if (this.replayed === undefined) return
