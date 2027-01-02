@@ -82,9 +82,10 @@ const [SLOWER, FASTER] = [0.08, 0.15]
 /**
  * After the page or the line has stood still, the game is late by more than the first of these milliseconds. Then it
  * runs up to so much faster, and a second is made good in about half of one. If it left those turns out, everybody
- * would be somewhere else at once. By the second number it gets faster: the more it is late, the more.
+ * would be somewhere else at once. By the second number it gets faster: the more it is late, the more. After a freeze of
+ * the page it is at least as much faster as the last number says until it is in time, because orders wait as long.
  */
-const [LATE, RUSHES, RUSH] = [200, 400, 2]
+const [LATE, RUSHES, RUSH, LEAST] = [200, 400, 2, 0.5]
 /** So many turns behind the server somebody watches, and how much faster his game runs after a hole in the line. */
 const [WATCHES_BEHIND, HURRIES] = [6, 1]
 /** Milliseconds of work in a tick, and after a long gap. The turn that has begun comes on top. */
@@ -321,6 +322,8 @@ export class Match {
   private readonly trips: number[] = []
   private measuredAt = -Infinity
   private pace = 1
+  /** The page has stood still, and the picture is not in time again. */
+  private wasFrozen = false
   private time0: { real: number; shown: number } | undefined
   /** Milliseconds between the last two pictures. */
   private lastGap = 0
@@ -533,6 +536,7 @@ export class Match {
     // Where all pictures take so long it is no freeze, and who watches may fall behind
     const isFreeze = !this.watches && gap > LATE && this.lastGap <= LATE
     this.lastGap = gap
+    this.wasFrozen ||= isFreeze
     this.time0.shown += isFreeze ? TURN : gap * this.pace
     this.time0.real = real
     return this.time0.shown
@@ -998,7 +1002,9 @@ export class Match {
     const hurries = behind > WATCHES_BEHIND && behind <= GAP ? HURRIES : 0
     // While it stands still there is nothing to make good yet
     const stands = this.watches || this.waits || this.jumps(now)
-    const rush = stands ? 0 : Math.min(Math.max((late - LATE) / RUSHES, 0), RUSH)
+    this.wasFrozen &&= late > 0
+    const least = this.wasFrozen ? LEAST : 0
+    const rush = stands ? 0 : Math.min(Math.max((late - LATE) / RUSHES, least), RUSH)
     const most = this.watches ? hurries : FASTER + rush
     this.pace = 1 + Math.min(Math.max(late / 1500 + rush, -SLOWER), most)
   }
