@@ -3,37 +3,62 @@
  * security on the web" is on. The engine of the game is many times slower then, while pictures still come quickly.
  */
 
-/** So many numbers, which are all looked at. */
-const NUMBERS = 500_000
-/** Compiled, our loop takes up to 4 times as long as that of the browser. Else it is 70 times and more. */
-const LIMIT = 15
-/** It is compiled while it runs. So long it gets for that: milliseconds, and how often it runs at least. */
+/** So many numbers, which are all looked at, and bytes of one. */
+const [NUMBERS, WIDE] = [500_000, 4]
+/**
+ * Compiled, our loop takes up to 3 times as long as that of the browser, also without its optimizer. An interpreter needs
+ * about ten steps for each number.
+ */
+const LIMIT = 10
+/** So long it may be slow, because the computer has much else to do: milliseconds, and how often it runs at least. */
 const [PATIENCE, ROUNDS] = [150, 6]
 /** The clock has steps of a tenth of a millisecond. */
 const STEP = 0.1
 
 /**
+ * As the engine: WebAssembly. It has a memory `m`, and `f(end)` goes through that from 0 on, until a number is 1 or the
+ * end is there, and gives the place:
+ *
+ *     loop: if (load(at) !== 1 & (at += 4) < end) goto loop
+ */
+const PROGRAM =
+  'AGFzbQEAAAABBgFgAX8BfwMCAQAFAwEAHwcJAgFtAgABZgAACiABHgEBfwNAIAEoAgBBAUcgAUEEaiIBIABJcQ0ACyABCw=='
+
+interface Search {
+  numbers: Int32Array
+  /** Goes through all of them with our own loop, and gives how many that were. */
+  own(): number
+}
+function compiled(): Search {
+  const bytes = Uint8Array.from(atob(PROGRAM), letter => letter.charCodeAt(0))
+  const { exports } = new WebAssembly.Instance(new WebAssembly.Module(bytes))
+  const { m, f } = exports as { m: WebAssembly.Memory; f: (end: number) => number }
+  return { numbers: new Int32Array(m.buffer, 0, NUMBERS), own: () => f(WIDE * NUMBERS) / WIDE }
+}
+
+/**
  * Whether this page has no compiler. Two ways to look for a number are compared: a loop of ours, and that of the browser,
  * which is always compiled. So a slow computer makes no difference.
  */
-export function isInterpreted(now = () => performance.now()): boolean {
-  const numbers = new Int32Array(NUMBERS)
+export function isInterpreted({ numbers, own } = compiled(), now = () => performance.now()) {
   const began = now()
-  let [own, theirs] = [Infinity, Infinity]
+  let [ours, theirs] = [Infinity, Infinity]
   for (let round = 0; round < ROUNDS || now() - began < PATIENCE; round++) {
     const start = now()
-    // The answer has to matter, or the loop could be left out
-    let at = 0
-    while (at < NUMBERS && numbers[at] !== 1) at++
+    // The answers have to matter, or nobody would have to look
+    const all = own()
     const middle = now()
-    if (numbers.indexOf(1) === at) return false
-    own = Math.min(own, middle - start)
+    if (numbers.indexOf(1) >= 0 || all < numbers.length) return false
+    ours = Math.min(ours, middle - start)
     theirs = Math.min(theirs, now() - middle)
-    if (own < LIMIT * Math.max(theirs, STEP)) return false
+    if (ours < LIMIT * Math.max(theirs, STEP)) return false
   }
   return true
 }
 
 let known: boolean | undefined
-/** The same, asked only once. */
-export const isSlow = (): boolean => (known ??= isInterpreted())
+/** The same, asked only once. `again`: who seems to be slow gets another chance. */
+export function isSlow(again = false): boolean {
+  if (known === undefined || (again && known)) known = isInterpreted()
+  return known
+}

@@ -44,14 +44,18 @@ test('a page without a compiler is found, and a slow computer is none', () => {
   assert.equal(isInterpreted(), false)
   // All takes ten times as long there
   assert.equal(
-    isInterpreted(() => 10 * performance.now()),
+    isInterpreted(undefined, () => 10 * performance.now()),
     false
   )
+  // Here nothing can run WebAssembly without a compiler, so there the loop is one of JavaScript
+  const loop = `const numbers = new Int32Array(500000)
+    const own = () => { let at = 0; while (at < numbers.length && numbers[at] !== 1) at++; return at }`
   const source = stripTypeScriptTypes(readFileSync(new URL('slow.ts', import.meta.url), 'utf8'))
-  const says = `${source}; console.log(isInterpreted())`
-  const without = execFileSync(process.execPath, ['--jitless', '--input-type=module', '-e', says], {
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'ignore'],
-  })
-  assert.equal(without.trim(), 'true')
+  const says = `${source}; ${loop}; console.log(isInterpreted({ numbers, own }))`
+  const inNode = (...flags: string[]) =>
+    execFileSync(process.execPath, [...flags, '--input-type=module', '-e', says], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim()
+  assert.deepEqual([inNode('--jitless'), inNode()], ['true', 'false'])
 })

@@ -26,7 +26,7 @@ export function Note({ onThere, ...given }: Browser & { onThere(): void; onClose
 
 /** The words of Edge itself, so that one finds them. */
 const WAY =
-  'Click the lock beside the address, then "Enhanced security is active for this site", and switch off "Use enhanced security for this site". Then load the page again.'
+  'Click the lock or "Added security" beside the address, then the line about enhanced security, and switch off "Use enhanced security for this site". Then load the page again.'
 const SLOW_WAY =
   'Look for it in the security settings of the browser, often as JIT or V8, and allow it for this site. Or play in another browser.'
 
@@ -34,7 +34,7 @@ function Slow({ name }: Pick<Browser, 'name'>) {
   return (
     <>
       <Text>
-        {`${name === 'Edge' ? 'Edge' : 'Your browser'} runs this page in a slow mode, as it does with sites that it does not know. The game can stutter, and in a match people can jump.`}
+        {`${name === 'Edge' ? 'Edge' : 'Your browser'} runs this page in a slow mode, for more security. The game can stutter, and in a match people can jump.`}
       </Text>
       <Text>{name === 'Edge' ? WAY : SLOW_WAY}</Text>
     </>
@@ -59,7 +59,11 @@ function Words({ name, free, slow, onClose }: Browser & { onClose(): void }) {
         </Text>
       )}
       <footer>
-        {slow && <Button onClick={() => location.reload()}>Load again</Button>}
+        {slow && (
+          <Button disabled={!works} onClick={() => location.reload()}>
+            Load again
+          </Button>
+        )}
         <Button disabled={!works} onClick={onClose}>
           Play anyway
         </Button>

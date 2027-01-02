@@ -4,7 +4,7 @@
  */
 import { late } from '../../late.ts'
 import type { Complain, Windows } from '../../parts.ts'
-import { isInterpreted, isSlow } from './slow.ts'
+import { isSlow } from './slow.ts'
 
 /** Where the browser keeps that he has read it. */
 const [PLACE, PLACE_SLOW] = ['browser note', 'slow browser note']
@@ -47,7 +47,7 @@ export function tellBrowser(
   const isForced = forced !== null
   const other = browserOf(userAgent, maxTouchPoints)
   const slow = forced === 'slow' || (!other && !isForced && !wasTold(PLACE_SLOW) && isSlow())
-  const name = /Edg\w*\//.test(userAgent) ? 'Edge' : 'this browser'
+  const name = slow && /Edg\w*\//.test(userAgent) ? 'Edge' : 'this browser'
   const browser = slow || isForced ? { ...(other ?? { name, free: true }), slow } : other
   const place = slow ? PLACE_SLOW : PLACE
   if (!browser || (!isForced && wasTold(place))) return undefined
@@ -60,7 +60,7 @@ export function tellBrowser(
       setTimeout(goOn, LASTS)
       files.then(([{ createElement }, { Note }]) => {
         // At the start there is much to do, so it is asked once more before anybody reads it
-        if (slow && !isForced && !isInterpreted()) return goOn()
+        if (slow && !isForced && !isSlow(true)) return goOn()
         const given = { ...browser, onThere: goOn, onClose }
         const close = windows.add('browser', () => createElement(Note, given), failed)
         function onClose() {

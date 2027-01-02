@@ -127,6 +127,10 @@ async function loadScene(name: string) {
 }
 
 async function start() {
+  if (!('WebAssembly' in globalThis))
+    throw new Error(
+      'This browser does not run the game here. Look in its security settings, often under JIT, V8 or Lockdown Mode, and allow it for this site'
+    )
   const files = createFiles((name, wish) => line.fetched(`packs/${name}`, wish))
   const scene = address.get('scene')
   const watched = address.get('watch')
