@@ -57,8 +57,11 @@ const MAPS = 'maps'
  * column of `bigf0`, which has 256 in a row. The whole land would be a hundred times as large.
  */
 const [ROW, PLAIN] = [256, 64]
-/** The folder with the levels of the expansion. Their numbers are free in `levels`, where the program looks. */
-const EXPANSION = 'levluw/'
+/**
+ * Folders of the expansion and of the demo. The numbers of their levels are free in `levels`, where the program looks. The
+ * expansion's other files there are not: 16 of them have the name of another one of the base game.
+ */
+const OTHERS = /^(levluw\/(?=levl)|demo\/)/
 
 const hash = (content: Uint8Array) => createHash('sha256').update(content).digest('hex')
 /** The name of a file that never changes. */
@@ -170,7 +173,7 @@ function main(folder = '.tools/game', target = 'packs') {
         let sample = 0
         for (const one of samples('sound/drones', content)) add(`drone ${++sample}`, one)
       } else if (pack === 'films') films.set(name.match(/(\w+)\.tgq$/)![1]!, cutFilm(content))
-      else add(pack, [name.replace(EXPANSION, 'levels/'), content])
+      else add(pack, [name.replace(OTHERS, 'levels/'), content])
     }
   }
   const all = new Map([...packs.values()].flat())
@@ -217,8 +220,8 @@ function main(folder = '.tools/game', target = 'packs') {
       if (!mission) continue
       const header = whole.subarray(at - length, at)
       index.missions[Number(mission)] = [
-        // Not the name of this pack: one header lies in `core`, because the program starts with it
-        pack === MAPS ? MAPS : 'levels',
+        // One header lies in `core`, because the program starts with it
+        pack === 'core' ? 'levels' : pack,
         `land ${bank(header[0x60]!)}`,
         // Most have the models that are in `core`
         ...(packs.has(`models ${header[0x61]}`) ? [`models ${header[0x61]}`] : []),

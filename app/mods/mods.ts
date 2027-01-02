@@ -162,7 +162,6 @@ export function createMods(needs: More): AllMods {
     delete one.problem
     try {
       const own = await one.files()
-      const { ownLevels, guardRecord } = await import('./level.ts')
       // Somebody has switched it off or taken it away
       if (!one.on) return
       const mod = game.mod(info.name, error =>
@@ -173,8 +172,6 @@ export function createMods(needs: More): AllMods {
       const replaced = [...own].filter(([path]) => path.startsWith('files/'))
       for (const [path, content] of replaced)
         mod.keep(files.set(path.slice('files/'.length).toLowerCase(), content))
-      if (ownLevels(replaced.map(([path]) => path.slice('files/'.length).toLowerCase())).length)
-        guardRecord(game).forEach(undo => mod.keep(undo))
     } catch (error) {
       if (one.on) end(one, 'did not start', error)
     }

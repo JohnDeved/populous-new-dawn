@@ -44,7 +44,7 @@ const PAGE = process.env.PAGE ?? 'http://localhost:5173/'
 const wanted = process.argv.slice(2)
 const runs = (name: string) => !wanted.length || wanted.includes(name)
 /** The row that opens the options, by the menu. */
-const ROW_OF: Record<number, number> = { [MAIN_MENU]: 5, [GAME_MENU]: 4 }
+const ROW_OF: Record<number, number> = { [MAIN_MENU]: 6, [GAME_MENU]: 4 }
 const PAGES = ['Game', 'Controls', 'Graphics', 'Sound', 'Mods']
 /** Least height of what a finger presses, in CSS pixels. */
 const FINGER = 36
@@ -743,7 +743,7 @@ if (runs('front')) {
     await page.mouse.click(640, at, { delay: 60 })
     await page.waitForTimeout(400)
   }
-  const [NEW_GAME, TUTORIAL] = [1, 2]
+  const [NEW_GAME, TUTORIAL] = [1, 3]
   await choose(NEW_GAME)
   say((await state(page))[1] === FIRST_TIME, 'New Game asks for the tutorial')
   await load(page)

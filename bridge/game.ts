@@ -8,6 +8,7 @@ import { showsDemo } from './demo.ts'
 import { type EventName, Events, ignored, type Listener, shown } from './events.ts'
 import { Hooks, type EngineHook } from './hooks.ts'
 import { Input, type Pointed } from './input.ts'
+import { OtherLevels } from './levels.ts'
 import { library, type ReadFile, type WriteFile } from './library.ts'
 import type { FunctionName, GlobalName, Globals, RecordName, Records } from './names.ts'
 import { type Answer, type Description, Engine } from './engine.ts'
@@ -107,25 +108,6 @@ const CHEAT_WORD = 5
 const CHEATS_TEXT = 'Cheats on'
 /** Bytes for the title of a level. */
 const TITLE_SIZE = 512
-/**
- * Titles that the program does not know: the maps of the expansion, as its own program `d3dpoptbuw.exe` gives them
- * (004fe7e0), without the `*` before each. Both programs call the map of the demo "Multiple Choice" too.
- */
-const TITLES: Record<number, string> = {
-  85: 'Barricade',
-  86: 'Battlements',
-  95: 'Cog',
-  96: 'Sliced Beetle',
-  97: 'Two-way',
-  99: 'Multiple Choice',
-  101: 'Angels',
-  102: 'Canyon',
-  119: 'Three Crabs',
-  124: 'Cog',
-  134: 'Demo',
-  138: 'Clockwise',
-  139: 'Walls',
-}
 /** Number of the text "Generating Level". */
 const GENERATING = 239
 /** What takes a step of the other screens, by `interface_state`: menus, star map, credits. */
@@ -152,6 +134,8 @@ export class Game {
     return this.engine
   }
   readonly hooks: Hooks
+  /** Levels beside the campaign. */
+  readonly others: OtherLevels
   readonly events: Events
   /** The clock of the engine in milliseconds. It only moves with the turns, so games repeat. */
   milliseconds = 0
@@ -191,7 +175,8 @@ export class Game {
     program: Program,
     { readFile = () => undefined, writeFile = () => {}, complain = console.error }: Options = {}
   ) {
-    this.readFile = path => {
+    this.readFile = wanted => {
+      const path = this.others.path(wanted)
       const content = readFile(path)
       // The original goes on without it, and stops much later or shows the wrong colors
       if (!content && this.starting !== undefined)
@@ -251,6 +236,7 @@ export class Game {
     this.input = new Input(this.engine, this.view, this.list.bind(this))
     Object.assign(this.answers, this.input.answers)
     this.complain = complain
+    this.others = new OtherLevels(this, path => this.readFile(path))
   }
 
   /** Start from a copy of the memory: a loaded mission or a saved game. */
@@ -411,6 +397,7 @@ export class Game {
     this.withoutPanel = false
     try {
       this.engine.guarded(setUp)
+      this.others.begins()
     } catch (error) {
       // The original notes the land as loaded before it opens the files
       this.write('landscape_bank', NO_LAND)
@@ -750,9 +737,9 @@ export class Game {
   }
 
   /** The title of a level, or nothing. `isMap`: of a map for matches. A mission of a mod can have the same number. */
-  levelTitle(level: number, isMap = (this.globals.session_flags & NETWORK) !== 0): string {
+  levelTitle(level: number, isMap?: boolean): string {
     return (
-      (isMap ? TITLES[level] : undefined) ??
+      this.others.title(level, isMap) ??
       this.engine.borrow(TITLE_SIZE, at => {
         this.engine.call('level_title', at, level, 1)
         return this.words(at)

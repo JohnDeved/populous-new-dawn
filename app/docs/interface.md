@@ -624,7 +624,7 @@ Numbers 4 to 12 are network screens. With us 4 is a window of our own, see `matc
 - Esc = Back. Cursor keys move, Enter chooses. After 3 minutes without mouse movement menus 0 and 1 start the demo.
 - Quit goes back to the title page.
 - Rolling Demo: the engine plays it (`engine/converted/demo`, `Game.demo`). `app/flow.ts` loads the files of each demo while the one before plays. The next one stands in memory in the middle of a turn; the last picture stays until all parts have taken it over. Without a network the menu does not start it by itself. If the files of the next demo are not there when one ends, the menu comes.
-- Menu 15 has no row that opens it, in the original too. `?levels` in the address does.
+- **Single Level** is a row of ours below New Game, so all rows from Tutorial on stand 30 lower, and Quit at 409. It opens menu 15, as the expansion Undiscovered Worlds does. The original has the menu and the text, but no row. `bridge/levels.ts` lists the 12 worlds in there and the three missions of the demo, all open from the start. After one of them the list comes again. `?levels` in the address opens it at once.
 - **Sound:** the menus play **no** click sound; only drone 1 runs. [C]
 
 ## 9. Menu during the game

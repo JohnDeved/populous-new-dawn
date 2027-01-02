@@ -284,6 +284,28 @@ The missions with [recorded times](tactics.md#recorded-wins) start as single lev
 | 24 | Stop the first party of the Matak on its own bridge with Lightning and Blasts, lure the rest onto Preachers and take their land by turn 8567. Build a second village there and hold the shallows until Blue has 125 people. Turn each full charge into an Angel from about 16700. Wear down the Chumara from 22989 and the Dakini from 29350 with a line of Firewarriors before the village, and hunt the rest with groups of Warriors. |
 | 25 | Kill the three Shamans with Lightning before turn 51, while they stand on their start cells. Let all Braves build schools and Convert the wild people. Hit the Dakini crowd near (122,21) with two Firestorms around turn 930. Take the Dakini, then the Matak, then the Chumara with one army and split it into fives when few are left. |
 
+## Undiscovered Worlds and the demo
+
+The expansion is a program of its own, `d3dpoptbuw.exe`, compiled anew. Its files are in `levluw`. Addresses in this chapter are of that program.
+
+- Its main menu has five rows: Single Level, Load Game, Multiplayer, Options, Quit (004fddd0). Single Level opens menu 15, which the base game has too, without a row that leads there. There is no star map, no order and no record of what is won: all worlds are open from the start. After a level the list comes again (0046e6be).
+- `start_single_level` and the button Start are the same byte for byte. The menu over the game has all rows in every level (0046ec60); the base game leaves out Load, Save and Restart outside 1 to 25 and 28 to 30.
+- Its `script_message_texts` (005b1228) has 18 more at the end: message 156 + n is text 5026 + n, and texts from 5000 on are those of `lang00uw.dat`.
+- 16 of its 18 scripts have the name of another script of the base game.
+
+| World | Title, level, enemies (script) | World | Title, level, enemies (script) |
+| ---: | --- | ---: | --- |
+| 1 | Aftermath, 60, 1 (31) | 7 | Protection Racket, 78, 1 (59) |
+| 2 | Lava Flow, 56, 1 (29) | 8 | Prisons, 72, 1 (1) |
+| 3 | Soul Survivor, 63, 1 (35) | 9 | Overshadowed, 74, 1 (2) |
+| 4 | World Wide Web, 62, 2 (33, 34) | 10 | Fortress, 61, 1 (32) |
+| 5 | Human Shield, 57, 3 (21 to 23) | 11 | L'Assassine, 59, 3 (24 to 26) |
+| 6 | No Man's Land, 58, 2 (28, 27) | 12 | Natural Disaster, 76, 1 (60) |
+
+**The demo** of 1998 has the missions 28, 29 and 30 with the scripts 44, 69 and 42. The base game still has their titles ("The Journey Begins", "Eye of the Storm", "Under Fire"), their messages and their rows in `levlspc2.dat`.
+
+**Whether the two programs have the same rules is not known.** Their functions could not be compared one by one. With our rules each of the 15 plays like the base game's program does with the same files.
+
 ## Maps for several players
 
 By the tribes in the header. The titles are those of `level_title` 004c3c40.

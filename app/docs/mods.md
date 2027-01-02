@@ -173,7 +173,7 @@ api.level({
 api.play(200)
 ```
 
-Or bring the original's own files: `files/levels/levl2200.dat`, `.hdr` and `.ver`, with `cpatr` and `cpscr` for the computer tribes. `docs/original/missions.md` describes them, and lists what can stand in a mission. Without `scripts` the other tribes do nothing by themselves. A file with a number from 1 to 25 changes a mission of the campaign.
+Or bring the original's own files: `files/levels/levl2200.dat`, `.hdr` and `.ver`, with `cpatr` and `cpscr` for the computer tribes. Numbers below 100 belong to the campaign, to the demo (28 to 30) and to the expansion (56 to 78), whose scripts are in `files/levluw/`. `docs/original/missions.md` describes them, and lists what can stand in a mission. Without `scripts` the other tribes do nothing by themselves. A file with a number from 1 to 25 changes a mission of the campaign.
 
 ### Settings and windows
 

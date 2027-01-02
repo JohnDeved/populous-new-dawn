@@ -119,7 +119,7 @@ await page.evaluate(plays => {
   }
   look()
 }, DEMO_PLAYS)
-await click(320, 302)
+await click(320, 332)
 await shows(page, PLAYING)
 await page.waitForTimeout(1000)
 for (const wanted of [true, false]) {
@@ -172,7 +172,7 @@ for (const [what, touches] of Object.entries({
   await menuIsBack(what)
 }
 
-await click(320, 362)
+await click(320, 392)
 await page.waitForFunction(() => films.playing, undefined, { timeout: PATIENCE })
 await page.waitForTimeout(6000)
 await page.screenshot({ path: `${OUT}/trailer.png` })

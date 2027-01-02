@@ -16,7 +16,7 @@ import type {
   Windows,
 } from '../parts.ts'
 import { withPictures } from './bank.ts'
-import { filesOf, guardRecord } from './level.ts'
+import { filesOf } from './level.ts'
 
 export interface Needs {
   game: Game
@@ -129,7 +129,6 @@ export function createApi(needs: Needs, own: Own): Api {
     read: path => own.files.get(path),
     level(level) {
       for (const [path, content] of filesOf(level)) setFile(path, content)
-      guardRecord(game).forEach(keep)
       keep(own.mission(level.number, level.name))
     },
     play,

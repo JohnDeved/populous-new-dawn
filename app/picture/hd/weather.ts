@@ -232,6 +232,18 @@ const OPENS: Partial<Record<number, Kind>> = {
   22: 'dust',
   23: 'ash',
   25: 'storm',
+  // Undiscovered Worlds: No Man's Land is full of lava, Fortress lies in the land of mission 22, and the others by their sky
+  56: 'mist',
+  57: 'rain',
+  58: 'ash',
+  60: 'overcast',
+  61: 'dust',
+  63: 'sun',
+  74: 'overcast',
+  76: 'storm',
+  78: 'mist',
+  // Eye of the Storm in the demo
+  29: 'storm',
   // Maps for several players: Eye of the Storm, Linked Isles, Two On Two, Craters, Dead Sea and Face Off
   82: 'storm',
   100: 'overcast',

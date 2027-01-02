@@ -4,6 +4,7 @@ import { LONGEST } from '../bridge/clock.ts'
 import { showsDemo } from '../bridge/demo.ts'
 import { Game, type Program } from '../bridge/game.ts'
 import { readImage } from '../bridge/image.ts'
+import { offerLevels } from '../bridge/levels.ts'
 import {
   FINE_LAND,
   GLOBE,
@@ -172,6 +173,7 @@ async function start() {
       throw new Error('This browser has neither WebGPU nor WebGL 2, or they are switched off')
     }
   )
+  offerLevels(game)
   const interfaces = createInterface(game, files, picture)
   if (address.has('world')) delete picture.over
   const camera = new CameraMan(game)
