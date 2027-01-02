@@ -16,7 +16,9 @@ import {
   useRef,
   useState,
 } from 'react'
-import { toggleFull } from '../../full-screen.ts'
+import { asksForFull, toggleFull } from '../../full-screen.ts'
+import { keyOfButton } from '../../mouse-keys.ts'
+import type { KeyPress } from '../../parts.ts'
 import { wear } from './art.ts'
 import css from './parts.css?inline'
 
@@ -87,7 +89,7 @@ export function Window({
     all.at(next % all.length)?.focus()
   }
   function onKeyDown(event: KeyboardEvent) {
-    const { key, shiftKey, ctrlKey, altKey, metaKey, repeat } = event
+    const { key, shiftKey, repeat } = event
     if (event.defaultPrevented) return
     const types = (event.target as Element).matches(TYPES)
     if (types && !LEAVES.includes(key)) return
@@ -98,7 +100,7 @@ export function Window({
     else if (key === 'Tab') go(!shiftKey)
     else if (key === 'PageDown' || key === 'PageUp')
       scrollPage(frame.current!.querySelector(PANE), key === 'PageDown' ? 1 : -1)
-    else if (key.toLowerCase() !== 'f' || ctrlKey || altKey || metaKey) return
+    else if (!asksForFull(event.nativeEvent)) return
     else if (!repeat) toggleFull()
     event.preventDefault()
   }
@@ -641,20 +643,37 @@ export function List({ children }: { children?: ReactNode }) {
   )
 }
 
+/** A long one, such as Shift+Backspace, can go on in a second line. */
+const inParts = (key: string) => key.replaceAll(/\+(?=.)/g, '+\u200b')
+
 /** A key that the player can change: after a click it waits for another, or for a click on None. */
 export function KeyField({
   value,
   onKey,
   onClear,
+  onRest,
+  waitsAtOnce = false,
 }: {
   value: string
+  /** It no longer waits. */
+  onRest?(): void
+  /** It waits from the start, without a click. */
+  waitsAtOnce?: boolean
   /** False: it cannot be had, and the field goes on waiting. */
-  onKey(event: globalThis.KeyboardEvent): boolean
+  onKey(event: KeyPress): boolean
   /** It is to have no key any more. */
   onClear(): void
 }) {
-  const [waits, setWaits] = useState(false)
+  const [waits, setWaitsNow] = useState(waitsAtOnce)
   const [refused, setRefused] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (waitsAtOnce) button.current!.focus()
+  }, [waitsAtOnce])
+  function setWaits(now: boolean) {
+    setWaitsNow(now)
+    if (!now) onRest?.()
+  }
   function onKeyDown(event: KeyboardEvent) {
     // Tab is never a key of the game, and leads on to None
     if (!waits || event.key === 'Tab') return
@@ -663,9 +682,19 @@ export function KeyField({
     event.stopPropagation()
     const { key, nativeEvent } = event
     if (['Shift', 'Control', 'Alt', 'Meta'].includes(key)) return
-    const taken = key !== 'Escape' && !onKey(nativeEvent)
+    give(key === 'Escape' ? undefined : nativeEvent)
+  }
+  function give(key: KeyPress | undefined) {
+    const taken = key !== undefined && !onKey(key)
     setRefused(taken)
     setWaits(taken)
+  }
+  // The buttons at the side of a mouse are keys too, and lead back a page else
+  function onMouseDown(event: MouseEvent) {
+    if (!waits) return
+    event.preventDefault()
+    const key = keyOfButton(event)
+    if (key) give(key)
   }
   function wait({ currentTarget }: MouseEvent<HTMLElement>) {
     // Safari does not do it
@@ -692,19 +721,20 @@ export function KeyField({
     // The field keeps the keys until the click, also where the browser gives them to the window
     <div
       className="pop-keys"
-      onMouseDown={event => waits && event.preventDefault()}
+      onMouseUp={event => keyOfButton(event) && event.preventDefault()}
       onKeyDown={giveUp}
-      {...{ onBlur }}
+      {...{ onBlur, onMouseDown }}
     >
       <button
         type="button"
+        ref={button}
         className={waits ? 'pop-key pop-waits' : 'pop-key'}
         onClick={wait}
         // Space and Enter would press it again as they come up
         onKeyUp={event => waits && event.preventDefault()}
         {...{ onKeyDown }}
       >
-        {waits ? (refused ? 'Taken' : value ? 'Key or' : 'Press a key') : value}
+        {waits ? (refused ? 'Taken' : value ? 'Key or' : 'Press a key') : inParts(value)}
       </button>
       {waits && value && <Button onClick={clear}>None</Button>}
     </div>

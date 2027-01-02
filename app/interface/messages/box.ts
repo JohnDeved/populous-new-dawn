@@ -3,7 +3,7 @@ import type { Game } from '../../../bridge/game.ts'
 import { MOUSE } from '../../../bridge/input.ts'
 import { BOX_CLOSES, BOX_OPEN, BOX_OPENS, NO_PANEL } from '../../../bridge/situation.ts'
 import type { Layout, Screen } from '../../parts.ts'
-import { enlarged, HEIGHT, PANEL, WIDTH } from '../../screen.ts'
+import { besidePanel, enlarged, HEIGHT, PANEL, WIDTH } from '../../screen.ts'
 import { lineHeight, PLAIN, widthOf, wrap } from '../fonts.ts'
 import { type Box, centredText, frame, glass, isIn, type Item, text, TILE } from '../items.ts'
 import { kept } from '../kept.ts'
@@ -68,8 +68,10 @@ const page = kept((box: ReturnType<typeof layOut>, right: number): Item[] => [
 ])
 
 /** How far the box stands to the right of its place at 640 x 480: it is in the middle of the view. */
-export const aside = ({ width, panel }: Screen): number =>
-  cut((Math.floor(width) - WIDTH + (panel && Math.ceil(panel) - PANEL)) / 2)
+export const aside = (screen: Screen): number => {
+  const { width, panel } = screen
+  return cut((Math.floor(width) - WIDTH + (panel && besidePanel(screen) - PANEL)) / 2)
+}
 
 /** The screen for the box: as large as the rest of the interface, if the view has the room. */
 export function screenOfBox(game: Game, screen: Screen): Screen {

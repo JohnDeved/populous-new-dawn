@@ -325,8 +325,9 @@ export async function createHand() {
       return (last = { [what]: id, ground: { x, y } })
     }
   }
+  let [altKey, detail] = [false, 1]
   const mouse = (down: boolean, button = LEFT) =>
-    page.fire(down ? 'mousedown' : 'mouseup', { button })
+    page.fire(down ? 'mousedown' : 'mouseup', { button, altKey, detail })
   function fire(key: string, down: boolean) {
     const code = key.length > 1 ? key : /\d/.test(key) ? `Digit${key}` : `Key${key}`
     page.fire(down ? 'keydown' : 'keyup', { code: MODIFIERS[key] ?? code, key })
@@ -349,9 +350,23 @@ export async function createHand() {
   function holding(keys: string, act: () => void) {
     const all = keys.split('+')
     for (const key of all) fire(key, true)
+    altKey = all.includes('Alt')
     act()
+    altKey = false
     for (const key of all) fire(key, false)
     run(REST)
+  }
+  /** 'Shift+1', and how long it is down. */
+  function pressKeys(what: string, time = HOLD) {
+    const keys = what.split('+')
+    const last = keys.pop()!
+    const pressIt = () =>
+      hold(
+        down => fire(last, down),
+        () => run(time)
+      )
+    if (keys.length) holding(keys.join('+'), pressIt)
+    else pressIt()
   }
   function click(to: Target, button = LEFT) {
     point(to)
@@ -464,22 +479,20 @@ export async function createHand() {
       used.add(map[button === RIGHT ? 'right_click_map' : 'click_map']!.address)
       clickPanel(x, y, button, 175)
     },
-    /** 'Shift+1', and how long it is down. */
-    key(what: string, time = HOLD) {
-      const keys = what.split('+')
-      const last = keys.pop()!
-      const pressIt = () =>
-        hold(
-          down => fire(last, down),
-          () => run(time)
-        )
-      if (keys.length) holding(keys.join('+'), pressIt)
-      else pressIt()
-    },
+    key: pressKeys,
     /** What has no key of its own gets J, and he presses that. */
-    ownKey(action: string) {
+    ownKey: (action: string) => {
+      // Some share a key
+      for (const one of controls.ownKeys!.list())
+        if (one.key === 'J') controls.ownKeys!.clear(one.action)
       controls.ownKeys!.change(action, { code: 'KeyJ', key: 'j' } as KeyboardEvent)
-      this.key('J')
+      pressKeys('J')
+    },
+    /** The second click of a double click, where he is. */
+    again() {
+      detail = 2
+      press()
+      detail = 1
     },
     /** A button of the control panel, by the function that a click on it calls. */
     button(call: string, key?: number, button = LEFT) {

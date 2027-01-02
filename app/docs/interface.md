@@ -69,7 +69,7 @@ export function messages(layouts: Places<Layout>): void {
   - `at: { name, x, y, height }` is another point of the map. The name must stay the same while the point moves, or the sheet is painted anew each time. Two points need two names: a sheet stands where its first item says.
   - `keep: box` holds that box on the screen, and the items go with it, such as a tooltip at the edge.
   - `tests/original/lists.ts` adds the pointer and the points of the map.
-  - `at: 'pointer'`, and `at: 'drag'` for the place where the middle button went down.
+  - `at: 'pointer'`, also for the picture of the middle button: it goes with the mouse while the button is down.
 - **Which screen an element belongs to** follows from its group, see `SCREEN_OF` in `layouts.ts`: `menu` to the menus before a game, `starMap`, `credits`, all others to a mission. Only the elements of the screen that is on are asked. The group `loading` shows while files are on their way. `app/flow.ts` says how the screens follow each other, and what else belongs to one.
 - **Menus before a game** are one element that begins with the wall: `sprite(0, 0, 0, { file: 'febackg0' })`. `${WALL} left` and so on continue it, strip by strip. Then everything is painted with 256 colours as in chapter 8.1, on the whole screen. Shadows and glow have `blend: 'shade'`, boxes and slider bars `blend: 'mix'`.
 - **Rows of a menu:** `partsOf(game, number, fontOf)` in `menus/rows.ts` gives the place and the text of everything in a menu, and `under` what the pointer is on. The menus before a game, on the star map and over a game all use it, each with its own fonts and colours. Counted from `cornerOf(screen)` in `app/screen.ts`, where the original's screen begins if it stands in the middle of ours.
@@ -742,12 +742,14 @@ All with flag 1 (not placed). In the pause only 0x6a of the encyclopaedia sounds
 
 One number, `scale` in `app/screen.ts`, for world and interface: `min(width / 640, height / 480)`, not rounded. One **unit** is one original pixel. The player cannot change the size of the interface: `View` in the settings makes only the world smaller, and he sees more of it.
 
+**4:3.** With "4:3 picture" in the settings the game has the largest 4:3 part of the window, with black bars beside it, or above and below. `app/frame.ts` knows where that is. All below then counts from its corner. On a bar the pointer is at the edge of the picture, as on a screen of that shape: the view scrolls there, and a click counts at the edge.
+
 Lay everything out in whole units with the integer formulas of this page, then multiply once. Never lay out in CSS pixels.
 
 | Element | On a wide screen |
 | --- | --- |
-| Control panel | left, 100 units wide, full height; both directions with the same scale (the original's x 3 / x 2.25 distortion is dropped). On windows higher than 4:3 the lower part's background and frame go on to the end, the buttons keep their places |
-| Message tabs | at x 100, falling to the bottom edge |
+| Control panel | left, 100 units wide, full height; both directions with the same scale. Without the setting "Enhanced wide screen scaling" it has the original's stretching, x 3 / x 2.25, for larger buttons: `Screen.stretch`, and `panelOf` in `app/screen.ts` is its own screen with wider units. In two columns (see below) it is never stretched. On windows higher than 4:3 the lower part's background and frame go on to the end, the buttons keep their places |
+| Message tabs | right beside the panel, falling to the bottom edge |
 | Message box | laid out with Vw = 540 whatever the width, so **same size and same line breaks as at 640 x 480**, centred in the real view, y 15 |
 | Encyclopaedia | laid out with 540 x 480, centred in the real view |
 | Statistics, result lines, reward flight | centred in the real view |
@@ -760,7 +762,7 @@ Lay everything out in whole units with the integer formulas of this page, then m
 | Loading, credits | black, centred |
 | Safe areas, touch | With fingers on a small window what a mission has over the world is larger, and in a low one the panel stands in two columns: `controls.md`, 8.1. Buttons react 14 CSS pixels around their picture; pictures do not grow |
 
-**Crisp drawing.** Pixels stay pixels. At a whole scale: nearest neighbour. At other values: enlarge to the next whole step with nearest neighbour, then reduce with averaging. Pure nearest neighbour at 2.25 makes strokes of 2 and 3 pixels and looks broken, most of all in f4. A smoother option (redrawn letters at 4x with the same outline, gradient and shadow) can come later as a graphics pack; it must keep the glyph widths.
+**Crisp drawing.** Pixels stay pixels. At a whole scale: nearest neighbour. At other values: enlarge to the next whole step with nearest neighbour, then reduce with averaging. The step counts from the size of the element itself, so View above 100 % makes nothing softer. Pure nearest neighbour at 2.25 makes strokes of 2 and 3 pixels and looks broken, most of all in f4. A smoother option (redrawn letters at 4x with the same outline, gradient and shadow) can come later as a graphics pack; it must keep the glyph widths.
 
 **Mods.** Every element has a name (`panel.spells`, `messageBox`, `tooltip`, `status`). A mod hooks its layout with `layout.hook(name, ...)` and changes, adds or removes items, or adds an element with `layout.add`. A hook gets copies of our items in every tick, so it may change them in place. Pictures and tables are read from files and memory each time, so a mod changes them there.
 

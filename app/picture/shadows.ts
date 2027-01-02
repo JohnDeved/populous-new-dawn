@@ -2,12 +2,13 @@
  * What lies on the land: shadows of things in the air, swamps, and the ring that shows how far a
  * spell reaches.
  */
+import { offsets } from '../../bridge/game.ts'
 import type { Moment, Part } from '../parts.ts'
-import { type Banks, EFFECTS, offsets } from './banks.ts'
+import { type Banks, EFFECTS } from './banks.ts'
 import { DEBRIS, EFFECT, MODEL, PERSON, SWAMP, type Things, TORNADO } from './objects.ts'
 import type { Ground } from './ground.ts'
 import { Size } from './size.ts'
-import { GHOST } from './sprites.ts'
+import { GHOST } from './finished.ts'
 import { LIES, SHINES, STANDS } from './sorted.ts'
 import type { Stage } from './stage.ts'
 import { bucketOf, REACH, STEP, type View } from './view.ts'

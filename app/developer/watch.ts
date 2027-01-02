@@ -5,11 +5,11 @@ import { WON } from '../../bridge/situation.ts'
 import type { Controls, Interface, Moment, Picture, Screen } from '../parts.ts'
 import { PANEL, WIDTH } from '../screen.ts'
 import { addButton, addText, createBox } from './box.ts'
-import { Playback, type Recording, setUp, type Step, unpack } from './recording.ts'
+import { Playback, type Recording, setUp, type Step } from './recording.ts'
 
 /**
  * Recorded games, by the name in the address: `?watch=speedrun-1`. A file of this host works too, also the
- * report of a player: `?watch=/work/stonehead-report-...zip`.
+ * report of a player: `?watch=/work/stonehead-report-...zip`. For a match see replay.ts.
  */
 const GAMES: Record<string, URL> = {
   'speedrun-1': new URL('../../tests/player/recordings/speedrun-1.gz', import.meta.url),
@@ -38,10 +38,14 @@ const GAMES: Record<string, URL> = {
   'speedrun-24': new URL('../../tests/player/recordings/speedrun-24.gz', import.meta.url),
   'speedrun-25': new URL('../../tests/player/recordings/speedrun-25.gz', import.meta.url),
 }
+/** The name of what is in the address itself, after the #. */
+export const IN_ADDRESS = 'match'
 /** So many ticks before a click the shown pointer is on its way there. */
 const AHEAD = 10
 
-export async function loadRecording(name: string): Promise<Recording> {
+export async function loadWatched(name: string): Promise<Uint8Array<ArrayBuffer>> {
+  if (name === IN_ADDRESS)
+    return Uint8Array.from(atob(location.hash.slice(1)), letter => letter.charCodeAt(0))
   const file = Object.hasOwn(GAMES, name)
     ? GAMES[name]
     : /^\/[^/\\].*\.(gz|zip)$/.test(name)
@@ -50,7 +54,7 @@ export async function loadRecording(name: string): Promise<Recording> {
   if (!file) throw new Error(`No recorded game has the name ${name}: ${Object.keys(GAMES)}`)
   const answer = await fetch(file)
   if (!answer.ok) throw new Error(`${name} could not be loaded: ${answer.status}`)
-  return unpack(new Uint8Array(await answer.arrayBuffer()))
+  return new Uint8Array(await answer.arrayBuffer())
 }
 
 type Pointer = Extract<Step, ['point', unknown]>[1]
@@ -70,7 +74,26 @@ export class Watch implements Controls {
   readonly away = false
   readonly originalKeys = false
   edge = 'off' as const
-  readonly ownKeys = { list: () => [], change: () => false, clear() {}, reset() {} }
+  originalCamera = false
+  dragSpeed = 1
+  moveSpeed = 1
+  turnSpeed = 1
+  turnsFaster = false
+  doubleClick = false
+  wheelZooms = false
+  readonly ownKeys = {
+    list: () => [],
+    change: () => false,
+    press: () => undefined,
+    letGo: () => undefined,
+    forget() {},
+    click: () => undefined,
+    othersOn: () => [],
+    whoHears: () => [],
+    userOf: () => undefined,
+    clear() {},
+    reset() {},
+  }
   readonly fingers = false
   private readonly game: Game
   private readonly camera: Moves
@@ -160,7 +183,7 @@ export class Watch implements Controls {
   private place(
     picture: Picture,
     { screen, person, thing, ground }: Pointer,
-    { width, seen }: Screen
+    { width, seen, stretch }: Screen
   ) {
     const { game } = this
     const object = game.object(person ?? thing ?? 0)
@@ -172,7 +195,8 @@ export class Watch implements Controls {
     }
     if (found) return found
     // What lies over the world keeps its size when more of the world is seen
-    const aside = screen.x < PANEL ? 0 : (width - WIDTH * seen) / 2
-    return { x: screen.x * seen + aside, y: screen.y * seen }
+    const y = screen.y * seen
+    if (screen.x < PANEL) return { x: screen.x * seen * stretch, y }
+    return { x: screen.x * seen + (width - WIDTH * seen) / 2, y }
   }
 }

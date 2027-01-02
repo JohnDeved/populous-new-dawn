@@ -4,9 +4,8 @@
  * original's numbers for 640 x 480 (0046cb90, 0046d070, 0046e930, 004673b0). So a wide window sounds
  * the same.
  */
-import type { Game } from '../../bridge/game.ts'
+import { type Game, MOST_OBJECTS as IDS, offsets } from '../../bridge/game.ts'
 import type { Files, Heard } from '../parts.ts'
-import { offsets } from './banks.ts'
 
 /** Cells along each side of the map. The original looks at 220 rows and columns around the camera. */
 const [MAP, SPAN] = [128, 220]
@@ -39,7 +38,6 @@ const [OWN_DEPTH, IS_WEAK, SHIELDED] = [0x400, 0x1000, 0x8000]
 const [SCENERY, LAST_TREE] = [5, 6]
 /** The listener is behind the camera, and hears this far (0048b2c0). */
 const [BEHIND, RANGE] = [4096, 0x9000000]
-const IDS = 2000
 const [X, Y, DEPTH] = [0, 1, 2]
 
 /** What it depends on besides the turn. */

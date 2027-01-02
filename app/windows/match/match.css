@@ -677,10 +677,28 @@
   text-align: center;
 }
 
+/* Whose smoke it is that shows a place to the team. beacons.tsx says where */
+#windows > .pop-beacon {
+  position: fixed;
+  top: var(--bar-y, 0px);
+  left: var(--bar-x, 0px);
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  b {
+    position: absolute;
+    top: calc(2 * var(--u));
+    translate: -50%;
+    font-weight: inherit;
+    white-space: nowrap;
+  }
+}
+
 /* Over a running match. The world begins at --world, and beside it are the tabs of messages */
 #windows > .pop-talk {
   position: absolute;
-  inset: 0 0 0 var(--world, 0);
+  inset: var(--bar-y, 0px) var(--bar-x, 0px);
+  left: calc(var(--world, 0px) + var(--bar-x, 0px));
   pointer-events: none;
 }
 .pop-talk {
@@ -705,6 +723,21 @@
   }
   td:not(:first-child) {
     padding-left: calc(10 * var(--u));
+  }
+  .pop-line {
+    display: flex;
+    align-items: stretch;
+    gap: calc(4 * var(--u));
+    > .pop-button {
+      flex: none;
+      /* Both words have room, so the field stays where it is */
+      width: calc(62 * var(--u));
+      padding: 0;
+    }
+    > .pop-field {
+      flex: 1;
+      min-width: 0;
+    }
   }
   td:last-child {
     height: calc(18 * var(--u));
@@ -743,17 +776,18 @@
         box-shadow: 0 calc(-1 * var(--u)) var(--cream) inset;
       }
       /* The name is darker than the number, and gives way. The number has room for three digits, so nothing jumps */
-      :first-child {
+      > :first-child {
         opacity: 0.7;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
       }
-      &:is(:hover, :focus-visible) :first-child {
+      &:is(:hover, :focus-visible) > :first-child {
         opacity: 1;
       }
-      :nth-child(2) {
-        min-width: 3ch;
+      > :nth-child(2) {
+        /* 6 of a digit, and not ch, which is that of another font where a browser refuses ours */
+        min-width: calc(18 * var(--u));
         text-align: left;
       }
     }

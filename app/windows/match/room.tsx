@@ -5,8 +5,8 @@ import { Button, Field, List, Row, SURE, Text, useSure, Window } from '../parts/
 import { Calm } from './calm.tsx'
 import { Land, Maps } from './land.tsx'
 import type { Given } from './match.ts'
-import { NAME, type People, WORDS } from './people.ts'
-import { gameOf, Teams, TRIBES, tribeOf } from './teams.tsx'
+import { KEPT, NAME, type People, WORDS } from './people.ts'
+import { gameOf, Speaker, Teams, TRIBES } from './teams.tsx'
 import css from './match.css?inline'
 
 wear(css)
@@ -76,7 +76,7 @@ function Enter({ game, room, settings, isWrong, hasMods, onBack }: Given) {
             Mods rest in a match. The page loads again without them. Afterwards they come back.
           </Text>
         )}
-        <Row label={game.text(PLAYER_NAME)}>
+        <Row label={game.text(PLAYER_NAME)} hint={KEPT}>
           <Field
             value={name}
             onChange={value => {
@@ -287,9 +287,9 @@ function Chat({
       }}
     >
       <List>
-        {people.lines.map(({ id, text: words, who }) => (
+        {people.lines.map(({ id, text: words, who, team }) => (
           <Text small key={id}>
-            {who ? <b className={tribeOf(who.seat)}>{who.name}: </b> : null}
+            {who && <Speaker {...{ who, team }} />}
             {who ? words : <i>{words}</i>}
           </Text>
         ))}

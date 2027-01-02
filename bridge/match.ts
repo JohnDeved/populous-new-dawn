@@ -48,13 +48,18 @@ import {
 
 /** Milliseconds of a turn: at the server, and what the clock of the engine counts for it. */
 const [TURN, COUNTED] = [1000 / 12, 84]
-/** So many turns the game runs on without news. A way of 300 ms needs five or six. */
-const MOST_AHEAD = 20
 /**
- * So many turns late, and behind the server, it does not run faster to be in time, but jumps. So many turns too
- * early it does not run slower, but goes back.
+ * So many turns the game runs on without news. A way of 300 ms needs five or six. The rest is for holes in the line: on
+ * a long way a lost packet, and then the same one again, takes two seconds. If the picture stands meanwhile,
+ * everybody is suddenly elsewhere afterwards. What it guesses in that time is mostly right. Who watches sees no
+ * guesses, and is told after so many turns that nothing comes.
  */
-const [JUMPS, TOO_EARLY] = [3, 6]
+const [MOST_AHEAD, NO_NEWS] = [40, 26]
+/**
+ * So many turns too early it does not run slower, but goes back. Too late it jumps only after a long gap, see `GAP`, or
+ * after so many turns when a match begins: nobody has seen anything yet.
+ */
+const [TOO_EARLY, LATE_AT_START] = [6, 3]
 /**
  * Milliseconds that the page is ahead of what the line needs, and that an order has to spare at the server. The
  * first is more, because a turn can come on the screen almost a tick late.
@@ -72,6 +77,12 @@ const [CLOCKED, STOOD_STILL, HOLE_FILLS] = [24, 900, 500]
 const LOST_AFTER = 4000
 /** How much slower or faster the game runs to be in time. */
 const [SLOWER, FASTER] = [0.08, 0.15]
+/**
+ * After the page or the line has stood still, the game is late by more than the first of these milliseconds. Then it
+ * runs up to so much faster, and a second is made good in about half of one. If it left those turns out, everybody
+ * would be somewhere else at once. By the second number it gets faster: the more it is late, the more.
+ */
+const [LATE, RUSHES, RUSH] = [200, 400, 2]
 /** So many turns behind the server somebody watches, and how much faster his game runs after a hole in the line. */
 const [WATCHES_BEHIND, HURRIES] = [6, 1]
 /** Milliseconds of work in a tick, and after a long gap. The turn that has begun comes on top. */
@@ -129,7 +140,7 @@ const [VOICE, LAST_VOICE, TO_OTHERS] = [0x76, 0x87, 0x16]
 const forAll = (cue: number): number =>
   cue >= VOICE && cue <= LAST_VOICE ? cue + TO_OTHERS : (OWN_CUES.get(cue) ?? cue)
 /** Turns whose ticks are remembered, and how many ticks a turn has. Sometimes it is one more. */
-const [REMEMBERED, TICKS] = [48, 3]
+const [REMEMBERED, TICKS] = [64, 3]
 
 /**
  * A sound that is so many turns from the picture or from the last closed turn is not to be heard. After a hole in the
@@ -167,8 +178,10 @@ interface Given extends Order {
   /** The turn in which the player saw it, and when that was. */
   turn: number
   at: number
-  /** Sent over a line that is gone. */
+  /** Sent over a line that is gone, or given while there was none. */
   old?: boolean
+  /** It has gone out at least once. */
+  sent?: boolean
 }
 /** What is told, and who or what tells it. */
 type Sign = [what: string, teller?: Teller | undefined]
@@ -239,6 +252,8 @@ export class Match {
   readonly orders = new Map<number, Order[]>()
   /** Orders of the player that the server has not announced yet. */
   private given: Given[] = []
+  /** The line is gone, and the next one has not told anything yet. */
+  private isCut = false
   /** The one that he has just given, if it happens now. */
   private fresh: Order | undefined
   /** The turn that the server has given to the last one that it has announced. */
@@ -290,6 +305,8 @@ export class Match {
   private measuredAt = -Infinity
   private pace = 1
   private time0: { real: number; shown: number } | undefined
+  /** Milliseconds between the last two pictures. */
+  private lastGap = 0
 
   constructor(game: Game, plan: MatchPlan, tells: MatchTells) {
     this.game = game
@@ -327,7 +344,7 @@ export class Match {
   get waits(): boolean {
     if (!this.watches) return this.turn >= this.closed + MOST_AHEAD
     // Not by `origin`: the server stands still while no player is there
-    return (this.now() - this.heardAt) / TURN > MOST_AHEAD + WATCHES_BEHIND
+    return (this.now() - this.heardAt) / TURN > NO_NEWS
   }
   /** How much of the closed turns has been played, 0 to 1. While somebody catches up. */
   get progress(): number {
@@ -382,6 +399,7 @@ export class Match {
   hear(message: Uint8Array): void {
     const now = this.now()
     const view = new DataView(message.buffer, message.byteOffset, message.length)
+    const closed = view.getUint32(0, true)
     for (let at = 4; at + RECORD <= message.length; at += RECORD) {
       const turn = view.getUint32(at, true)
       if (turn <= this.closed) continue
@@ -389,9 +407,11 @@ export class Match {
       this.orders.set(turn, [...(this.orders.get(turn) ?? []), { seat, packet }])
       if (seat !== this.seat) continue
       this.lastTurn = turn
+      const isLate = turn > new DataView(packet.buffer).getUint32(0, true)
+      // After a reload the old ones come again
+      if (isLate && closed - this.turn <= GAP) this.log.minute.count('late')
       this.answered(packet, now)
     }
-    const closed = view.getUint32(0, true)
     if (closed > this.closed) {
       const start = now - closed * TURN
       const isLate = start - Math.min(...this.starts) > STOOD_STILL
@@ -403,16 +423,30 @@ export class Match {
       this.closed = closed
       this.heardAt = now
     }
-    // A new line begins with all that the server knows. What is not in it never came there
-    this.forget(({ old }) => old)
+    if (this.isCut) this.sendAgain(now)
     this.log.hears()
+  }
+
+  /**
+   * A new line begins with all that the server knows. Own orders that are not in it never came there, and go out once
+   * more, but no old ones: nobody wants to see them happen after a long time.
+   */
+  private sendAgain(now: number): void {
+    this.isCut = false
+    this.forget(({ old, at }) => old && (this.behind > GAP || now - at >= LOST_AFTER))
+    for (const one of this.given) {
+      if (!one.old) continue
+      Object.assign(one, { old: false, sent: true, at: now })
+      this.tells.send(one.packet)
+      this.log.minute.count('again')
+    }
   }
 
   /** These orders do not come back any more. */
   private forget(isGone: (one: Given) => boolean | undefined): void {
     this.given = this.given.filter(one => {
       if (!isGone(one)) return true
-      this.log.lost(one.turn, one.packet)
+      this.log.lost(one.turn, one.packet, one.sent)
       return false
     })
   }
@@ -444,6 +478,7 @@ export class Match {
   reconnected(): void {
     for (const turn of this.orders.keys()) if (turn > this.closed) this.orders.delete(turn)
     for (const one of this.given) one.old = true
+    this.isCut = true
     this.log.breaks()
   }
 
@@ -458,10 +493,17 @@ export class Match {
     this.replayed = 0
   }
 
-  /** The time for the clock of the page. It runs a little faster or slower, to be in time at the server. */
+  /**
+   * The time for the clock of the page. It runs a little faster or slower, to be in time at the server. Of a long gap
+   * it only takes one turn, or the first picture after it would show several at once. The rest is made good, see `RUSH`.
+   */
   time(real: number): number {
     this.time0 ??= { real, shown: real }
-    this.time0.shown += (real - this.time0.real) * this.pace
+    const gap = real - this.time0.real
+    // Where all pictures take so long it is no freeze, and who watches may fall behind
+    const isFreeze = !this.watches && gap > LATE && this.lastGap <= LATE
+    this.lastGap = gap
+    this.time0.shown += isFreeze ? TURN : gap * this.pace
     this.time0.real = real
     return this.time0.shown
   }
@@ -503,10 +545,11 @@ export class Match {
     const most = this.closed + MOST_AHEAD + 1
     const turn = Math.max(next, this.closed + 1, Math.min(inTime, most), this.lastOwn)
     new DataView(packet.buffer).setUint32(0, turn, true)
-    this.tells.send(packet)
+    // Without a line it waits for the next one, so that none overtakes an older one
+    if (!this.isCut) this.tells.send(packet)
     this.log.given(turn, command, turn - next)
     const waits = turn > next
-    const order = { seat, packet, turn, at }
+    const order = { seat, packet, turn, at, old: this.isCut, sent: !this.isCut }
     this.given.push(order)
     if (waits && command === CAST) this.announceCast(packet[SPELL]! >> 3, turn)
     if (waits || this.choice.isEarly) this.showChoice(turn, packet)
@@ -837,17 +880,17 @@ export class Match {
   private jumps(now: number): boolean {
     if (this.watches) return this.behind > GAP
     const late = this.goal(now) - this.turn
-    return (this.turn < this.closed && late > JUMPS) || late < -TOO_EARLY
+    return late > (this.turn ? GAP : LATE_AT_START) || late < -TOO_EARLY
   }
   /** When turn 0 had to be on the screen. */
   private get origin(): number {
     const first = Math.min(...this.starts)
     return this.watches ? first + WATCHES_BEHIND * TURN : first - this.trip - MARGIN
   }
-  /** How far the certain game goes now: to the last closed turn, but not beyond what somebody who watches sees. */
+  /** How far the certain game goes now: to the last closed turn, but not beyond the picture, or that would jump. */
   private last(now: number): number {
-    if (!this.watches) return this.closed
-    return Math.max(this.certainTurn, this.turn, this.jumps(now) ? this.goal(now) : 0)
+    const seen = Math.max(this.certainTurn, this.turn, this.jumps(now) ? this.goal(now) : 0)
+    return this.watches ? seen : Math.min(seen, this.closed)
   }
   /** Until when an order for turn 0 came in time. */
   private get latest(): number {
@@ -858,8 +901,11 @@ export class Match {
     const { behind } = this
     // The camera runs as fast as the turns. So who watches hurries only if there are some
     const hurries = behind > WATCHES_BEHIND && behind <= GAP ? HURRIES : 0
-    const most = this.watches ? hurries : FASTER
-    this.pace = 1 + Math.min(Math.max(late / 1500, -SLOWER), most)
+    // While it stands still there is nothing to make good yet
+    const stands = this.watches || this.waits || this.jumps(now)
+    const rush = stands ? 0 : Math.min(Math.max((late - LATE) / RUSHES, 0), RUSH)
+    const most = this.watches ? hurries : FASTER + rush
+    this.pace = 1 + Math.min(Math.max(late / 1500 + rush, -SLOWER), most)
   }
 
   /** The orders of a turn: those announced by the server, and own ones that are on their way. */
@@ -899,7 +945,9 @@ export class Match {
     // For the statistics. In a game on one computer a pause stops the clock of the engine at the end
     if (this.took !== undefined) game.state.level_clock = this.took
     const [jumps, last] = [this.jumps(real), this.last(real)]
-    if (this.certainTurn === last && !jumps && this.fits(this.shown)) {
+    const isRight = !jumps && this.fits(this.shown)
+    this.log.minute.isWrong(!isRight)
+    if (isRight && this.certainTurn === last) {
       this.redone = undefined
       this.vain = 0
       if (this.replayed === undefined) return
@@ -1115,6 +1163,7 @@ export class Match {
   private play(which: keyof Match['copies'], turn: number, orders: Order[]): void {
     const { game } = this
     const { globals, engine, state } = game
+    const began = performance.now()
     this.run(which, turn, () => {
       for (const order of orders) this.carryOut(order)
       for (const post of this.freed) if (post.turn === turn) this.free(post)
@@ -1125,8 +1174,12 @@ export class Match {
       engine.call('step_countdown')
       // Shift+Escape has ended an Armageddon, but only on this computer
       if (state.armageddon) engine.data.setUint8(state.armageddon + 0x8a, 0)
+      // The same number in each guess, whatever was drawn before. The engine gives each object its own from it
+      if (!(globals.session_flags & PAUSED))
+        state.random = ((this.plan.seed ?? 0) + Math.imul(turn, 0x9e3779b1)) >>> 0
       engine.call('main_loop_inner')
     })
+    this.log.minute.cost(performance.now() - began)
   }
 
   /** Something that belongs to a turn. */

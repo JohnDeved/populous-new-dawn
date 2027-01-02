@@ -22,17 +22,21 @@ import { createControls } from './controls/controls.ts'
 import { createNumbers } from './controls/numbers.ts'
 import { listen } from './developer/console.ts'
 import { createSaveList } from './developer/saves.ts'
+import { createCrowd, WIDEST } from './developer/crowd.ts'
 import { createMissions } from './developer/missions.ts'
 import { createPerformance, showPerformance } from './developer/performance.ts'
-import { startOf, unpackMemory } from './developer/recording.ts'
+import { startOf, unpack, unpackMemory } from './developer/recording.ts'
+import { computerOf } from './developer/machine.ts'
+import { readMatch, showReplay } from './developer/replay.ts'
 import { createReports, reportStart } from './developer/report.ts'
 import { SpeedTest } from './developer/speedtest.ts'
 import { chosen } from './developer/stations.ts'
 import { createState } from './developer/state.ts'
-import { loadRecording, Watch } from './developer/watch.ts'
+import { loadWatched, Watch } from './developer/watch.ts'
 import { createFiles } from './files/files.ts'
 import { createLine, NotLoaded, readAll, readJson } from './files/line.ts'
 import { createFlow } from './flow.ts'
+import { besideBars, placeFrame, setFrame } from './frame.ts'
 import { offer } from './full-screen.ts'
 import { createFilms, type Films } from './interface/film/films.ts'
 import { createInterface } from './interface/interface.ts'
@@ -41,6 +45,7 @@ import { createMods, dropMods } from './mods/mods.ts'
 import { createNotes, RESTARTS } from './notes.ts'
 import { addSettings, takeOver } from './own-settings.ts'
 import { knows } from './match/line.ts'
+import { Replay, ROOM } from './match/replay.ts'
 import { createRoom } from './match/room.ts'
 import type { Controls, Moment, Part } from './parts.ts'
 import { Pace } from './picture/pace.ts'
@@ -82,8 +87,10 @@ const [PATIENCE, NO_CARD] = [2000, 30_000]
 /** A film of 7.5 seconds that needs this line: bytes per second. On a slower one it would only stand. */
 const [LOGO, LOGO_NEEDS] = ['blogo', 480_000]
 
+/** The match that runs hears of errors. */
+let failed: ((words: string) => void) | undefined
 /** The last lines of the console. */
-const lines = listen()
+const lines = listen(words => failed?.(words))
 const complain = complainer()
 /** Set while a film loads, which needs the line more than what comes later. */
 let films: Films | undefined
@@ -119,9 +126,16 @@ async function start() {
   const files = createFiles((name, wish) => line.fetched(`packs/${name}`, wish))
   const scene = address.get('scene')
   const watched = address.get('watch')
-  const recording = watched ? await loadRecording(watched) : undefined
+  const content = watched ? await loadWatched(watched) : undefined
+  const match = content && (await readMatch(watched!, content))
+  const replay = match && new Replay(match, Number(address.get('from')))
+  const recording = content && !match ? await unpack(content) : undefined
+  /** So many more people, see `createCrowd`. */
+  const crowd = Math.max(Math.floor(Number(address.get('crowd'))), 0)
+  const isBattle = crowd > 0 && !address.has('levels') && !address.has('missions')
   /** The mission to begin with. Without a number the program starts with its title page. */
-  const first = recording?.mission ?? (update.comesBack ? 0 : Number(address.get('mission')))
+  const asked = Number(address.get('mission') ?? (isBattle ? WIDEST : 0))
+  const first = recording?.mission ?? (update.comesBack ? 0 : asked)
   /** The campaign goes on from there: the star map comes, and not the mission. */
   const onMap =
     address.has('campaign') &&
@@ -194,6 +208,7 @@ async function start() {
   add('sound', sound)
   if (address.has('state')) add('state', createState(game))
   if (address.has('numbers')) add('numbers', createNumbers())
+  if (crowd && !test && !player) add('crowd', createCrowd(game, crowd))
 
   const watch = createPerformance(game, { picture, interface: interfaces, controls, sound })
   add('performance', watch)
@@ -223,7 +238,7 @@ async function start() {
   const forMods = address.get('mods')
   const plain = Boolean(scene ?? watched) || ['exact', 'speedtest'].some(one => address.has(one))
   /** Code of the room for a match, or `new` for a new one. */
-  const link = address.get('match') ?? ''
+  const link = replay ? ROOM : (address.get('match') ?? '')
   const mods = createMods({
     game,
     files,
@@ -247,6 +262,8 @@ async function start() {
   const measure = test ? () => {} : showPerformance(watch, on => settings.set('performance', on))
   /** What the player's fingers press, 1 for the usual size. */
   let finger = 1
+  /** The control panel is as much wider as the window is. */
+  let wide = false
   add(
     'settings',
     addSettings({
@@ -259,10 +276,16 @@ async function start() {
         finger = of
         document.documentElement.style.setProperty('--finger', String(of))
       },
+      shape(old) {
+        // It is the same on all machines
+        if (!test) setFrame(old)
+      },
+      widen: of => void (wide = of && !test),
       steady: Boolean(test ?? player),
     })
   )
-  const isGame = !scene && !test && !player
+  // Nor can a report play a crowd again: it has no place for all of its people
+  const isGame = !scene && !test && !player && !crowd
   /** The last picture, for one that is drawn once more. */
   let shown: Moment | undefined
   const reports = createReports({
@@ -308,9 +331,16 @@ async function start() {
     stands: () => flow.ready && picture.isSettled,
     look: () => camera.look,
     opens: () => camera.opens,
+    computer: computerOf(picture),
+    ...(replay && { now: replay.now, line: replay.line(() => room), isReplay: true }),
   })
+  if (replay) showReplay(replay)
   add('room', room)
-  add('match window', createMatchWindow({ game, windows, room, link, settings, mods }))
+  failed = room.failed
+  add(
+    'match window',
+    createMatchWindow({ game, windows, room, link, settings, mods, controls, picture, sound })
+  )
   // For trying the sky of 2D-HD and the cheats of the original
   if (address.has('cheats') && !test && !player && !look.exact)
     add('cheats', createCheats({ game, windows, settings, picture }))
@@ -469,19 +499,21 @@ async function start() {
     }
     const dt = controls.away ? 0 : Math.min(Math.max(now - last, 0), LONGEST) / 1000
     last = now
-    time += dt * 1000
+    time += dt * 1000 * (replay?.speed ?? 1)
     if (flow.ready && isSeen(now) && !picture.dresses && !standing) {
       controls.move(dt)
       flow.run(room.time(time))
     }
     if (!flow.ready && !flow.loads) return
+    const frame = placeFrame()
     const window = {
-      width: innerWidth,
-      height: innerHeight,
+      width: frame.width,
+      height: frame.height,
       ratio: devicePixelRatio,
-      edges: edges(),
+      edges: besideBars(edges()),
       fingers: controls.fingers,
       finger,
+      wide,
       full: offer(),
       talks: room.state === 'plays' && !room.watches,
     }
@@ -491,15 +523,16 @@ async function start() {
     camera.follow(guide?.look, guide?.seat)
     const view = camera.at(tickPart, turnPart)
     const { seen, hd } = picture.looks
-    camera.isFree = hd !== 'off' && !look.exact
+    camera.isFree = hd !== 'off' && !look.exact && !camera.isOriginal
     const screen = screenOf(window, {
       // The other screens are always as large as they can be, as in the original
       ...(playing && {
-        seen: camera.isFree ? seen : camera.widen(seen, innerHeight / innerWidth),
+        seen: camera.isFree ? seen : camera.widen(seen, frame.height / frame.width),
       }),
       ...((!playing || !game.showsPanel) && { panel: 0 }),
     })
     if (playing && camera.isFree) camera.free(dt, screen)
+    else if (playing && hd !== 'off' && !look.exact) camera.bend()
     const { loads } = flow
     const moment: Moment = { dt, tickPart, turnPart, camera: view, screen, loads }
     if (loads) return painter!.draw!(moment)

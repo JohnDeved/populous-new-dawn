@@ -33,6 +33,9 @@ static bool is_shareable(const Route &route, HalfCell from, HalfCell to, bool in
   return distance_round(route.from.x, from.x) < 3 && distance_round(route.from.y, from.y) < 3;
 }
 
+/** In a crowd hundreds ask in a turn, and who goes the same way has asked just now. So it looks at no more than these. */
+constexpr i32 newest = 100;
+
 // 004ea550
 HOOKABLE u16 reusable_person_route(const Object *person, const RoutePoint *from, const RoutePoint *to) {
   const i32 own = person->route;
@@ -40,7 +43,8 @@ HOOKABLE u16 reusable_person_route(const Object *person, const RoutePoint *from,
   const bool in_vehicle = person->as_person.vehicle != ObjectId::none;
   i32 number = game_state.last_route;
   // It looks at as many records as there are routes in use, holes included. So it does not find them all
-  for (i32 left = game_state.routes_in_use; left != 0; left--, number--) {
+  const i32 looks_at = has(SessionFlag2::crowd) ? smaller(game_state.routes_in_use, newest) : game_state.routes_in_use;
+  for (i32 left = looks_at; left != 0; left--, number--) {
     if (number < 1) number = most_routes;  // one too far: this record is never used
     const Route &route = game_state.routes[number];
     if (route.references == 0 || route.has(RouteFlag::reserved) || number == own) continue;

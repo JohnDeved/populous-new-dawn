@@ -3,6 +3,7 @@ import type { Places } from '../../../bridge/places.ts'
 import { GLOBE, inMission } from '../../../bridge/situation.ts'
 import type { Layout } from '../../parts.ts'
 import { HEIGHT, PANEL, WIDTH } from '../../screen.ts'
+import { inPanel } from '../panel/place.ts'
 import { placeOn, type Screens } from '../zoom.ts'
 import { aside, isInBox, messageBox } from './box.ts'
 import { countdown, demo, question, resultLine, status } from './lines.ts'
@@ -53,7 +54,7 @@ export function placeInEngine(
   x: number,
   y: number
 ): Pick<Partial<Pointed>, 'screen'> {
-  const { own, large, box } = screens
+  const { own, large, panel, box } = screens
   const name = nameAt(game, screens, x, y)
   if (name === 'messageBox') {
     const at = placeOn(screens, box, x, y)
@@ -66,9 +67,14 @@ export function placeInEngine(
     return { screen: { x: at.x - left + PANEL, y: at.y - lower(large, tab) } }
   }
   if (!inMission(game) || turnsGlobe(game)) return {}
+  // A wider panel reaches over the place of their tabs
+  const onPanel = placeOn(screens, panel, x, y)
+  if (inPanel(panel, onPanel.x, onPanel.y)) return {}
   // The controls centre the globe there and squeeze the land. What is on an element stays
   const theirs = { ...own, width: WIDTH, height: HEIGHT }
-  const original = { plain: theirs, own: theirs, large: theirs, box: theirs, page: theirs }
+  const original = Object.fromEntries(
+    Object.keys(screens).map(kind => [kind, theirs])
+  ) as unknown as Screens
   const at = placeOn(screens, own, x, y)
   const there =
     game.globals.draw_mode === GLOBE

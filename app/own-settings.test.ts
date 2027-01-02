@@ -25,6 +25,7 @@ const TUTORIAL_SEEN = 0x400000
 let kept: Map<string, string>
 beforeEach(() => {
   kept = new Map()
+  Object.assign(globalThis, { innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1 })
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     value: {
@@ -68,6 +69,8 @@ function open(steady = false) {
     controls,
     sound: {} as Sound,
     size() {},
+    shape() {},
+    widen() {},
     measure() {},
     steady,
   })
@@ -230,4 +233,15 @@ test('original gameplay is without the repairs, and so is what has to be the sam
   const steady = open(true)
   steady.start()
   assert.equal(steady.globals.session_flags_2, 0)
+})
+
+test('the double click is on at first, and stays off once it is switched off', () => {
+  const { settings, controls } = open()
+  assert.equal(controls.doubleClick, true)
+  settings.set('double click', false)
+  assert.equal(controls.doubleClick, false)
+  assert.equal(open().controls.doubleClick, false)
+  assert.equal(controls.wheelZooms, true)
+  settings.set('wheel zoom', false)
+  assert.equal(open().controls.wheelZooms, false)
 })

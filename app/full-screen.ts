@@ -1,8 +1,8 @@
 /**
- * The whole screen for the page. The key F, the button and the row of the options end here. The player
+ * The whole screen for the page. The key for it, the button and the row of the options end here. The player
  * can also use F11, Esc or a gesture of his phone, so nobody keeps the state: all ask the browser.
  */
-import type { Screen } from './parts.ts'
+import type { KeyPress, Screen } from './parts.ts'
 
 /** Which the browsers have, and the types do not know. */
 interface More {
@@ -48,13 +48,22 @@ export async function setFull(wanted: boolean): Promise<void> {
     // The browser does not allow it here
     return
   }
-  // Else Esc leaves it and never opens the menu. Only Chromium can
+  // Else Esc leaves it and never opens the menu, and with Ctrl these close the page or open another. Only Chromium can
   more()
-    .keyboard?.lock?.(['Escape'])
+    .keyboard?.lock?.(['Escape', 'KeyW', 'KeyT', 'KeyN'])
     .catch(() => {})
   // The original's picture is wide, so a phone lies on its side where the browser can turn it
   const { orientation } = screen as { orientation?: { lock?(to: string): Promise<void> } }
   orientation?.lock?.('landscape').catch(() => {})
+}
+
+/** The key for it, until the player chooses another. A browser looks for words with Ctrl or Command. */
+let asks = ({ key, ctrlKey, altKey, metaKey }: KeyPress) =>
+  key.toLowerCase() === 'f' && !(ctrlKey || altKey || metaKey)
+/** The player wants the full screen with this key, or no longer. */
+export const asksForFull = (event: KeyPress): boolean => asks(event)
+export function setFullKey(isKey: typeof asks): void {
+  asks = isKey
 }
 
 /** In or out. Where the browser cannot do it, the button says how to get there. */

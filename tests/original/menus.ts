@@ -8,6 +8,7 @@ import { screenOf } from '../../app/screen.ts'
 import { readProgram } from '../../bridge/built.ts'
 import type { EventName } from '../../bridge/events.ts'
 import { Game } from '../../bridge/game.ts'
+import { memoryOf } from './memory.ts'
 import { MOUSE } from '../../bridge/input.ts'
 import { FINE_LAND, GOOD_SOUND, MENUS } from '../../bridge/situation.ts'
 import { readGameFile } from '../files.ts'
@@ -76,7 +77,7 @@ for await (const line of createInterface({ input: process.stdin })) {
       },
     })
     under = menuUnder(game, screen, x, y)
-    answer(game.engine.bytes.subarray(FIRST))
+    answer(memoryOf(game).subarray(FIRST))
   } catch (error) {
     answer(Buffer.from(String((error as Error).stack)))
   }

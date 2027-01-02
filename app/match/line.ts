@@ -15,9 +15,13 @@ const SEAT = 'match place'
 /** The letters of a code: none that look like another one. */
 const [LETTERS, LENGTH] = ['abcdefghjkmnpqrstuvwxyz23456789', 12]
 /** Milliseconds from one look at the line to the next, and between pings in a match and in a room. */
-const [LOOK, SOON, SELDOM] = [1000, 900, 9500]
-/** So long nothing may come, in a match and otherwise, before a second look says that the line is dead. */
-const [QUIET, QUIET_ROOM] = [3000, 7000]
+const [LOOK, SOON, SELDOM] = [500, 900, 9500]
+/**
+ * So long nothing may come, in a match and otherwise, before a second look says that the line is dead. In a match a new
+ * one should be there before the picture stands still, see `MOST_AHEAD` in bridge/match.ts. A line on which only two
+ * packets in a row were lost is back before. To open one takes longer, above all on a bad way.
+ */
+const [QUIET, QUIET_ROOM, OPENS] = [2000, 7000, 4000]
 /**
  * Milliseconds before each new try, the last one again and again, and how much they differ by chance. After a
  * minute it is a longer hole, so then there is more time.
@@ -81,7 +85,10 @@ export type Refused =
 
 export interface LineTells {
   told(room: Told): void
-  chat(from: number, text: string): void
+  /** `isTeam`: only his own team hears it. */
+  chat(from: number, text: string, isTeam: boolean): void
+  /** A player of the own team shows a place of the map. */
+  beacon(from: number, x: number, y: number): void
   bytes(message: Uint8Array): void
   /** Where a player has looked, for those who watch. */
   camera(from: number, message: Uint8Array): void
@@ -301,7 +308,8 @@ export function openLine(
         said.from,
         Uint8Array.from(atob(said.camera), letter => letter.charCodeAt(0))
       )
-    else if (said.chat !== undefined) tells.chat(said.from, said.chat)
+    else if (said.chat !== undefined) tells.chat(said.from, said.chat, said.team === true)
+    else if (said.beacon !== undefined) tells.beacon(said.from, said.beacon[0], said.beacon[1])
     else if (said.seats) {
       const room = read(said)
       fresh = false
@@ -343,7 +351,8 @@ export function openLine(
     const at = now()
     // In a room nothing is sure to come but the answer to a ping
     const since = plays || !line.open ? heard : asks ? pinged : at
-    doubts = at - since > (plays ? QUIET : QUIET_ROOM) ? doubts + 1 : 0
+    const most = plays ? (line.open ? QUIET : OPENS) : QUIET_ROOM
+    doubts = at - since > most ? doubts + 1 : 0
     // The browser itself can take a minute until it says so
     if (doubts > 1) broke()
     else if (line.open && !asks && at - pinged >= (plays || ways.length < WAYS ? SOON : SELDOM))

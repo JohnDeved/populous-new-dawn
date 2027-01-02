@@ -2,9 +2,8 @@
  * What a player knows: only what a picture has shown, and where. A picture comes 6 times a second. Beside it he has the
  * small map and the numbers of the panel. Everything is copied, so nothing leads from here into the game.
  */
-import { offsets } from '../../app/picture/banks.ts'
 import { FRAME } from '../../app/picture/objects.ts'
-import type { Game } from '../../bridge/game.ts'
+import { type Game, offsets } from '../../bridge/game.ts'
 import type { Records } from '../../bridge/names.ts'
 import { GLOBE } from '../../bridge/situation.ts'
 import type { Box, Eye } from '../player/eye.ts'

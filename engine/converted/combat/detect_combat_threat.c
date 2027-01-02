@@ -3,7 +3,7 @@
 // 0051eab0
 /* Search a rectangle of cells for a fight, person or building that may be attacked */
 
-undefined4
+byte
 detect_combat_threat
           (T_person *param_1,undefined2 param_2,int param_3,int param_4,char param_5,char param_6)
 

@@ -47,8 +47,6 @@ export interface LinePlan {
   troubles?: Trouble[]
   /** Seconds in which somebody comes who only watches. */
   watchers?: number[]
-  /** Milliseconds that a turn takes on their computers. */
-  takes?: number
   /** It ends when the judge knows who wins, and not with the last one of the others. */
   isRace?: boolean
 }
@@ -419,7 +417,6 @@ export async function playLine(plan: LinePlan): Promise<LineResult> {
     ...(teams && { teams }),
     ...(watchers && { watchers }),
     ...(troubles && { troubles }),
-    ...(plan.takes && { takes: plan.takes }),
     isOver(game, turn, match) {
       truth ??= new Shamans((plain = game))
       truth.look(turn)

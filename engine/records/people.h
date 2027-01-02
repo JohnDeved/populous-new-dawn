@@ -47,6 +47,7 @@ constexpr int person_states = 46;
 enum class SelectionFlag : u8 { selected_at_last_order = 0x1, selected = 0x80 };
 
 enum class Assignment : u16 {
+  has_resting_place = 0x1,
   in_training = 0x4,
   may_march = 0x8,
   work_step_begins = 0x10,
@@ -234,6 +235,8 @@ static_assert(sizeof(PersonStateType) == 0x5);
 #pragma pack(pop)
 
 extern "C" {
+  /** Of circles for 1 to 8 people: x and y of the middle and of each place, in units from the middle of a cell. */
+  extern i16 *resting_circles[9];
   extern PersonType person_types[person_models];
   extern PersonStateType person_state_types[person_states];
   extern Object *wild_people;

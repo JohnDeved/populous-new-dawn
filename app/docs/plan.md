@@ -28,8 +28,9 @@
 | `app/start/` | what the page shows and does before the program has come. The build puts it into `index.html` | nothing |
 | `app/main.tsx` | starts everything and draws each picture. The only file that knows all parts | everything |
 | `app/flow.ts` | which screen is on, from the title page to the credits; runs the ticks and loads files | `bridge/`, `parts.ts` |
-| `app/settings.ts`, `app/own-settings.ts` | what the player has set, and what the browser keeps of it; our own settings besides those of the picture. See `settings.md` | `bridge/`, `parts.ts`, `full-screen.ts` |
+| `app/settings.ts`, `app/own-settings.ts` | what the player has set, and what the browser keeps of it; our own settings besides those of the picture. See `settings.md` | `bridge/`, `parts.ts`, `full-screen.ts`, `frame.ts` |
 | `app/full-screen.ts` | the one way into the full screen and out | |
+| `app/frame.ts` | where the game is in the window: all of it, or 4:3 with black bars | |
 | `app/front.ts` | whether another window is in front | |
 | `app/files/` | fetches packs, also over a bad line, and gives out the game's files | `parts.ts` |
 | `app/notes.ts`, `app/careful.ts` | what the page itself says and shows, such as a lost line; an error costs only the part that made it | `files/line.ts`, `parts.ts`, `late.ts` |
@@ -58,6 +59,7 @@ A part imports from `bridge/`, `parts.ts`, `screen.ts`, `late.ts`, `zip.ts` and 
 | `?watch=speedrun-1`, `?watch=/work/report.zip` | a recorded game, also from the report of a player |
 | `?missions`, `?levels` | a row with all missions; the original's own list of them |
 | `?scene=box` | a saved moment of the original. `&run` lets it go on, `&part=0.4` shows it between two turns |
+| `&crowd=4000` | each mission begins with a battle of so many more people of two tribes, on the widest field of its map, and the camera goes there. Others come for those who fall, so it goes on. With more than about 15,000 a smaller share fights, because orders and places for fights run out. Without `mission` it is mission 16, which has the widest. Without saves and reports |
 | `&exact`, `&webgl`, `&world` | the look of the original's card, the second backend, the world without the interface |
 | `&state`, `&performance`, `?speedtest`, `?speedtest=HD day,HD night` | numbers. The speed test can play some of its scenes only |
 | `?mods=example`, `?mods=off` | with these mods in place of those that are on, or without any |

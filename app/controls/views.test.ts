@@ -70,6 +70,15 @@ test('at the sizes of the original a view is the one of that resolution', () => 
   }
 })
 
+test('on a still larger screen it is the last view of the original, and only more of the world', () => {
+  const views = new Views(game)
+  for (const view of [NORMAL, NEAR]) {
+    const shown = camera(RECORDS[view]!)
+    assert.equal(views.widen(shown, 2.25, WIDE), 2.25)
+    near(shown, record(15 + view, 1024))
+  }
+})
+
 test('on the way between two views it is on the way between those of that resolution', () => {
   const [from, to] = [record(15 + NORMAL, 1024), record(15 + NEAR, 1024)]
   const shown = camera(RECORDS[NORMAL]!.map((value, i) => (value + RECORDS[NEAR]![i]!) / 2))

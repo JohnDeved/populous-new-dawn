@@ -261,7 +261,7 @@ test('what a mod has added goes away with it', { skip }, async () => {
   for (const [i, value] of before.entries())
     if (i !== 6) assert.notEqual(during[i], value, `place ${i}`)
   assert.deepEqual((controls.actions as OwnActions).keys(), [
-    { action: 'mine', name: 'Mine', key: 'Ctrl+Shift+B' },
+    { action: 'mine', name: 'Mine', key: 'Ctrl+Shift+B', second: '' },
   ])
   game.start(1, 'single')
   game.tick()
@@ -330,10 +330,14 @@ test('a key that the game uses is not given to a mod', { skip }, async () => {
   const keys = new Keys(game)
   createOwnKeys(game, keys, actions)
   game.engine.call('set_up_menus')
-  // 7 is only the first key of Firestorm (panel-keys.ts), which is bound like that of a mod
-  const free = 'J K O U F6 Ctrl+B Shift+B Ctrl+7 7'.split(' ')
-  const used = 'B G Y Z Shift+Z F8 1 Shift+1 T F W Ctrl+A Escape ArrowUp Space'.split(' ')
-  assert.deepEqual([...free, ...used].filter(actions.isTaken), used)
+  // 7, T and F are only the first keys of Firestorm, of the way to the selected and of the full screen. These
+  // are bound like those of a mod
+  const free = 'J K O U T F F6 Ctrl+B Shift+B Ctrl+7 7'.split(' ')
+  const used = 'B G Y Z Shift+Z F8 1 Shift+1 W Ctrl+A Escape ArrowUp Space'.split(' ')
+  assert.deepEqual(
+    [...free, ...used].filter(key => actions.isTaken(key)),
+    used
+  )
   actions.bind('mine', { label: 'Mine', key: 'B' })
   assert.equal(actions.keys()[0]!.key, '')
 })

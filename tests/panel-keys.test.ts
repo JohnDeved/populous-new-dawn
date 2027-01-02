@@ -225,12 +225,12 @@ test('a key that moves the camera again leaves its spell', { skip }, async () =>
 
 test('a key with Shift works, also for a building', { skip }, async () => {
   const { controls, globals, page, tick, tap } = await mission()
-  assert.ok(give(controls, 'Hut', 'KeyJ', { shiftKey: true }))
-  tap('KeyJ')
+  assert.ok(give(controls, 'Hut', 'KeyO', { shiftKey: true }))
+  tap('KeyO')
   assert.equal(globals.pointer_tool, NOTHING)
   page.fire('keydown', { code: 'ShiftLeft', key: 'Shift', shiftKey: true })
   tick()
-  tap('KeyJ', { shiftKey: true })
+  tap('KeyO', { shiftKey: true })
   page.fire('keyup', { code: 'ShiftLeft', key: 'Shift' })
   assert.equal(globals.pointer_tool, BUILDING)
 })
@@ -262,6 +262,15 @@ test('two spells never have the same key after a reload', () => {
     assert.deepEqual(keys(), ['7', 'W'])
     actions.reset()
     assert.deepEqual(keys(), ['', '7'])
+    // A new action that comes before it does not take the key that the player has chosen
+    kept['mod keys'] = JSON.stringify({ blast: 'U' })
+    const later = new OwnActions()
+    later.bind('deselect one', { label: '', key: 'U' })
+    later.bind('blast', { label: '', key: '' })
+    const both = () => later.keys().map(({ key }) => key)
+    assert.deepEqual(both(), ['', 'U'])
+    later.gameHasOtherKeys()
+    assert.deepEqual(both(), ['', 'U'])
   } finally {
     if (before) Object.defineProperty(globalThis, 'localStorage', before)
   }
@@ -273,12 +282,15 @@ test('Command is Ctrl here too', { skip }, async () => {
   assert.equal(nameOf(controls, 'Hut').key, 'Ctrl+B')
 })
 
-test('the first keys of spells are not free for a mod', { skip }, async () => {
+test('the first keys of our own actions are not free for a mod', { skip }, async () => {
   const { controls } = await mission()
-  controls.actions!.bind('mine', { label: 'Mine', key: '7' })
-  assert.equal(nameOf(controls, 'Mine').key, '')
+  for (const key of ['7', 'T', 'F', 'U', 'K']) {
+    controls.actions!.bind('mine', { label: 'Mine', key })
+    assert.equal(nameOf(controls, 'Mine').key, '', key)
+  }
 })
 
+// Nine buildings, and dismantling and turning one
 test('all spells and buildings have a name of their own', { skip }, async () => {
   const { controls } = await mission()
   const names = controls.ownKeys.list().map(({ name }) => name)
@@ -286,7 +298,7 @@ test('all spells and buildings have a name of their own', { skip }, async () => 
   assert.ok(names.every(Boolean))
   assert.equal(
     controls.ownKeys.list().filter(({ group }) => group === 'Keys for buildings').length,
-    9
+    11
   )
   assert.equal(
     controls.ownKeys.list().filter(({ group }) => group === 'Keys for spells').length,

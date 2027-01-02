@@ -279,6 +279,7 @@ const SHOWS: Record<string, string> = {
   'tube curve': 'picture.looks.tube.curve',
   performance: 'Boolean(document.querySelector(".box canvas"))',
   'full screen': 'Boolean(document.fullscreenElement)',
+  'old screen': 'settings.get("old screen")',
   'sound behind': 'settings.get("sound behind")',
 }
 const RULES: Record<string, [name: keyof Globals, bits: number]> = {
@@ -357,7 +358,9 @@ if (runs('values')) {
     await press(page, '.pop-tabs button', tab, false)
     for (const { name, label, group, gone } of await shownOn(page, tab)) {
       if (gone) {
-        const grey = await partOf(page, group, label).locator(':disabled').count()
+        const part = partOf(page, group, label)
+        // A switch is the part itself, a list and a slider are in it
+        const grey = (await part.isDisabled()) ? 1 : await part.locator(':disabled').count()
         say(grey > 0, `${name} is grey:`, gone)
         continue
       }
@@ -549,12 +552,14 @@ if (runs('keys')) {
     force: true,
   })
   await page.keyboard.press('ArrowUp')
-  say((await row()) === 'Edge scrolling', 'from a grey one to the row before', await row())
+  say((await row()) === 'Zoom with the wheel', 'from a grey one to the row before', await row())
 
   // The scroll bar
   const top = () => page.evaluate(() => document.querySelector('.pop-list > div')!.scrollTop)
   const handle = (await page.locator('.pop-list aside > div').boundingBox())!
   const middle = handle.x + handle.width / 2
+  // The row that has the keys now may lie further down
+  for (let i = 0; i < 2; i++) await page.keyboard.press('PageUp')
   const tops = [await top()]
   await page.keyboard.press('PageDown')
   tops.push(await top())
@@ -579,6 +584,36 @@ if (runs('keys')) {
   say(good && rests === (await top()), 'pages, and an arrow scrolls while it is held', tops)
   await page.keyboard.press('PageUp')
 
+  // All habits at once, and back
+  const habit = page.locator('.pop-row', { has: page.getByText('Play as in', { exact: true }) })
+  const hands = () =>
+    page.evaluate(() => [settings.get('original camera'), settings.get('original keys')].join())
+  /** Whether it zooms, and what the page says about that. */
+  const wheel = async () => {
+    const said = page.getByText(/^The wheel (no longer zooms|zooms again)\./)
+    const words = (await said.count()) ? (await said.textContent())!.split('.')[0]! : ''
+    return `${await page.evaluate(() => settings.get('wheel zoom'))}, ${words}`
+  }
+  const [RESTS, AGAIN] = ['false, The wheel no longer zooms', 'true, The wheel zooms again']
+  const turnWheel = () => partOf(page, 'Mouse', 'Zoom with the wheel').click()
+  const choose = async (name: string) => {
+    await habit.locator('.pop-dropdown button').first().click()
+    await page.getByRole('button', { name, exact: true }).last().click({ timeout: 4000 })
+  }
+  say((await habit.textContent())!.includes('Stonehead'), 'he plays as at first')
+  await choose('Version 1.5')
+  say((await hands()) === 'true,true', 'one choice brings the camera and the keys of 1.5')
+  say((await habit.textContent())!.includes('Version 1.5'), 'and the row says so')
+  say((await wheel()) === RESTS, 'the wheel no longer zooms, and it says so', await wheel())
+  await page.screenshot({ path: 'work/settings-habit.png' })
+  await turnWheel()
+  say((await wheel()) === 'true, ', 'nor does it say so when that is no longer true', await wheel())
+  say((await habit.textContent())!.includes('Own'), 'with the wheel it is his own way')
+  await choose('Version 1.5')
+  say((await wheel()) === RESTS, 'so he can choose 1.5 again', await wheel())
+  await choose('Stonehead')
+  say((await hands()) === 'false,false', 'and back')
+  say((await wheel()) === AGAIN, 'with the wheel', await wheel())
   // Own keys: Pause gets U, and keeps it
   const field = (name: string) =>
     page.locator('.pop-row', { has: page.getByText(name, { exact: true }) }).locator('.pop-key')
@@ -586,12 +621,34 @@ if (runs('keys')) {
   say((await field('Pause').textContent()) === 'Key or', 'a key field waits')
   await page.keyboard.press('ArrowUp')
   say((await field('Pause').textContent()) === 'Taken', 'the camera keeps its keys')
-  await page.keyboard.press('u')
-  say((await field('Pause').textContent()) === 'U', 'U can be had')
+  await page.keyboard.press('o')
+  say((await field('Pause').textContent()) === 'Taken', 'O shows a place to the team')
+  say(await page.getByText('This key is for: Show your team a place').isVisible(), 'and it says so')
+  await field('Show your team a place').click()
+  await press(page, '.pop-keys .pop-button', 'None', false)
+  await field('Pause').click()
+  await page.keyboard.press('o')
+  say((await field('Pause').textContent()) === 'O', 'then O can be had')
+  say((await habit.textContent())!.includes('Own'), 'that is his own way')
+  await choose('Version 1.5')
+  say((await field('Pause').textContent()) === 'P', 'a set takes it')
+  say(await page.getByText('150 % is 1280 x 720').isVisible(), 'and it says where the view is')
+  await choose('Own')
+  say((await field('Pause').textContent()) === 'O', 'and Own brings it back')
+  say((await wheel()) === AGAIN, 'with the wheel as he had it', await wheel())
+  say((await hands()) === 'false,false', 'with the camera')
+  // Reset takes all of it, whatever was chosen last, and keeps it
+  await choose('Version 1.5')
+  await press(page, '.pop-window button', 'Reset page', false)
+  say((await hands()).endsWith('false'), 'Reset goes back to W A S D')
+  say((await habit.textContent())!.includes('Stonehead'), 'with all keys')
+  say((await wheel()) === 'true, ', 'and with the wheel', await wheel())
+  await choose('Own')
+  say((await field('Pause').textContent()) === 'O', 'and even then his own are there')
   await page.screenshot({ path: 'work/settings-own-keys.png' })
   await field('Pause').click()
   await page.keyboard.press('Escape')
-  say((await field('Pause').textContent()) === 'U', 'Esc gives up, and the page stays')
+  say((await field('Pause').textContent()) === 'O', 'Esc gives up, and the page stays')
   // B goes from Call To Arms to the hut. The first time with the mouse, then with the keys
   await field('Hut').click()
   await page.keyboard.press('b')
@@ -648,12 +705,12 @@ if (runs('keys')) {
     await page.waitForTimeout(400)
   }
   await close()
-  say((await pauses('u')) && !(await pauses('p')), 'Pause is on U')
+  say((await pauses('o')) && !(await pauses('p')), 'Pause is on O')
   await load(page, 1)
   await pause(page)
   await page.keyboard.press('Escape')
   await page.waitForTimeout(400)
-  say(await pauses('u'), 'Pause is on U after a reload')
+  say(await pauses('o'), 'Pause is on O after a reload')
   await pause(page)
   await openOptions(page, false)
   await press(page, '.pop-tabs button', 'Controls', false)
@@ -661,7 +718,7 @@ if (runs('keys')) {
   say((await field('Pause').textContent()) === 'P', 'Reset gives it back')
   say((await field('Call to arms').textContent()) === 'B', 'and what had none')
   await close()
-  say((await pauses('p')) && !(await pauses('u')), 'Pause is on P')
+  say((await pauses('p')) && !(await pauses('o')), 'Pause is on P')
   await page.context().close()
 }
 

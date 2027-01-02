@@ -23,8 +23,10 @@ const placeOf = ({ clientX, clientY }: MouseEvent): [x: number, y: number] => [
   Math.round(clientY),
 ]
 
-/** Not on the picture, but on a button or a window of the page. */
-const isOnPage = ({ target }: Event) => target instanceof Element && target.nodeName !== 'CANVAS'
+/** The picture, and the black bars beside it. */
+const GAME = ['CANVAS', 'BODY', 'HTML']
+/** Not on them, but on a button or a window of the page. */
+const isOnPage = ({ target }: Event) => target instanceof Element && !GAME.includes(target.nodeName)
 
 /** From now on. The result ends it. */
 export function notePresses(game: Game, log: MatchLog): () => void {
@@ -64,7 +66,7 @@ export function notePresses(game: Game, log: MatchLog): () => void {
       return
     }
     // It opens the chat, but only after the next tick, and in a menu not at all. He types on all the same
-    if (code === 'KeyM' || letter === 'm') typed = now
+    if (['KeyM', 'KeyK'].includes(code) || letter === 'm' || letter === 'k') typed = now
     // The game has a line to type into, too
     if (globals.typed_text || globals.pointer_tool === TYPES || isMenuOpen(game)) return
     log.pressed(code, { ms: 0, ...situation() })

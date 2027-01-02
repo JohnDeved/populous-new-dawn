@@ -24,6 +24,8 @@ In these places the original uses memory it never set, so its result is chance, 
 
 **Improved gameplay** is a choice of the player (`SessionFlag2::improved`, a bit that the original never reads). What repairs a bug that a game can reach asks for it, so without it ours does the same as the original, also where that stops. The judge plays without it. It also makes orders happen at once, but that is no change here: `app/controls/at-once.ts` calls the same functions earlier.
 
+**A crowd** (`SessionFlag2::crowd`, another bit that the original never reads) is room for thousands of people: 24,575 objects in place of 1,999. `game.crowd` in the bridge sets it before a mission starts, and the judge plays without it. The objects from number 2000 on lie behind the memory of the original, and so does `object_by_id`, which is longer: `MOVED` in `wasm.py`. Everything that looks a number up there finds them. Only `clear_effect_cell`, an effect that no game makes by itself, counts from the first object instead, so it must not be used in a crowd. When an object asks for an order in its step, such as somebody who wants to fight or to rest, it does not take one of the 800 orders but one of 6,552 more. They have the numbers from 24,505 on, because there `ghost0_mem` lies behind the others, a table for what the original draws and nobody uses here. So whoever finds an order by its number finds these too. Whoever goes through all orders uses `each_order`. The 160 short-lived objects and the 400 routes stay as many as they are.
+
 | Function | The original |
 | --- | --- |
 | `step_guard_orders` | A guard who joins with an old place number gets a goal from beyond the table of places |
@@ -43,6 +45,20 @@ Here ours does something else on purpose:
 
 | Function | Ours |
 | --- | --- |
+| `remove_person_order` | Who is sent from tree to tree keeps his wood in the original, and works at the second tree for nothing, because he can carry no more. With improved gameplay he puts it down before he goes on, as in version 1.5 |
+| `visit_follower` | While only people nearby count, a right click on the portrait of the Shaman does nothing in the original when she is far away, until it has shown her once since the mission began or she came back to life. Other functions say that she always counts. With improved gameplay the camera goes to her |
+| `main_loop_inner` | All objects draw from one row of random numbers. In a match ours gives each object numbers of its own in each turn. Or an order that comes late would change what all people do after it, and each of them would jump on the screen of somebody far away |
+| `rebuild_object_lists`, `clear_objects_and_cells`, `create_object` | With a crowd they also give out the objects behind those of the original |
+| `main_loop_inner` | The same. With a crowd the page plays it in parts instead, by `begin_turn` and `go_on_with_turn`, which are ours. Only what happens between two parts, such as a click, can change the turn |
+| `allocate_person_order` | With a crowd people who ask for themselves get one of the orders behind those of the original, and none when nearly all of these are in use. So the 800 are there for the player |
+| `cancel_invalid_orders`, `set_dismantling`, `step_guard_orders` | With a crowd they also go through those orders |
+| `start_combat_response`, `start_firewarrior_response` | With a crowd who sees enemies from the same cell, as far as others and as ready as they are, gets the order that they have. It says only where and how far to attack, so nobody can tell the difference, and there are not enough for thousands |
+| `select_combat_target`, `select_firewarrior_target` | With a crowd they look from the middle of a square area outward and stop after 20 targets. All who attack by themselves have such an area. The original looks row by row and takes up to 64 |
+| `find_resting_slot` | With a crowd it remembers which cells were full, and goes past them for the rest of the turn |
+| `reusable_person_route` | With a crowd it looks at no more than the 100 newest routes |
+| `plan_person_destination` | With a crowd no more than about 40 people of a tribe who go after an enemy by themselves get a new route in a turn. The others go straight on, and ask again |
+| `find_idle_work` | With a crowd each has up to 63 turns more patience, by his number. Thousands who come to rest in the same turn would else look for work in the same turn again and again, each through all objects |
+| `insert_by_distance` | With a crowd it ends at the 100th place of the list. The original writes behind it from the 102nd person on whom it puts in. Up to 200 people that is a small piece of memory, with thousands a large one |
 | `list_saves`, `delete_picked_game` | The list to load also has the automatic saves and the quick saves of other tabs. If there are some, empty places are left out, so a row is not the number of a place |
 | `step_star_map` | A click counts where the pointer has only just come. The original finds the button under it after the click |
 | `menu_key` | A button can be grey, too, and the cursor keys go past it. The original knows only grey choices |

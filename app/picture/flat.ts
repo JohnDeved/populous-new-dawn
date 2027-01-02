@@ -59,6 +59,8 @@ export function rgb({ pixels }: Colours, number: number): number {
  */
 export class Flat {
   count = 0
+  /** The card does not have it yet. */
+  private isNew = true
   /** What is added from now on shows only so much. */
   fade = 1
   data = new Float32Array(256 * STRIDE)
@@ -71,6 +73,7 @@ export class Flat {
   private readonly from = uniform(new Vector2())
   private readonly to = uniform(new Vector2())
   private readonly turned = uniform(new Vector2(1, 0))
+  private readonly enlarged = uniform(new Vector2(1, 1))
   /** Nothing shows left of, above, right of and below this. */
   private readonly window = uniform(new Vector4(-1e6, -1e6, 1e6, 1e6))
   private instances?: InstancedInterleavedBuffer
@@ -87,25 +90,29 @@ export class Flat {
 
   /**
    * Show the list in a window. In the list its rectangle starts at 0, 0 and has this width and
-   * height. It is turned clockwise around the middle, and enlarged.
+   * height. It is turned clockwise around the middle, and enlarged. `right` and `down`: so far from the middle of
+   * the rectangle lies what is shown in the middle of the window.
    */
   turn(
     place: { x: number; y: number; width: number; height: number },
     [width, height]: readonly [number, number],
     angle: number,
-    size: number
+    size: number,
+    right = 0,
+    down = 0
   ) {
     const { x, y } = place
-    this.from.value.set(width / 2, height / 2)
+    this.from.value.set(width / 2 + right, height / 2 + down)
     this.to.value.set(x + place.width / 2, y + place.height / 2)
-    this.turned.value
-      .set(Math.cos(angle), Math.sin(angle))
-      .multiplyScalar((size * place.width) / width)
+    this.turned.value.set(Math.cos(angle), Math.sin(angle))
+    // First turned and then stretched, as the land below
+    this.enlarged.value.set((size * place.width) / width, (size * place.height) / height)
     this.window.value.set(x, y, x + place.width, y + place.height)
   }
 
   clear(): void {
     this.count = 0
+    this.isNew = true
   }
 
   /** Any shape with four corners, in their order around it. */
@@ -200,6 +207,7 @@ export class Flat {
     dy: number
   ): number {
     const at = this.count++ * STRIDE
+    this.isNew = true
     if (at === this.data.length) this.data = twice(this.data)
     const { data } = this
     data[at] = ax
@@ -220,6 +228,8 @@ export class Flat {
     mesh.visible = count > 0
     if (!count) return
     if (this.instances?.array !== data) this.allocate()
+    if (!this.isNew) return
+    this.isNew = false
     const instances = this.instances!
     ;(mesh.geometry as InstancedBufferGeometry).instanceCount = count
     instances.clearUpdateRanges()
@@ -242,7 +252,7 @@ export class Flat {
   }
 
   private createMaterial(): NodeMaterial {
-    const { half, from, to, turned, window, exact } = this
+    const { half, from, to, turned, enlarged, window, exact } = this
     const { store, colours } = this.banks
     const [uv, tint] = [varying(vec2(0)), varying(vec4(0))]
     const [kind, blends, at] = [varying(float(0)), varying(float(0)), varying(vec2(0))]
@@ -270,7 +280,7 @@ export class Flat {
       const way = of(upper.xy, upper.zw, lower.xy, lower.zw).sub(from).toVar()
       const across = way.x.mul(turned.x).sub(way.y.mul(turned.y))
       const down = way.x.mul(turned.y).add(way.y.mul(turned.x))
-      const place = to.add(vec2(across, down)).toVar()
+      const place = to.add(vec2(across, down).mul(enlarged)).toVar()
       // The original's card had pixel centres at whole numbers. A little less, or the edge of a
       // picture goes through the middle of our pixels
       if (exact) place.addAssign(SHIFT)

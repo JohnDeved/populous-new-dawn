@@ -196,7 +196,7 @@ test(
   { skip },
   async t => {
     // After the longer one the picture has to jump, and stands still until the certain game is there
-    for (const hole of [17, 44]) {
+    for (const hole of [17, 74]) {
       const it = await table(t)
       const { game, match, server, turn, wait } = it
       play(it, 20)

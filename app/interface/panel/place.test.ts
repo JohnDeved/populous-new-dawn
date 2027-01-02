@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { cornerOf, enlarged, HEIGHT, pageOf, PANEL, screenOf, WIDTH } from '../../screen.ts'
-import { inPanel, movedBy } from './place.ts'
+import {
+  cornerOf,
+  enlarged,
+  HEIGHT,
+  pageOf,
+  PANEL,
+  panelOf,
+  screenOf,
+  WIDTH,
+} from '../../screen.ts'
+import { besideAt, inPanel, movedBy } from './place.ts'
 
 const NOTCH = { left: 44, top: 0, right: 44, bottom: 21 }
 const ROUND = { left: 0, top: 47, right: 0, bottom: 34 }
@@ -53,6 +62,33 @@ test('each place of the panel is found again, and what fills the rest has no but
         x: 1,
         y: HEIGHT - 2,
       })
+  }
+})
+
+test('a wide panel has the same part of any window as at 640 x 480, with the same buttons', () => {
+  const others = [
+    { width: 1280, height: 720, ratio: 1 },
+    { width: 3440, height: 1440, ratio: 1 },
+    { width: 1024, height: 768, ratio: 1 },
+    { width: 800, height: 1000, ratio: 1 },
+  ]
+  for (const window of [...others, ...WINDOWS]) {
+    const world = screenOf({ ...window, wide: true })
+    const plain = screenOf(window)
+    const large = enlarged(world)
+    const screen = panelOf(large)
+    // All but the panel stays as it is
+    assert.deepEqual([world.scale, world.zoom, world.fold], [plain.scale, plain.zoom, plain.fold])
+    if (!('fingers' in window)) assert.ok(Math.abs(world.panel / world.width - 100 / 640) < 1e-6)
+    assert.ok(world.panel >= plain.panel - 1e-6 && world.panel < world.width * 0.4)
+    for (let y = 0.5; y < HEIGHT; y += 31)
+      for (let x = 0.5; x < PANEL; x += 7) {
+        const at = besideAt(large, x, y)
+        assert.ok(at.x < large.panel)
+        const found = inPanel(screen, at.x / screen.across, at.y)!
+        assert.ok(Math.abs(found.x - x) < 1e-6 && found.y === y)
+      }
+    assert.equal(inPanel(screen, (large.panel + 0.1) / screen.across, 100), undefined)
   }
 })
 

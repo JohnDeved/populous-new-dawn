@@ -5,6 +5,8 @@ A Cloudflare Worker at `match.stonehead.app`, with one Durable Object for each m
 | File | Holds |
 | --- | --- |
 | `server.ts` | The whole server |
+| `records.ts` | What is written down of each match, for the owner |
+| `matches.ts` | Asks these records |
 | `cloudflare.d.ts` | The few parts of Cloudflare's runtime that it uses |
 | `place.ts` | Stand-ins for the network, the storage and the time, for tests |
 | `probe.ts` | Asks the real server, and measures it |
@@ -24,11 +26,15 @@ It opens `wss://match.stonehead.app/match/CODE?id=&name=&version=&time=`.
 - `seat=`, `team=` and `watch=1` say where he would like to be in the waiting room. A page says it when its line comes back, after a reload, and on the way from one match to the next. There `team=` is 0 to 3, the place of the team in the order of the last match.
 - `host=1` comes with `new=1` from who makes the room, or was the host of the last match. The first one who says it gets the room.
 
-Then text, as JSON: `{name}`, `{ready}`, `{seat}`, `{team}`, `{watch}`, `{chat}`, `{trip}`, `{updates}`, `{leave}`, and from the host `{options, places}`, `{kick: number}` and `{start}`. What changes nothing gets no answer and costs no write.
+Then text, as JSON: `{name}`, `{ready}`, `{seat}`, `{team}`, `{watch}`, `{chat}`, `{ally}`, `{beacon}`, `{trip}`, `{updates}`, `{leave}`, and from the host `{options, places}`, `{kick: number}` and `{start}`. What changes nothing gets no answer and costs no write.
 
 - `{ready: choice}` names what the player has seen: the number `choice` of the room, which grows when the options change, or who plays, where or with whom. Then nobody is ready any more. Any other value takes the word back. A page says it only when the map is loaded, because the clock runs from `{start}` on.
 - `{options, places}`: the map has so many places. `{start}` works when all who play are ready, there are two teams, and nobody has another version or is updating.
 - `{chat}` comes to everybody, also from a player who is out. A page should show only the last lines, and let a player mute another.
+- `{ally: text}` comes only to himself and to those who still play in his team, as `{chat, from, team: true}`. Who watches gets none, and who is out neither gets nor gives one: he may see the whole world. It has a word of its own, so that an older server tells nobody instead of everybody.
+- `{beacon: [x, y]}` shows a place of the map to the same people, as `{beacon, from}`, while he plays. It is no order and is not kept. Two at once and then one in 1.5 seconds are shown, and more than that are not.
+- `{minute}` says what the player saw in the last minute, see [Records](#records). It comes with `{health}`.
+- `{health}` says once a minute, and at the end, how well the match runs on this computer and how it ended, see [Records](#records) and [app/match/health.ts](../app/match/health.ts). Nobody else hears of it.
 - `{trip: ms}` is the way to the server and back, as the page has measured it. Everybody sees it at the seat, rounded to 5. A page says it now and then, not with every `pong`: it wakes a room that sleeps. The ways of several players go out together, at most once a second, and are never stored.
 - The host is who has made the room, also while he watches. While he is not there before the match, it is the first player who is. When he comes back he has it again. Somebody who watches never gets it by himself, so a room can be without a host until somebody plays.
 
@@ -47,7 +53,7 @@ Bytes, all numbers little-endian:
 | 4 | u32 number of closed turns |
 | + 20 for each order | u32 turn, u8 seat, and the 15 bytes as they came |
 
-The JSON to a page is the room (`Told` in `server.ts`), `{chat, from}`, `{camera, from}`, `{differs: turn}` when two games are not equal after that turn, or `{refused}` before the line is closed:
+The JSON to a page is the room (`Told` in `server.ts`), `{chat, from}`, `{beacon, from}`, `{camera, from}`, `{differs: turn}` when two games are not equal after that turn, or `{refused}` before the line is closed:
 
 | Refused | Why | What the page does |
 | --- | --- | --- |
@@ -64,7 +70,7 @@ In place of a line a page can also get 403, 429 or 503: a strange address, too m
 
 **Only a closed turn counts.** An order is sent at once and written at the same time. The end of its turn is only told when it is safe. If the object ends suddenly, an order can be lost, but only one that counted for nobody. So a page that loses its line has to forget the orders of open turns before it comes back.
 
-A turn comes every 83 ms. A page that has heard none for some seconds in a match should open a new line, also when the old one looks open.
+A turn comes every 83 ms. A page that has heard none for two to three seconds in a match should open a new line, also when the old one looks open.
 
 **The clock stands** when no player who is still in has a line, or none has been heard for 15 seconds, for example because the net of one house is gone. It goes on when one of them is back, and until then nobody is out. Once only one team is left the match is decided. Then it runs to its end, as long as a player has a line.
 
@@ -132,9 +138,47 @@ The free plan has [100,000 requests, 13,000 GB-s, 100,000 written rows and 5 mil
 - [Pings](https://developers.cloudflare.com/durable-objects/platform/pricing/) are not charged and do not wake the object. For [a place near the players](https://developers.cloudflare.com/durable-objects/reference/data-location/#provide-a-location-hint) and for the count of new lines the docs name no price. A place is a wish, not a promise: `sam`, `afr` and `me` get the nearest place that has objects.
 - An empty room is deleted after an hour. For 30 days Cloudflare [can still restore it](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/#pitr-point-in-time-recovery-api).
 
+## Records
+
+Who plays, and who has played? `records.ts` writes it into a D1 database, `stonehead-records`. Nobody can read it but who has the login of the Cloudflare account.
+
+    node server/matches.ts              what goes on now, and the last matches
+    node server/matches.ts days         how many matches, names and minutes on each day
+    node server/matches.ts errors       which errors there were, and on what
+    node server/matches.ts minutes ID   how each minute was for each player
+    node server/matches.ts replay ID    a match as a file, to play it again. Without ID: the last one
+    node server/matches.ts watch ID     the same, and shows it on the live page
+    node server/matches.ts "SELECT …"   any other question
+
+| Table | Has |
+| --- | --- |
+| `rooms` | When it was made, began, ended and was last seen, `state`, the map, closed turns, how often games were not the same, and the version |
+| `people` | The name, the country that Cloudflare tells, the team (none for who watches), whether he is here, the usual ping and the one that 95 of 100 are not above, how often his line broke, the turn in which he was out, and `how`: `won` or `lost` as his page says it, `gave up` or `gone`. Then how well the game ran there: browser and system, pictures in a usual and in a slow second, how often it fell behind, and errors with the words of the first one |
+| `replays` | All orders of a match, packed, with its map, seed, teams and names, and the sums that the pages have sent. It is written when the match is won or decided, when its clock stops, and when the room goes |
+| `minutes` | For each minute and player what his page saw, in the form of [bridge/match-minute.ts](../bridge/match-minute.ts): the ping, the longest gap in the line in each second, how far the page was ahead, how many people had to be elsewhere after a correction and how far, how long the picture was wrong, turns left out, how long the picture stood and how far it jumped, how often the line was gone, orders that came late, what a turn costs, the slowest second, and the graphics card with the settings of the picture |
+
+- **A replay** is what the match was: each page plays the same game from the same orders. `node tests/original/replay.ts work/match-….json.gz` plays it and says whether it is the same game at each sum. It needs the version that the players had, and `replay` says when that was released. `watch` opens the live page with the match in the address, after the `#`, so it goes to no server. It shows the match as to a spectator, with a pause, other speeds and a slider for the time ([app/match/replay.ts](../app/match/replay.ts)). The box there says whether it is still the game that the players had. If not, the page of this computer can show it with the version of that day: check that out, `pnpm dev`, and `?watch=/work/match-….json.gz`. Players have no button for it yet. An hour of the two players above has 7,200 orders, 144 KB before they are packed. A match that is more than 1.9 MB when packed is not kept. After a restart of the server in the middle of a match all orders are there, but only the sums from after it, or those from before if they were written by then and are more. A match without any order is not kept. If two pages had different games, the sum is that of the page that spoke first, so the replay can be right and the sum wrong.
+- **Somebody says that a match was bad.** First `minutes ID`. The list of matches has the worst of it: `moved`, `stood` and `hole`. What the words mean:
+  - Many people moved and a high `ahead`: he was far away, and the others gave many orders. Holes in the line make it worse.
+  - `wrong` for longer than half a second at once: his computer does not get done with the better guess. Look at what a turn takes.
+  - `ms away`, or `one picture` with many milliseconds: he looked at another window, or his computer stood still. Afterwards the turns run fast for a moment. Once in a match that is nothing, and often it is his computer. Nothing else in that time counts.
+  - The picture stood and then went many turns at once: to him everybody was suddenly elsewhere. A hole in the line of more than three seconds does that, or a line that was gone. With holes up to three seconds and a picture that stood all the same, something is wrong with us.
+  - Orders sent again: they were lost with a line, and the next one took them.
+  - Nothing of all that: it is how things are drawn. Play the match on the page then.
+
+  Then `replay ID` and `node tests/match-seat.ts work/match-ID.json.gz SEAT`. That plays it as this player's page did, over a line like his, and says the same numbers beside those of the records. So one sees whether a change helps. A real line is more uneven than this one, so less happens there than he has seen: compare an old and a new version with it, and not with what he says.
+- **States:** `waits`, `plays`, `over` once one team is left or a page says that it has won, and `left` when all have gone before that, or nobody has started. The server does not know who has won, so it takes the word of the pages. A match that plays is seen once in a minute. If that is longer ago, or its clock stands, nobody plays there.
+- **`turns`** is the turn of the clock. After a restart that is a little further than what was played.
+- **`person`** is made of the number of the room and his `id` (`keyOf`). So he is the same one after a break, and another one in the next room. Nobody can find the `id` from it.
+- **What is never in there:** addresses, the chat, the secret `id` of a player, and the code of a room, because who knows it can come in.
+- **After 30 days it is deleted,** each night by the cron in `wrangler.json`. D1 itself [can bring back](https://developers.cloudflare.com/d1/reference/time-travel/) what was there in the last 7 days. The page says at the name and in the room what we keep (`KEPT` in `app/windows/match/people.ts`). Who changes one of them has to change the others.
+- **A match never waits for it.** If the database does not answer, or its free day is used up, nothing is written and the match goes on.
+- **It costs** one write for the room and two for each person, in a minute. The free plan has [100,000 a day](https://developers.cloudflare.com/d1/platform/pricing/), which is 185 hours of matches between four. To delete them after 30 days costs as many again.
+
 ## Test
 
     node --test server/server.test.ts      the server alone, with stand-ins
+    node --test server/records.test.ts     what is written down, with an SQLite in place of D1
     node server/probe.ts                   the real server, for half a minute
 
 ## Deploy
@@ -145,4 +189,4 @@ A page goes out with each merge, and the server only by hand. So each has to get
     npx wrangler@4.177.0 deploy --dry-run  only checks
     npx wrangler@4.177.0 deploy
 
-It needs `wrangler login` once. Matches that run should keep the old code until they end, for a day at most. That is best effort at Cloudflare: an object can start again earlier, with the new code. So the new code has to read what the old one has stored, or a deploy waits until an hour after the last match. After such a start the match jumps 3 to 13 seconds ahead. Wait a minute before you probe the new one. The logs of the Worker stay off in `wrangler.json`: the address of a line holds the secret `id`.
+It needs `wrangler login` once. The first deploy has made the database. Later ones find it by its name. The first room makes the tables. What `probe.ts` and other tests play on the real server is in the records too. Matches that run should keep the old code until they end, for a day at most. That is best effort at Cloudflare: an object can start again earlier, with the new code. So the new code has to read what the old one has stored, or a deploy waits until an hour after the last match. After such a start the match jumps 3 to 13 seconds ahead. Wait a minute before you probe the new one. The logs of the Worker stay off in `wrangler.json`: the address of a line holds the secret `id`.

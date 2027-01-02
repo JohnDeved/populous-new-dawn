@@ -30,6 +30,14 @@ extern "C" {
   void note_attacker_tribe(Object *person, i8 attacker);
   /** Where he rests when he has nothing to do: the middle of this cell. */
   void set_person_anchor(Object *person, const MapPoint *point);
+  /** Who has had nothing to do for long looks for some work near him. */
+  void find_idle_work(Object *person);
+  /** Where a convert walks to. False if he is near enough to his tribe. */
+  bool find_home_for_convert(Object *person, MapPoint *home);
+  /** Whether people may rest in a cell: open land without a boat. */
+  u8 resting_cell_available(const Cell *cell);
+  /** Finds him a free place near his anchor, and keeps it for him. False if there is none. */
+  u8 find_resting_slot(Object *person);
   void set_person_animation(Object *person, i16 number);
   /** The animation that fits his state, speed and load. */
   void refresh_person_animation(Object *person);
@@ -41,6 +49,9 @@ extern "C" {
   u32 copied_tribe(const Object *spy);
   void drop_spy_disguise(Object *spy);
   void draw_walk_speed(Object *person);
+  void leave_marching_formation(Object *person);
+  /** Whether he is on his way to somebody whom he has chosen to attack. That one counts him. */
+  u32 has_attack_reservation(const Object *person);
   /** Draw a speed and show the animation of walking. */
   void start_walking(Object *person);
   void stop_person_movement(Object *person);
@@ -50,6 +61,19 @@ extern "C" {
   /** What stops a vehicle on the way to a place, or none. */
   u8 balloon_step_blocked(const Object *balloon, const Position *place);
   i8 boat_step_blocked(const Object *boat, const Position *place);
+}
+
+#ifdef __wasm__
+/** Ours: each mission counts its turns from 0 again. */
+void forget_full_cells();
+#endif
+
+/** What draw_walk_speed does, for where the original does not call it. */
+inline void draw_speed(Object &person) {
+  const i32 lowest = movement_of(person).speed;
+  const u32 range = lowest >> 2;
+  person.speed = lowest + next_random(game_state.random) % (range ? range : 1);
+  if (person.has(Flag3::bloodlust)) person.speed *= 2;
 }
 
 /** enter_state for a person: he remembers the state he had. */

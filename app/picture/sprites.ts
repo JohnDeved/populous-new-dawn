@@ -1,22 +1,21 @@
-import type { Game } from '../../bridge/game.ts'
-import type { Camera, Moment, Part } from '../parts.ts'
-import { type Banks, EFFECTS, offsets, PEOPLE } from './banks.ts'
-import { LAYER } from './finished.ts'
+import { isBeacon } from '../../bridge/beacon.ts'
+import { type Game, offsets } from '../../bridge/game.ts'
+import type { Moment, Part } from '../parts.ts'
+import { type Banks, EFFECTS, PEOPLE } from './banks.ts'
+import { GHOST, LAYER } from './finished.ts'
 import { LAMP, shineOf } from './hd/effects.ts'
 import { HEAVY, HEAVY_CARD, LIGHT_CARD, plumeCode, plumeOf, PUFF } from './hd/plumes.ts'
 import { TORNADO, EFFECT, PERSON, type Things } from './objects.ts'
+import { headingOf, Plain } from './plain.ts'
 import { Size } from './size.ts'
-import { AS_IT_IS, DARK, LIES, SHINES, SOUL, type Sorted, STANDS } from './sorted.ts'
+import { AS_IT_IS, DARK, FOOT, LIES, SHINES, SOUL, type Sorted, STANDS } from './sorted.ts'
 import type { Stage } from './stage.ts'
 import { beforeMarks } from './planet.ts'
-import { bucketOf, STEP, type View } from './view.ts'
+import { BIAS, bucketOf, STEP, type View } from './view.ts'
+import type { Walkers } from './walkers.ts'
 
-/** Depth of a sprite's anchor becomes a bucket with this. It stands before its own ground. */
-const BIAS = -300
 /** The same for the sprites of columns. */
 const TORNADO_BIAS = -128
-/** Opacity of shadows and ghosts. */
-export const GHOST = 85 / 255
 /** In 2D-HD a soul that rises is seen better: its picture has more light and air around it. */
 const CLEARER = 0.62
 /** `sprite` that means: nothing. */
@@ -29,12 +28,12 @@ const [NORMAL, NEVER] = [-16, 16]
 const [OWN_WIDTH, OWN_HEIGHT] = [0x68, 0x6a]
 /** Turns that smoke has left. A puff has so many. */
 const [LEFT, PUFF_TURNS] = [0x6c, 16]
-const [SHAMAN, ANGLE_OF_VIEW] = [7, 0x380]
+const SHAMAN = 7
 
 /** `object.render_flags` */
 const [TRAIL, SEE_THROUGH, IN_FLIGHT] = [0x40, 0x4000, 0xa000]
 /** `object.flags3` */
-const [OWN_BIAS, SHIMMER, SHIELD, BLOODLUST] = [0x400, 0x1000, 0x8000, 0x80000]
+const [OWN_BIAS, WEAK, SHIELD, BLOODLUST] = [0x400, 0x1000, 0x8000, 0x80000]
 /** `object.flags4` */
 const [DISGUISED, GONE, HYPNOTISED, UNSEEN] = [0x20, 0x800, 0x4000, 0x400000]
 /** `render_state_flags`: the key that shows how hurt people are. */
@@ -42,14 +41,12 @@ const LIVES = 8
 /** Element bits. */
 const [MIRRORED, SHADOW] = [1, 4]
 /** Pictures over people. */
-const [ARROW, BLOODLUST_LIGHT, SHIMMER_LIGHT, HYPNOTISE_LIGHT] = [53, 1478, 1489, 1553]
+const [ARROW, BLOODLUST_LIGHT, WEAK_LIGHT, HYPNOTISE_LIGHT] = [53, 1478, 1489, 1553]
 
 /** `object.model` of the dust around what sinks into the ground. */
 const GROUND_DUST = 0x33
 /** `object.class` of what flies toward an enemy: a shot, a ball of fire. */
 const SHOT = 8
-/** The dark spot under the feet: its size and height compared with the person's width. */
-const SPOT = { width: 0.95, height: 0.42, opacity: 0.9 }
 
 /** Group numbers: their middle, their height, and how far apart they stand. */
 const DIGIT = { middle: 4, height: 15, next: 11 }
@@ -57,7 +54,7 @@ const DIGIT = { middle: 4, height: 15, next: 11 }
 /** What is needed to list the sprites, without a graphics card. */
 export type Painted = Pick<
   Stage,
-  'game' | 'banks' | 'view' | 'exact' | 'looks' | 'things' | 'sorted' | 'hd'
+  'game' | 'banks' | 'view' | 'exact' | 'looks' | 'things' | 'sorted' | 'walkers' | 'hd'
 >
 
 /** People and effects, as entries of the sorted list. */
@@ -74,11 +71,34 @@ export class Sprites {
   private readonly at
   private readonly type
   private readonly size: Size
+  private readonly plain: Plain
+  /** He was drawn as one picture, and all of people like him have their places here. */
+  private outfit: Uint16Array | undefined
   /** Of the sprite that is being drawn. */
   private bucket = 0
   /** Where it stands on the screen. In an array, because fractions in fields are garbage. */
   private readonly place = new Float64Array(2)
-  private camera!: Camera
+  /** Of the game, for all of this picture: asking for each person takes longer than all else about him. */
+  private me = 0
+  private clock = 0
+  private showsLives = false
+  /** So dark is the spot under everybody's feet. In a crowd there is none. */
+  private spotted = 1
+  private moment!: Moment
+  /** The angle of the camera, in whole numbers as the original takes it. */
+  private facing = 0
+  /** See `beforeMarks`. */
+  private share = 1
+  /** For this `Things.moves` and this angle the walkers were listed. */
+  private listed = -1
+  /** And they have the pictures of this `Things.version`. */
+  private dressed = -1
+  private faced = 0
+  /** And for a picture that shows so much of the world: scale, distance and slope of the camera, size of the screen. */
+  private readonly shown = new Float64Array(5)
+  /** In a crowd: who is no walker, by his number in `Things`, and how many that are. */
+  private other = new Uint16Array()
+  private others = 0
   /** The number of the thing in `Things`. */
   private number = 0
   /** The numbers are writing, so they do not get smaller with the world. */
@@ -96,48 +116,229 @@ export class Sprites {
     this.at = { ...offsets(game, 'object'), ...offsets(game, 'person') }
     this.type = offsets(game, 'draw_type')
     this.size = new Size(stage)
+    this.plain = new Plain(game, banks)
   }
 
   draw(moment: Moment): void {
-    const { things, view, game, at, size } = this
-    const { camera, screen, turnPart } = moment
-    const { data, bytes } = game.engine
-    this.camera = camera
+    const { things, size, plain, sorted, stage } = this
+    const { walkers } = stage
+    const { camera, screen } = moment
+    this.moment = moment
     this.written = screen.seen
     size.look(moment)
-    const share = beforeMarks(this.stage)
+    const share = (this.share = beforeMarks(stage))
+    if (walkers) walkers.isSeen = false
     if (!share) return
+    plain.begin(things, sorted)
+    const facing = (this.facing = Math.floor(camera.angle))
+    const { player_tribe, frame_counter, render_state_flags } = this.game.globals
+    this.me = player_tribe
+    this.clock = frame_counter
+    this.showsLives = (render_state_flags & LIVES) !== 0
+    this.spotted = FOOT.opacity * (1 - things.crowd)
+    // In a crowd the card places those who are only their picture, and here are all others
+    const isCrowd = things.crowd === 1 && sorted.finished && !this.showsLives
+    if (!walkers?.isReady || !isCrowd) {
+      this.listed = -1
+      for (let i = 0; i < things.count; i++) this.one(i)
+      return
+    }
+    if (this.hasNewView(moment) || !this.keepsList(walkers, facing)) this.list(walkers, facing)
+    const { width, height, scale } = screen
+    const { texel, near, scaled } = size
+    const { turnPart } = moment
+    walkers.show({ turnPart, share, texel, near, scaled, width, height, scale })
+    things.owe(this.frames)
+    for (let i = 0; i < this.others; i++) this.one(this.other[i]!)
+  }
+
+  /** Whether it shows more or less of the world than the last picture, for example with the zoom. Notes it for the next. */
+  private hasNewView({ camera, screen }: Moment): boolean {
+    const { shown } = this
+    const { scale, pitch, back = 0 } = camera
+    const { width, height } = screen
+    const isSame =
+      shown[0] === scale &&
+      shown[1] === back &&
+      shown[2] === pitch &&
+      shown[3] === width &&
+      shown[4] === height
+    shown[0] = scale
+    shown[1] = back
+    shown[2] = pitch
+    shown[3] = width
+    shown[4] = height
+    return !isSame
+  }
+
+  /**
+   * Keeps the list of walkers if it is still right, and gives them their new pictures. False if it has to be made anew:
+   * somebody has moved on, or is more than his picture now, for example selected.
+   */
+  private keepsList(walkers: Walkers, facing: number): boolean {
+    const { things, plain, sorted } = this
+    const { thing, count } = walkers
+    if (things.moves !== this.listed || facing !== this.faced) return false
+    for (let one = 0; one < count; one++) {
+      const i = thing[one]!
+      // For a moment he is still seen as he was
+      if (things.kind[i] !== PERSON) continue
+      const id = things.id[i]!
+      if (!plain.goesOn(id, things.address[i]!, facing)) return false
+      // Nobody has painted this step yet. If that has to wait too, he keeps the last one for a moment
+      if (!plain.isCurrent(id)) this.learn(i, facing)
+    }
+    if (things.version !== this.dressed) walkers.dress(things, plain, sorted)
+    this.dressed = things.version
+    return true
+  }
+
+  private list(walkers: Walkers, facing: number): void {
+    const { things, plain, sorted, view } = this
+    this.listed = things.moves
+    this.dressed = things.version
+    this.faced = facing
+    if (this.other.length < things.count) this.other = new Uint16Array(things.id.length)
+    this.others = 0
+    walkers.begin()
     for (let i = 0; i < things.count; i++) {
       const kind = things.kind[i]!
-      if (kind !== EFFECT && kind !== PERSON && kind !== TORNADO) continue
+      if (kind === EFFECT || kind === TORNADO) this.other[this.others++] = i
+      if (kind !== PERSON) continue
+      const id = things.id[i]!
       const address = things.address[i]!
-      if (kind === EFFECT && data.getUint16(address + at.sprite, true) === NOTHING) continue
-      things.locate(things.id[i]!, turnPart, this.exact)
-      if (kind === EFFECT && bytes[address + at.model] === GROUND_DUST) {
-        if (this.stage.hd?.digs.hides(things.shownX, things.shownY)) continue
-      }
-      const support = kind === TORNADO ? 0 : data.getInt16(address + at.support_height, true)
-      const height = things.shownHeight + support
-      if (!view.locate(things.shownX, things.shownY, height)) continue
-      const { found } = view
-      const own = data.getUint32(address + at.flags3, true) & OWN_BIAS
-      let bias = own ? data.getInt8(address + at.morph) * 16 : BIAS
-      if (kind === TORNADO) bias = TORNADO_BIAS
-      this.bucket = bucketOf(found.depth, bias)
-      size.stand(this.bucket)
-      // Standing on a place above the picture or far beside it
-      const { room } = size
-      if (found.y < 0 || found.y > screen.height + room) continue
-      if (found.x < screen.panel - room || found.x > screen.width + room) continue
-      this.place[0] = size.place(found.x, screen.panel)
-      this.place[1] = size.place(found.y, 0)
-      this.sorted.begin(this.bucket, things.cell[i]!, STEP.sprite, i)
-      this.sorted.share = share
-      this.sorted.light(kind === PERSON ? STANDS : LIES, things.shownX, things.shownY, height)
-      this.number = i
-      if (kind === PERSON) this.person(address, things.type[i]!)
-      else this.effect(address, things.type[i]!, kind === TORNADO)
+      // Who is far beside the picture or above it does not come into it before the next list
+      things.locate(id, this.moment.turnPart, false)
+      const height = things.shownHeight + this.supportOf(address)
+      if (!view.locate(things.shownX, things.shownY, height) || !this.stands(BIAS, true)) continue
+      if (plain.has(id, address, facing) || this.learn(i, facing)) walkers.add(i, this.bucket)
+      else this.other[this.others++] = i
     }
+    walkers.finish(things, this.supportOf)
+    walkers.dress(things, plain, sorted)
+  }
+
+  /** Makes somebody known who is only his picture, and paints that if nobody has yet. */
+  private learn(i: number, facing: number): boolean {
+    const { things, plain, at, game, sorted, worn } = this
+    const { bytes, data } = game.engine
+    const address = things.address[i]!
+    const id = things.id[i]!
+    if (!plain.isPlain(address) || this.isLarge(address)) return false
+    const type = things.type[i]!
+    const clothes = bytes[type + this.type.person_type_1]!
+    const variant = bytes[type + this.type.person_type_2]!
+    const tribe = data.getInt8(address + at.tribe)
+    const flies = Number(plain.flies(address))
+    const known = sorted.finished!.whole(outfitOf(clothes, variant, tribe, flies))
+    if (plain.keep(id, address, facing, known)) return true
+    const { frame } = plain
+    this.dress(frame, flies, tribe, clothes, variant)
+    if (sorted.finished!.person(known, frame, worn, this.wears) < 0) return false
+    return plain.keep(id, address, facing, known)
+  }
+
+  /** A Shaman, or what is left of her. */
+  private isLarge(address: number): boolean {
+    const { at } = this
+    const { bytes } = this.game.engine
+    return bytes[address + (bytes[address + at.class] === 1 ? at.model : at.link)] === SHAMAN
+  }
+
+  private readonly supportOf = (address: number): number =>
+    this.game.engine.data.getInt16(address + this.at.support_height, true)
+
+  /** The frames of all walkers, if somebody asks for them. */
+  private readonly frames = (): void => {
+    const { view, size, things, plain, stage } = this
+    const { thing, count } = stage.walkers!
+    for (let one = 0; one < count; one++) {
+      const found = stage.walkers!.locate(one, view)
+      if (!found || !this.stands(BIAS)) continue
+      const i = thing[one]!
+      const id = things.id[i]!
+      const across = size.of(plain.width[id]!)
+      const up = size.of(plain.height[id]!)
+      const [x, y] = [this.place[0]!, this.place[1]!]
+      things.painted(i, x - size.cut(across / 2), y - up, across, up, this.bucket, size.share)
+    }
+  }
+
+  /**
+   * What the view has found last stands there on the screen. False if it is far beside the picture, or above it, where
+   * `above` leaves as much room.
+   */
+  private stands(bias: number, above = false): boolean {
+    const { size } = this
+    const { found } = this.view
+    const { screen } = this.moment
+    this.bucket = bucketOf(found.depth, bias)
+    size.stand(this.bucket)
+    const { room } = size
+    if (found.y < (above ? -room : 0) || found.y > screen.height + room) return false
+    if (found.x < screen.panel - room || found.x > screen.width + room) return false
+    this.place[0] = size.place(found.x, screen.panel)
+    this.place[1] = size.place(found.y, 0)
+    return true
+  }
+
+  /** Lists a person or effect. */
+  private one(i: number): void {
+    const { things, view, game, at, sorted, plain, share } = this
+    const { data, bytes } = game.engine
+    const kind = things.kind[i]!
+    if (kind !== EFFECT && kind !== PERSON && kind !== TORNADO) return
+    const address = things.address[i]!
+    if (kind === EFFECT && data.getUint16(address + at.sprite, true) === NOTHING) return
+    things.locate(things.id[i]!, this.moment.turnPart, this.exact)
+    if (kind === EFFECT && bytes[address + at.model] === GROUND_DUST) {
+      if (this.stage.hd?.digs.hides(things.shownX, things.shownY)) return
+    }
+    const support = kind === TORNADO ? 0 : this.supportOf(address)
+    const height = things.shownHeight + support
+    if (!view.locate(things.shownX, things.shownY, height)) return
+    const own = data.getUint32(address + at.flags3, true) & OWN_BIAS
+    let bias = own ? data.getInt8(address + at.morph) * 16 : BIAS
+    if (kind === TORNADO) bias = TORNADO_BIAS
+    if (!this.stands(bias)) return
+    if (kind === PERSON && !this.showsLives && plain.has(things.id[i]!, address, this.facing))
+      return this.again(i, height)
+    sorted.begin(this.bucket, things.cell[i]!, STEP.sprite, i)
+    sorted.share = share
+    sorted.light(kind === PERSON ? STANDS : LIES, things.shownX, things.shownY, height)
+    this.number = i
+    if (kind === PERSON) this.person(address, things.type[i]!)
+    else this.effect(address, things.type[i]!, kind === TORNADO)
+  }
+
+  /** A person who is only his picture, as he was drawn before, at his new place. */
+  private again(i: number, height: number): void {
+    const { plain, place, size, sorted, things } = this
+    const { stood } = sorted
+    const { x, y, width, height: high } = sorted.finished!
+    const id = things.id[i]!
+    const number = plain.place[id]!
+    const isMirrored = plain.mirrored[id] === 1
+    const wide = width[number]!
+    const foot = place[0]!
+    const ground = place[1]!
+    stood[0] = things.shownX
+    stood[1] = things.shownY
+    stood[2] = height
+    stood[3] = foot + size.of(isMirrored ? -(x[number]! + wide) : x[number]!)
+    stood[4] = ground + size.of(y[number]!)
+    stood[5] = size.of(wide)
+    stood[6] = size.of(high[number]!)
+    const across = size.of(plain.width[id]!)
+    stood[9] = across * FOOT.width
+    stood[10] = across * FOOT.height
+    stood[7] = foot - stood[9]! / 2
+    stood[8] = ground - stood[10]! * FOOT.above
+    stood[11] = this.share
+    stood[12] = plain.flies(things.address[i]!) ? 0 : this.spotted
+    sorted.person(this.bucket, things.cell[i]!, i, number, isMirrored)
+    const up = size.of(plain.height[id]!)
+    things.painted(i, foot - size.cut(across / 2), ground - up, across, up, this.bucket, size.share)
   }
 
   private effect(address: number, type: number, column: boolean): void {
@@ -174,7 +375,7 @@ export class Sprites {
   private plume(address: number, sprite: number, column: boolean): boolean {
     const kind = plumeOf(sprite)
     if (kind < 0) return false
-    const { sorted, place, size } = this
+    const { sorted, place, size, at } = this
     const { data } = this.game.engine
     // Its last turns, and how large it is
     const left = data.getInt16(address + LEFT, true)
@@ -182,9 +383,16 @@ export class Sprites {
     const [wide, high] = kind === HEAVY ? HEAVY_CARD : LIGHT_CARD
     const width = size.of(wide) * full
     const height = size.of(high) * full
+    const object = this.game.engine.bytes
+    const isShown = isBeacon(
+      object[address + at.class]!,
+      object[address + at.model]!,
+      object[address + at.substate]!
+    )
+    const colour = isShown ? (object[address + at.tribe]! + 1) / 255 : 0
     const code = plumeCode(
       kind,
-      kind === PUFF ? 1 - left / PUFF_TURNS : 0,
+      kind === PUFF ? 1 - left / PUFF_TURNS : colour,
       this.things.id[this.number]!
     )
     sorted.plume(place[0]! - width / 2, place[1]! - height, width, height, wide, high, code)
@@ -206,7 +414,7 @@ export class Sprites {
   }
 
   private person(address: number, type: number): void {
-    const { at, banks, game, size } = this
+    const { at, banks, game, size, me, clock, showsLives, facing } = this
     const { data, bytes } = game.engine
     const { animations } = banks
     const flags3 = data.getUint32(address + at.flags3, true)
@@ -218,11 +426,10 @@ export class Sprites {
       animation = 0x60
       step = 0
     }
-    const heading = Math.floor(this.camera.angle) - data.getUint16(address + at.angle, true)
-    animation += ((heading - ANGLE_OF_VIEW) & 0x700) >> 8
+    const angle = data.getUint16(address + at.angle, true)
+    animation += headingOf(facing, angle)
 
     const own = data.getInt8(address + at.tribe)
-    const me = game.globals.player_tribe
     let tribe = own
     if (flags4 & DISGUISED) {
       // A new disguise flickers
@@ -244,8 +451,8 @@ export class Sprites {
 
     const frame = animations.frames[animations.start[animation]! + step]!
     const height = size.of(animations.height[frame]!)
-    if (game.globals.render_state_flags & LIVES && group === 1 && own === me) {
-      if (!(flags3 & SHIMMER || flags4 & GONE)) this.life(address, height)
+    if (showsLives && group === 1 && own === me) {
+      if (!(flags3 & WEAK || flags4 & GONE)) this.life(address, height)
     }
     this.isSoul = this.sorted.lit && group === 10 && (flags & SEE_THROUGH) !== 0
     if (this.sorted.lit) this.spot(size.of(animations.width[frame]!), flags)
@@ -256,10 +463,11 @@ export class Sprites {
     const x = this.place[0]!
     const y = this.place[1]!
     this.painted(x - size.cut(width / 2), y - height, width, height)
-    const clock = game.globals.frame_counter
     // From here on lights and marks
     this.sorted.kind = SHINES + 1.6
-    if (flags3 & SHIMMER) this.light(SHIMMER_LIGHT + (clock % 10), (height * 40) / 36, 0)
+    // In a crowd there are too many of them
+    if (flags3 & WEAK && this.things.crowd < 1)
+      this.light(WEAK_LIGHT + (clock % 10), (height * 40) / 36, 0)
     if (flags3 & SHIELD && !this.blinks(address, at.shield_time)) {
       this.shield(data.getUint16(address + at.id, true) + clock, height, tribe)
     }
@@ -270,6 +478,8 @@ export class Sprites {
       this.light(HYPNOTISE_LIGHT + (clock % 11), (height * 40) / 32, 0)
     }
     this.sorted.kind = AS_IT_IS
+    if (this.outfit && coloured && group === 1 && !showsLives)
+      this.plain.keep(this.things.id[this.number]!, address, facing, this.outfit)
     const shown = flags4 & DISGUISED ? own : tribe
     if (shown === me && group === 1 && bytes[address + at.selection_flags]! & 0x80) {
       this.light(ARROW, this.overArrow(height), undefined, true)
@@ -284,10 +494,11 @@ export class Sprites {
     const { place, sorted } = this
     // A soul that rises casts nothing, and who flies has no ground under him
     if (flags & SEE_THROUGH) sorted.kind = this.isSoul ? SOUL : LIES
-    if (flags & (SEE_THROUGH | IN_FLIGHT)) return
-    const [width, height] = [wide * SPOT.width, wide * SPOT.height]
+    if (flags & (SEE_THROUGH | IN_FLIGHT) || !this.spotted) return
+    const [width, height] = [wide * FOOT.width, wide * FOOT.height]
     sorted.kind = DARK
-    sorted.dark(place[0]! - width / 2, place[1]! - height * 0.62, width, height, SPOT.opacity)
+    const left = place[0]! - width / 2
+    sorted.dark(left, place[1]! - height * FOOT.above, width, height, this.spotted)
     sorted.kind = STANDS
   }
 
@@ -336,8 +547,8 @@ export class Sprites {
   private wears = 0
 
   /**
-   * The pictures of a person: body, clothes, tribe's colours. The first is painted first. In 2D-HD they
-   * are one picture, but not if one sees through him.
+   * The pictures of a person: shadow, body, clothes, tribe's colours. The first is painted first. Mostly they are
+   * one picture, but not if one sees through him.
    */
   private layers(
     frame: number,
@@ -346,6 +557,7 @@ export class Sprites {
     tribe: number,
     type: number
   ): void {
+    this.outfit = undefined
     const { place, size, sorted, worn } = this
     const { finished } = sorted
     const { bytes } = this.game.engine
@@ -353,10 +565,11 @@ export class Sprites {
     const variant = bytes[type + this.type.person_type_2]!
     const flies = flags & IN_FLIGHT ? 1 : 0
     const seeThrough = flags & SEE_THROUGH
-    // A number for all that decides which layers he has
-    const outfit = (((variant << 8) | clothes) << 4) | ((tribe + 1) << 1) | flies
-    const known = seeThrough ? undefined : finished?.whole(outfit)
-    if (known?.[frame]) return this.whole(known[frame] - 1, mirrored)
+    const known = seeThrough ? undefined : finished?.whole(outfitOf(clothes, variant, tribe, flies))
+    if (known?.[frame]) {
+      this.outfit = known
+      return this.whole(known[frame] - 1, mirrored)
+    }
     this.dress(frame, flies, tribe, clothes, variant)
     if (known) {
       const number = finished!.person(known, frame, worn, this.wears)
@@ -510,6 +723,10 @@ export class Sprites {
     return bytes[address + time]! < 16 && (bytes[address + this.at.counter]! & 2) !== 0
   }
 }
+
+/** A number for all that decides which layers somebody has. `tribe`: -1 for none. */
+const outfitOf = (clothes: number, variant: number, tribe: number, flies: number): number =>
+  (((variant << 8) | clothes) << 4) | ((tribe + 1) << 1) | flies
 
 /** People, effects and everything half transparent, sorted. */
 export function sprites(stage: Stage): Part {

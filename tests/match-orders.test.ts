@@ -134,13 +134,13 @@ test('an order that never comes back vanishes', { skip }, async t => {
 })
 
 test(
-  'a new line tells again what is not closed, and what it does not tell is gone',
+  'a new line tells again what is not closed, and what it does not tell goes out once more',
   { skip },
   async t => {
     const it = await table(t)
     const { match, order, orders, other, place, plans, server, turn } = it
     play(it, 20)
-    // The other player's comes again, the first own one never does, and the second one later
+    // The other player's comes again, and the own one has never come there
     const theirs = other(match.turn + 3, 1, BUILD, 1, place(1))
     server(match.closed, theirs)
     turn(() => order(BUILD, 1, place()))
@@ -148,12 +148,49 @@ test(
     assert.equal(plans(), 1)
     match.reconnected()
     server(match.closed)
+    assert.deepEqual(orders()[1], orders()[0])
     play(it, 1)
-    assert.equal(plans(), 0)
-    turn(() => order(BUILD, 1, place()))
+    assert.equal(plans(), 1)
+    // It counts later, and only once. Another new line knows it, so it does not go out again
+    server(match.closed, theirs, record(match.turn, 0, orders()[1]!))
+    match.reconnected()
     server(match.closed, theirs, record(match.turn, 0, orders()[1]!))
     play(it, 8)
+    assert.equal(orders().length, 2)
     assert.deepEqual([plans(0), plans(1)], [1, 1])
+  }
+)
+
+test(
+  'orders without a line go out in their order, but not after a long time',
+  { skip },
+  async t => {
+    const it = await table(t)
+    const { braves, match, order, orders, server, turn, wait } = it
+    play(it, 20)
+    const people = braves().map(({ id }) => id)
+    const give = (who: number) => turn(() => order(PICK_MORE, 0, people[who]!))
+    const sent = () => orders().map(packet => people.indexOf(packet[8]! | (packet[9]! << 8)))
+    give(0)
+    match.reconnected()
+    give(1)
+    // The first try for a new line was none
+    match.reconnected()
+    give(2)
+    assert.deepEqual(sent(), [0])
+    server(match.closed)
+    give(3)
+    assert.deepEqual(sent(), [0, 0, 1, 2, 3])
+    for (const [time, later] of [
+      [10_000, 0],
+      [0, GAP + 60],
+    ] as const) {
+      match.reconnected()
+      give(4)
+      wait(time)
+      server(match.closed + later)
+      assert.ok(!sent().includes(4), `${time} ms, ${later} turns`)
+    }
   }
 )
 
@@ -162,28 +199,47 @@ test('without news the game runs on for a while, and stands still', { skip }, as
   const { game, match, server, turn } = it
   play(it, 10)
   const { closed } = match
-  for (let i = 0; i < 40; i++) turn()
-  assert.equal(match.turn, closed + 20)
+  for (let i = 0; i < 60; i++) turn()
+  assert.equal(match.turn, closed + 40)
   assert.ok(match.waits)
   const before = sumOf(game.engine)
   turn()
   assert.equal(sumOf(game.engine), before)
   // All at once, and no picture between the last one and now
-  server(closed + 44)
+  server(closed + 64)
   assert.ok(match.behind > GAP - 5)
   const seen = [match.turn]
   for (let i = 0; i < 20; i++) {
     turn()
     match.work()
-    server(closed + 45 + i)
+    server(closed + 65 + i)
     if (match.turn !== seen.at(-1)) seen.push(match.turn)
   }
   assert.equal(match.behind, 0)
-  assert.ok(seen[1]! > closed + 40, `${seen}`)
+  assert.ok(seen[1]! > closed + 60, `${seen}`)
   assert.ok(
     seen.slice(2).every((one, i) => one === seen[i + 1]! + 1),
     `${seen}`
   )
+})
+
+test('a hole of two seconds in the line stops nobody', { skip }, async t => {
+  const it = await table(t)
+  const { match, other, place, plans, server, turn } = it
+  play(it, 20)
+  const { closed } = match
+  const next = () => {
+    const before = match.turn
+    turn()
+    assert.equal(match.turn, before + 1)
+  }
+  for (let i = 0; i < 25; i++) next()
+  // All at once, and the other one has built meanwhile
+  server(closed + 25, other(closed + 10, 1, BUILD, 1, place(1)))
+  next()
+  next()
+  assert.equal(plans(1), 1)
+  assert.ok(!match.waits)
 })
 
 test('what the others do is told once, also when nobody foresaw it', { skip }, async t => {
@@ -487,7 +543,8 @@ test(
     let real = 0
     const second = () => {
       const from = match.time(real)
-      return match.time((real += 1000)) - from
+      for (let i = 0; i < 9; i++) match.time((real += 100))
+      return Math.round(match.time((real += 100)) - from)
     }
     const ahead = (turns: number) => {
       for (let i = 0; i < 20; i++) {
@@ -502,6 +559,72 @@ test(
     assert.ok(second() > 1000)
   }
 )
+
+test(
+  'after a second in which the page stood the turns run fast, and none is left out',
+  { skip },
+  async t => {
+    const it = await table(t)
+    const { game, match, order, orders, place, plans, server, turn, wait } = it
+    play(it, 30)
+    const calm = match.time(0)
+    const before = match.time(50)
+    assert.ok(before - calm < 60)
+    const from = match.turn
+    wait(1000)
+    server(from + 10)
+    // Of the second itself the picture takes one turn
+    assert.ok(match.time(1050) - before < 100)
+    let given = 0
+    for (let i = 1; i <= 8; i++) {
+      const at = match.time(1050 + 20 * i - 20)
+      turn(() => {
+        if (i !== 3) return
+        order(BUILD, 1, place())
+        given = new DataView(orders()[0]!.buffer).getUint32(0, true)
+      })
+      assert.equal(match.turn, from + i)
+      assert.ok(match.certainTurn <= match.turn)
+      // So many times as fast
+      if (i < 4) assert.ok((match.time(1050 + 20 * i) - at) / 20 > 2)
+    }
+    // It stands once more, while it runs fast
+    assert.ok(match['pace'] > 2)
+    const again = match.time(1210)
+    assert.ok(match.time(2210) - again < 100)
+    // His order comes in time for a turn that is still to come, and not for one that is over
+    assert.ok(given > from + 10, `${given}`)
+    server(given - 1, record(given, 0, orders()[0]!))
+    while (match.turn <= given) turn()
+    assert.equal(plans(), 1)
+    // Of a minute nobody wants to see all
+    wait(60_000)
+    server(match.turn + 720)
+    for (let i = 0; i < 20 && match.behind; i++) {
+      turn()
+      match.work(1000, true)
+    }
+    assert.ok(match.behind < 3 && game.state.turn > 700)
+  }
+)
+
+test('the clock does not run fast while nothing can be made good', { skip }, async t => {
+  const it = await table(t)
+  const { match, server, turn, wait } = it
+  // The files took long. Nobody has seen anything, so the match begins where it is
+  wait(1500)
+  server(15)
+  turn()
+  assert.ok(match.turn >= 15, `${match.turn}`)
+  play(it, 20)
+  // Without news the picture stands, and gets later and later
+  for (let i = 0; i < 90; i++) turn()
+  assert.ok(match.waits && match['pace'] < 1.2, `${match['pace']}`)
+  // A computer that needs a quarter of a second for each picture gets all of the time
+  const from = match.time(0)
+  for (let i = 1; i <= 8; i++) match.time(250 * i)
+  assert.ok(match.time(2000) - from > 1750)
+})
 
 test('a guard post that the player takes away stays away', { skip }, async t => {
   const it = await table(t)
@@ -667,16 +790,19 @@ test(
   'a better guess gets more time after some in vain, but not without a limit',
   { skip },
   async t => {
-    const { match, turn } = await table(t)
+    const { game, match, turn } = await table(t)
     for (let i = 0; i < 25; i++) turn()
-    // Each look at the clock is a millisecond later
+    // Each turn takes a millisecond
     let now = 0
-    t.mock.method(performance, 'now', () => now++)
+    t.mock.method(performance, 'now', () => now)
+    const mod = game.mod('time')
+    t.after(() => mod.remove())
+    mod.hook('main_loop_inner', { before: () => void now++ })
     for (const [vain, turns] of [
-      [0, 2],
-      [2, 8],
-      [9, 11],
-      [30, 20],
+      [0, 3],
+      [2, 9],
+      [9, 12],
+      [30, 25],
     ] as const) {
       match['shown'].wrong = true
       match['redone'] = undefined

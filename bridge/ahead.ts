@@ -8,6 +8,7 @@ import type { Game } from './game.ts'
  */
 export function comesSoon(game: Game, turns: number, comes: () => boolean): boolean {
   const { engine, events, hooks } = game
+  game.finishTurn()
   const before = engine.bytes.slice()
   events.silent = hooks.rest = true
   try {

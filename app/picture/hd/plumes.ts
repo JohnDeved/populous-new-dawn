@@ -3,7 +3,8 @@
 /**
  * Kinds: over a full hut, a puff that comes and goes, that of damaged and burnt houses, dust from
  * broken ground, and a heap of it. A heap has its width in texels for its age, and its height in the low half of its
- * luck. The number of its colour is added to its kind.
+ * luck. The number of its colour is added to its kind. Steady smoke has no age: with one it has the colour of that tribe,
+ * from 1 on.
  */
 export const [STEADY, PUFF, HEAVY, EARTH, MOUND] = [0, 1, 2, 3, 4]
 /** First pictures of the three in the original. */

@@ -35,7 +35,7 @@ const [TICKS, TICK] = [3, 1000 / 12 / 3]
 /** The button comes up so many turns before the push or after it, first never. */
 const CLICKS = [undefined, -3, -2, -1, 0, 1]
 /** So many turns a match goes on without news. */
-const AHEAD = 20
+const AHEAD = 40
 /** The turn in which the cast counts, from the push, and how she lands. */
 const AS_ORIGINAL = ['none, hard', '-2, hard', '-1, hard', '0, soft', '1, soft', 'none, hard']
 /** Far from a push every cast counts one turn earlier. */
@@ -176,7 +176,7 @@ function begun(improved: boolean): Game {
 
 /**
  * On the page of a match, with a server that closes a turn every 83 ms. `wait`: milliseconds to the server, and back.
- * `downFrom`: the line is down for 2.5 seconds when so many turns are closed.
+ * `downFrom`: the line is down for 4.2 seconds when so many turns are closed.
  */
 async function matches(wait: number) {
   const { engine } = await booted(MAP)
@@ -184,7 +184,7 @@ async function matches(wait: number) {
   let [now, closed] = [0, 0]
   const later = (tell: () => void) => lines.push({ at: now + wait, tell })
   return (at?: number, then?: (page: Page) => void, downFrom?: number) => {
-    let down = downFrom === undefined ? 0 : 2500
+    let down = downFrom === undefined ? 0 : 4200
     const game = new Game(readProgram(), { readFile: files.read })
     game.restore([{ address: 0, content: engine.bytes }])
     lines.length = now = closed = 0

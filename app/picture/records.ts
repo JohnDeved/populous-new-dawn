@@ -1,5 +1,5 @@
 /** Where models stand and how they look now, for the shaders and for the processor. */
-import type { Game } from '../../bridge/game.ts'
+import { type Game, offsets } from '../../bridge/game.ts'
 import {
   isBookOpen,
   LAND_SHAPING,
@@ -18,7 +18,6 @@ import {
   GLASS,
   HIDDEN,
   NORMAL,
-  offsets,
   PLAIN,
   SECOND,
   SOFT,
@@ -741,7 +740,11 @@ export class Triangles {
     const stage = data[at + 18]!
     const cell = Math.floor(data[at + 16]! / CELL)
     const cuts = stage < 0 ? 0 : 1 << (stage + 12)
-    for (let triangle = first; triangle < end; triangle++) {
+    // Few faces of a model are soft, and only a building that is not finished shows cuts
+    const some = all || cuts ? undefined : this.softOf(first, end)
+    const count = some ? some.length : end - first
+    for (let i = 0; i < count; i++) {
+      const triangle = some ? some[i]! : first + i
       const t = 16 * triangle
       const bits = triangles[t + 3]! | 0
       const isCut = triangles[t + 11]! & cuts
@@ -763,22 +766,42 @@ export class Triangles {
       const opacity = this.cut ? 1 : bits & GLASS ? PANE : bits & SOFT ? 1 : 0
       // A cut surface shows its whole tile: 0 0, 1 0, 1 1 and in the second half 0 0, 1 1, 0 1
       const second = bits & SECOND ? 1 : 0
-      for (let i = 0; i < 3; i++) {
-        const u = this.cut ? (i === 0 || (second && i === 2) ? 0 : 1) : triangles[t + 4 + 2 * i]!
-        const v = this.cut ? (i === 2 || (second && i === 1) ? 1 : 0) : triangles[t + 5 + 2 * i]!
-        shape.set([screen[2 * i]!, screen[2 * i + 1]!, u, v], 4 * i)
+      for (let k = 0; k < 3; k++) {
+        shape[4 * k] = screen[2 * k]!
+        shape[4 * k + 1] = screen[2 * k + 1]!
+        const u = k === 0 || (second && k === 2) ? 0 : 1
+        const v = k === 2 || (second && k === 1) ? 1 : 0
+        shape[4 * k + 2] = this.cut ? u : triangles[t + 4 + 2 * k]!
+        shape[4 * k + 3] = this.cut ? v : triangles[t + 5 + 2 * k]!
       }
       const deep = deepOf(data[at + 27]!)
-      const count = deep ? this.cutOff(data[at + 2]! + deep) : 3
-      for (let last = 2; last < count; last++) {
+      const sides = deep ? this.cutOff(data[at + 2]! + deep) : 3
+      for (let last = 2; last < sides; last++) {
         const entry = list.triangle(this.tile(bits), light, opacity + DIRTY * this.dirt)
-        ;[0, last - 1, last].forEach((from, i) => {
-          const one = 4 * from
-          list.corner(entry, i, shape[one]!, shape[one + 1]!, shape[one + 2]!, shape[one + 3]!)
-        })
+        list.cornerOf(entry, 0, shape, 0)
+        list.cornerOf(entry, 1, shape, 4 * (last - 1))
+        list.cornerOf(entry, 2, shape, 4 * last)
       }
     }
     if (lamps) this.throwLight(lamps, at)
+  }
+
+  /** The soft faces among some, by the first of them. Each piece of a model always has the same. */
+  private soft = new Map<number, Uint32Array>()
+  private softIn: Float32Array | undefined
+  private softOf(first: number, end: number): Uint32Array {
+    const { triangles } = this.banks.models
+    if (this.softIn !== triangles) {
+      this.softIn = triangles
+      this.soft = new Map()
+    }
+    let found = this.soft.get(first)
+    if (!found) {
+      const faces = Array.from({ length: end - first }, (_, i) => first + i)
+      found = Uint32Array.from(faces.filter(face => triangles[16 * face + 3]! & SOFT))
+      this.soft.set(first, found)
+    }
+    return found
   }
 
   /** The corners of the face that is added: place on the screen and on the tile. Cut at the ground it can have four. */

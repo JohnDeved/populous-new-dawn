@@ -2,7 +2,6 @@ import type { Game } from '../../bridge/game.ts'
 import type { Picture, Screen } from '../parts.ts'
 import { clockStep } from './meter.ts'
 
-const OBJECTS = 2000
 /** `object.class` of people. */
 const PERSON = 1
 /** Names of graphics cards that are none. */
@@ -10,6 +9,18 @@ const SOFTWARE = /swiftshader|llvmpipe|basic render/i
 
 const whole = (number: number) => Math.round(number).toLocaleString('en')
 const megabytes = (bytes: number) => `${whole(bytes / 1e6)} MB`
+
+/** In few words what a player has, for the records of a match. The card is asked only once. */
+export function computerOf(picture: Picture): () => string {
+  let card: string | undefined
+  return () => {
+    card ??= cardOf(picture)
+      .card.replace(/^ANGLE \(|\)$/g, '')
+      .slice(0, 80)
+    const size = `${innerWidth} x ${innerHeight} at ${Number(devicePixelRatio.toFixed(2))}`
+    return `${card}; ${navigator.hardwareConcurrency} cores; ${size}; ${picture.about()}`
+  }
+}
 
 /** What the game runs on, and how much there is to draw. */
 export class Machine {
@@ -35,11 +46,7 @@ export class Machine {
     this.picture = picture
     const { fields } = game.engine.description.records.object!
     this.kind = fields.find(([, , name]) => name === 'class')![0]
-    const { device } = picture.inside()!.renderer.backend as { device?: GPUDevice }
-    this.webgpu = device !== undefined
-    const { vendor = '', architecture = '', description = '' } = device?.adapterInfo ?? {}
-    const name = [vendor, architecture, description].filter(Boolean).join(' ')
-    this.card = [name, cardOfWebGL()].filter(Boolean).join(' / ') || 'unknown card'
+    ;({ card: this.card, webgpu: this.webgpu } = cardOf(picture))
   }
 
   /** The processor draws. Then no time says anything about a real card. */
@@ -58,7 +65,7 @@ export class Machine {
   count(): void {
     const { engine, globals } = this.game
     this.objects = this.people = 0
-    for (let id = 1; id < OBJECTS; id++) {
+    for (let id = 1, end = this.game.objects; id < end; id++) {
       const address = engine.data.getUint32(globals.object_by_id + 4 * id, true)
       const kind = address && engine.bytes[address + this.kind]
       if (!kind) continue
@@ -105,6 +112,15 @@ export class Machine {
       `Clock of the browser: steps of ${Number(this.clock.toFixed(3))} ms`,
     ].join('\n')
   }
+}
+
+/** Name of the card, and whether WebGPU draws. */
+export function cardOf(picture: Picture): { card: string; webgpu: boolean } {
+  const { device } = picture.inside()!.renderer.backend as { device?: GPUDevice }
+  const { vendor = '', architecture = '', description = '' } = device?.adapterInfo ?? {}
+  const name = [vendor, architecture, description].filter(Boolean).join(' ')
+  const card = [name, cardOfWebGL()].filter(Boolean).join(' / ') || 'unknown card'
+  return { card, webgpu: device !== undefined }
 }
 
 /** WebGL often gives the whole name of the card, WebGPU only its family. */

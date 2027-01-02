@@ -2,7 +2,6 @@ import type { Game, Pointed } from '../../bridge/game.ts'
 import { showsDemo } from '../../bridge/demo.ts'
 import { MOUSE } from '../../bridge/input.ts'
 import {
-  CHEATS_ON,
   DRAGS_BOX,
   GLOBE,
   HOLDS_ORDER,
@@ -15,22 +14,28 @@ import {
   MENUS,
   MOUSE_MODE,
   NETWORK,
+  showsBox,
   showsOptions,
   STATISTICS_OPEN,
   TITLE_PAGE,
 } from '../../bridge/situation.ts'
+import { frameNow, inFrame } from '../frame.ts'
 import { isInFront, onFront } from '../front.ts'
-import { hideAdvice, isFull, mayFill, toggleFull } from '../full-screen.ts'
-import type { Controls, Interface, Moment, Picture } from '../parts.ts'
+import { asksForFull, hideAdvice, isFull, mayFill, setFullKey, toggleFull } from '../full-screen.ts'
+import { keyOfButton } from '../mouse-keys.ts'
+import type { Controls, Interface, KeyPress, Moment, Picture } from '../parts.ts'
 import { OwnActions } from './actions.ts'
 import { carryOut, dropCast, holdsCast, isAtOnce } from './at-once.ts'
 import type { CameraMan, Held } from './camera.ts'
+import { ALLIES, CAMERA, GAME } from './groups.ts'
 import { BACK, type Drag, FORWARD, LEFT, merge, NO_DRAG, RIGHT } from './hands.ts'
 import { Hold } from './hold.ts'
-import { FIND, HELD, HIGHER, Keys, MODIFIERS, NEARER } from './keys.ts'
+import { HELD, HIGHER, Keys, MODIFIERS, NEARER } from './keys.ts'
 import { createOwnKeys } from './own-keys.ts'
 import { panelKeys } from './panel-keys.ts'
 import { isOnPage } from './page.ts'
+import { createPeopleKeys } from './people-keys.ts'
+import { rowOf } from './second.ts'
 import { createTouch, DRAG_END, DRAG_START } from './touch.ts'
 
 /** The game's own screen. Its last pixels scroll. */
@@ -64,6 +69,12 @@ const SELECTED = 0x80
 /** The browser's numbers of the mouse buttons. */
 const [FIRST, MIDDLE, SECOND] = [0, 1, 2]
 const BUTTONS = [MOUSE.left, MOUSE.middle, MOUSE.right]
+/** Where the engine keeps what is down, one byte for each key and button. */
+const HELD_BY_ENGINE = ['keys_held', 'keys_down'] as const
+/** The name of the key for the full screen. */
+const FULL = 'full screen'
+/** Milliseconds between two taps of a key that belong together. */
+const TWICE = 350
 /** The shorter side of a phone is less than this, in CSS pixels. */
 const PHONE = 600
 
@@ -86,6 +97,10 @@ interface Spot {
 interface Press extends Spot {
   ticks: number
 }
+
+/** A key of the browser that goes down, or a button that counts as one. */
+type PressedKey = KeyPress &
+  Pick<KeyboardEvent, 'target' | 'repeat' | 'timeStamp' | 'preventDefault'>
 
 /** Something that the player did since the last tick. */
 interface Event {
@@ -137,6 +152,10 @@ export function createControls(
   const buttons = new Set<number>()
   /** The first one is down since then. */
   let pressed: Press | undefined
+  /** That press was something of ours, and the engine has not heard of it. */
+  let isOwnPress = false
+  /** Who was there when the first button came up last. */
+  let clicked: number | undefined
   /** In this tick the engine finds what was there when it went down. */
   let asPressed = false
   /** The middle button is down. */
@@ -155,8 +174,6 @@ export function createControls(
   const hold = new Hold(game, picture, camera)
   /** The place of the key that zooms now. */
   let zooming: string | undefined
-  /** Held keys that the engine does not hear. */
-  const unheard = new Set<string>()
   let scrolls: Controls['edge'] = 'on'
   /** In order. */
   const waiting: Event[] = []
@@ -192,6 +209,8 @@ export function createControls(
   })
 
   const playing = () => inMission(game)
+  /** The statistics close with any key and any click. */
+  const isCalm = () => !(globals.level_flags_1 & STATISTICS_OPEN)
   const locked = () => !playing() || isMenuOpen(game) || Boolean(globals.level_flags_1 & LOCKED)
 
   /** The outermost pixels scroll. */
@@ -200,14 +219,17 @@ export function createControls(
     if (scrolls === 'off' || (scrolls === 'full' && !isFull())) return 0
     const { x, y } = pointer
     const wide = isFull() ? 1 : EDGE
-    const [right, bottom] = [(innerWidth - wide) * unit, (innerHeight - wide) * unit]
+    const { width, height } = frameNow()
+    const [right, bottom] = [(width - wide) * unit, (height - wide) * unit]
     const sideways = x < wide * unit ? LEFT : x >= right ? RIGHT : 0
     return sideways | (y < wide * unit ? FORWARD : y >= bottom ? BACK : 0)
   }
 
   /** What the pointer is on, in units. */
-  function placeOf({ clientX, clientY }: MouseEvent) {
-    const { x, y } = picture.through(clientX, clientY, innerWidth, innerHeight)
+  function placeOf(event: MouseEvent) {
+    const at = inFrame(event)
+    const { width, height } = frameNow()
+    const { x, y } = picture.through(at.x, at.y, width, height)
     return { x: x * unit, y: y * unit }
   }
 
@@ -272,13 +294,29 @@ export function createControls(
     pushExtra(() => actions.get(name)?.(game, down), !down || actions.isAlways(name))
 
   /** A click happens where the pointer was, on the picture that the player saw. */
-  function click(button: number, down: boolean) {
+  function click(button: number, down: boolean, own?: 'takes down' | 'all around', held = 0) {
     const { x, y } = pointer
     if (down && button === FIRST && interfaces.pressOwnRow(x, y)) return void buttons.delete(button)
     const code = BUTTONS[button]!
     const at = { x, y, pointed: look(), covered: interfaces.at(x, y) !== undefined }
     const from = button === FIRST && !down ? pressed : undefined
-    waiting.push({ at, from, code, down, act: () => game.mouse(code, down) })
+    const act = () => {
+      if (button === FIRST && down) {
+        const mayBe = own !== undefined && !at.covered && isCalm() && !locked()
+        isOwnPress = mayBe && (own === 'takes down' ? people.click() : people.allAround(clicked!))
+      }
+      if (button === FIRST && isOwnPress) return
+      const isOnLand = !at.covered && !globals.pointer_on_panel && !globals.info_panel_pointed
+      const mayBe = isOnLand && isCalm() && !locked() && !showsBox(game)
+      const other = mayBe ? ownKeys.click(button, held, down) : undefined
+      if (other) doNow(other)
+      if (other === undefined) game.mouse(code, down)
+      // It went down for the engine, and would stay down there
+      else if (!down)
+        for (const list of HELD_BY_ENGINE) engine.bytes[engine.address(list) + code] = 0
+    }
+    if (button === FIRST && !down) clicked = (from ? from.pointed : at.pointed).person
+    waiting.push({ at, from, code, down, act })
     if (button === FIRST) pressed = down ? { ...at, ticks: 0 } : undefined
   }
 
@@ -410,8 +448,8 @@ export function createControls(
   /** The window is no longer in front: the original drops everything (004a4450). */
   function forget() {
     keys.forget()
+    ownKeys.forget()
     zooming = undefined
-    unheard.clear()
     camera.zoom?.hold(0)
     const stopped = [...acting.values()]
     acting.clear()
@@ -455,24 +493,70 @@ export function createControls(
     }
   }
 
+  function fly({ x, y }: { x: number; y: number }) {
+    const cell = ((x >> 8) & 0xfe) | (y & 0xfe00)
+    engine.call('merge_camera_input', FLIES, cell, game.player.camera_angle)
+  }
   /** Fly to the first selected person, or home. */
   function find() {
-    const { player } = game
-    let at = player.people
-    while (at) {
+    for (let at = game.player.people; at;) {
       const person = game.view('person', at)
-      if (person.selection_flags & SELECTED) {
-        const cell = ((person.x >> 8) & 0xfe) | (person.y & 0xfe00)
-        engine.call('merge_camera_input', FLIES, cell, player.camera_angle)
-        return
-      }
+      if (person.selection_flags & SELECTED) return fly(person)
       at = person.next_in_list
     }
     game.action(HOME)
   }
 
-  actions.add('find', find)
-  for (const { name, run, bound } of panelKeys(game)) {
+  /** The numbered group whose key went down last, and when. */
+  let tapped: { group: number; time: number } | undefined
+  /** Two quick taps of its key fly to the group. The original does nothing more then. */
+  function tapGroup(group: number | undefined, time: number) {
+    const isAgain = group !== undefined && tapped?.group === group && time - tapped.time < TWICE
+    tapped = group === undefined || isAgain ? undefined : { group, time }
+    if (isAgain) pushExtra(() => people.visitGroup(group))
+  }
+
+  /** Conditions of the table of keys, by their address. */
+  const conditions = new Map(
+    Object.entries(engine.description?.functions ?? {}).map(([name, { address }]) => [
+      address,
+      name,
+    ])
+  )
+  /** What the engine does with the key of an action of its own, for a second key. */
+  function runRow(action: number) {
+    // Then the keys belong to that
+    if (showsBox(game)) return
+    const rows = game.list('default_key_bindings', 'key_binding')
+    const row = rows.find(one => one.key && one.action === action)
+    const condition = conditions.get(row?.condition ?? 0)
+    if (row && (!condition || engine.call(condition))) game.action(action)
+  }
+
+  const people = createPeopleKeys(game, fly)
+  actions.add('find', (_, down) => void (down && find()))
+  actions.bind('find', { label: 'Go to the selected', key: 'T', withShift: true, group: CAMERA })
+  // For these two app/windows/match has what they do. The chat opens at once, or the next letters would be keys of the
+  // game. The keys are those of version 1.5, but beside W, A, S and D the I is for statistics
+  actions.bind('team chat', {
+    label: 'Chat with your team',
+    key: 'K',
+    atOnce: true,
+    group: ALLIES,
+  })
+  actions.bind('beacon', {
+    label: 'Show your team a place',
+    atOnce: true,
+    get key() {
+      return keys.originalKeys ? 'I' : 'O'
+    },
+    group: ALLIES,
+  })
+  // It works everywhere, so it is no action: see `asksForFull`
+  actions.bind(FULL, { label: 'Full screen', key: 'F', withShift: true, group: GAME })
+  setFullKey(event => ownKeys.press(event) === FULL)
+  const [shaman, ...others] = panelKeys(game)
+  for (const { name, run, bound } of [shaman!, ...people.keys, ...others]) {
     actions.add(name, run)
     actions.bind(name, bound)
   }
@@ -481,62 +565,103 @@ export function createControls(
   addEventListener(
     'keydown',
     event => {
-      if (isOnPage(event) || !keys.asksForFull(event)) return
+      if (isOnPage(event) || keys.types || !asksForFull(event)) return
       event.stopImmediatePropagation()
       event.preventDefault()
-      if (!event.repeat) toggleFull()
+      if (event.repeat) return
+      toggleFull()
+      // With Ctrl it can be for the camera
+      steer(event, { down: event.code })
     },
     true
   )
-  addEventListener('keydown', event => {
-    const { code: place, key: typed, metaKey, ctrlKey, altKey, repeat } = event
+  addEventListener('keydown', press)
+  addEventListener('keyup', release)
+  function press(event: PressedKey) {
+    const { code: place, key: typed, metaKey, repeat } = event
     // On a Mac no key comes up again while Command is held
-    if (metaKey && typed !== 'Meta') return keys.forget().forEach(code => pushKey(code, false))
+    if (metaKey && typed !== 'Meta') {
+      ownKeys.forget()
+      return keys.forget().forEach(code => pushKey(code, false))
+    }
     if (isOnPage(event)) return
-    // The statistics close with any key
-    const isCalm = !(globals.level_flags_1 & STATISTICS_OPEN)
-    const isCheat = keys.cheats && place.startsWith('Digit')
-    const action = keys.types || showsDemo(game) || isCheat ? undefined : actions.press(event)
-    if (action && (actions.isAlways(action) || (isCalm && !locked()))) {
+    const isOurs = !keys.types && !showsDemo(game) && !keys.cheats
+    const action = isOurs ? ownKeys.press(event) : undefined
+    const mayZoom = camera.isFree && !keys.types && !locked() && isCalm()
+    if (action === '' && isCalm() && !locked()) return event.preventDefault()
+    if (action && (actions.isAlways(action) || (isCalm() && !locked()))) {
       event.preventDefault()
-      if (!repeat && !acting.has(place)) {
+      if (repeat || acting.has(place)) return
+      // A key file can have it beside the camera, and then the key does both
+      if (keys.movesCamera(place, heldWith(event))) pressHeld(event)
+      else steer(event, { down: place })
+      const row = rowOf(action)
+      if (row === undefined && actions.isAtOnce(action)) return actions.get(action)?.(game, true)
+      if (row === undefined) {
         acting.set(place, action)
-        pushAction(action)
+        return pushAction(action)
       }
-      return
+      const zoom = mayZoom ? keys.zoomBy(row) : undefined
+      if (zoom) return startZoom(place, zoom)
+      tapGroup(heldWith(event) ? undefined : keys.groupOf(row), event.timeStamp)
+      return pushExtra(() => runRow(row))
     }
     if (!repeat) {
-      const code = keys.press(place, typed)
-      const zooms = camera.isFree && !keys.types && !locked()
-      const zoom =
-        code !== undefined && zooms && isCalm ? keys.zoomOf(code, heldWith(event)) : undefined
-      const finds = !ctrlKey && !altKey && !keys.types && !keys.cheats && code === FIND
-      if (zoom) {
-        zooming = place
-        if (zoom === 'leap') camera.leap()
-        else camera.holdKey(zoom === 'higher' ? 1 : -1)
-        // The original has a cheat on it, which needs the key for cheats. But any key closes the statistics and ends
-        // the Rolling Demo
-      } else if (finds && globals.session_flags & CHEATS_ON && isCalm && !showsDemo(game)) {
-        unheard.add(place)
-      } else if (code !== undefined) pushKey(code, true, typed)
-      if (finds) pushAction('find')
+      const held = heldWith(event)
+      const code = keys.press(place, typed, held)
+      const zoom = code !== undefined && mayZoom ? keys.zoomOf(code, held) : undefined
+      if (zoom) startZoom(place, zoom)
+      else if (code !== undefined) {
+        pushKey(code, true, typed)
+        if (!MODIFIERS.has(code) && !keys.types && !locked())
+          tapGroup(held ? undefined : keys.groupOf(keys.actionOf(code, held)), event.timeStamp)
+      }
+      // It comes between two taps of a group, as any key does
+      if (steer(event, { down: place }) && code === undefined && !locked())
+        tapGroup(undefined, event.timeStamp)
     }
     if (keys.takes(event)) event.preventDefault()
-  })
-  addEventListener('keyup', event => {
+  }
+  function pressHeld(event: PressedKey) {
+    const { code: place, key: typed } = event
+    const code = keys.press(place, typed, heldWith(event))
+    if (code !== undefined) pushKey(code, true, typed)
+    steer(event, { down: place })
+  }
+  /** What the keys of the camera are for the engine now. Shift, Ctrl and Alt can make each one another. */
+  function steer(event: KeyPress, key: Parameters<Keys['steer']>[1]) {
+    const { down, up } = keys.steer(heldWith(event), key)
+    for (const code of up) pushKey(code, false)
+    for (const code of down) pushKey(code, true)
+    return down.length + up.length > 0
+  }
+  function startZoom(place: string, zoom: 'nearer' | 'higher' | 'leap') {
+    zooming = place
+    if (zoom === 'leap') camera.leap()
+    else camera.holdKey(zoom === 'higher' ? 1 : -1)
+  }
+  /** An action of ours, or one of the original, that is over at once. */
+  function doNow(name: string) {
+    const row = rowOf(name)
+    if (row !== undefined) return runRow(row)
+    for (const down of [true, false]) actions.get(name)?.(game, down)
+  }
+  function release(event: KeyPress & Pick<KeyboardEvent, 'preventDefault'>) {
     const action = acting.get(event.code)
-    if (action && acting.delete(event.code)) return pushAction(action, false)
+    if (action && acting.delete(event.code)) pushAction(action, false)
+    const later = ownKeys.letGo(event)
+    if (later && isCalm() && !locked()) pushExtra(() => doNow(later))
+    const hasSteered = steer(event, { up: event.code })
     const code = keys.release(event.code)
     if (event.code === zooming) {
       zooming = undefined
       return camera.holdKey(0)
     }
-    if (unheard.delete(event.code) || code === undefined) return
-    pushKey(code, false)
+    if (code !== undefined) pushKey(code, false)
+    else if (!hasSteered) return
     // Alt alone opens the browser's menu
     event.preventDefault()
-  })
+  }
   // Ctrl+W closes the page, and both are keys of the game
   addEventListener('beforeunload', event => {
     if (keys.anyDown) event.preventDefault()
@@ -576,7 +701,20 @@ export function createControls(
   })
   // A second button makes no pointerdown while the first is held, but a mousedown
   addEventListener('mousedown', event => {
-    const { button } = event
+    const { button, target } = event
+    const key = keyOfButton(event)
+    if (key) {
+      if (!playing()) return
+      // The browser would go back a page
+      event.preventDefault()
+      if (isOnPage(event) || keys.types) return
+      if (asksForFull(key)) {
+        toggleFull()
+        steer(key, { down: key.code })
+      } else if (!isMenuOpen(game))
+        press({ ...key, target, timeStamp: event.timeStamp, repeat: false, preventDefault() {} })
+      return
+    }
     // A pen like a finger makes clicks too
     if (!(button in BUTTONS) || isOnPage(event) || fills?.onButton || touch.used) return
     // Else the middle button scrolls the page
@@ -587,17 +725,33 @@ export function createControls(
       return
     }
     buttons.add(button)
-    if (button === MIDDLE && camera.isFree && playing()) {
+    // Unless a key file has something on it
+    const isTaken = ownKeys.click(button, heldWith(event), true) !== undefined
+    if (button === MIDDLE && camera.isFree && playing() && !isTaken) {
       if (!locked()) startTurning()
       return
     }
-    click(button, true)
+    const { altKey, ctrlKey, shiftKey, detail } = event
+    const isPlain = !ctrlKey && !shiftKey && isAtOnce(game)
+    const isDouble = controls.doubleClick && detail === 2 && !altKey && clicked !== undefined
+    click(
+      button,
+      true,
+      isPlain ? (altKey ? 'takes down' : isDouble ? 'all around' : undefined) : undefined,
+      heldWith(event)
+    )
     if (button === MIDDLE && playing()) {
       drags = true
       pointer.wayX = pointer.wayY = 0
     }
   })
-  addEventListener('mouseup', ({ button }) => {
+  addEventListener('mouseup', event => {
+    const { button } = event
+    const key = keyOfButton(event)
+    if (key) {
+      if (playing()) event.preventDefault()
+      return release({ ...key, preventDefault() {} })
+    }
     // One that went down near the land comes up for the engine
     if (globe && button !== MIDDLE && !buttons.has(button)) {
       const { ground } = globe.moved ? {} : picture.pick(globe.x, globe.y)
@@ -612,7 +766,7 @@ export function createControls(
       waiting.push({ act: () => game.action(DRAG_END) })
       return
     }
-    click(button, false)
+    click(button, false, undefined, heldWith(event))
     if (button === MIDDLE) {
       drags = false
     } else if (button === FIRST) {
@@ -631,7 +785,11 @@ export function createControls(
     const rested = timeStamp - wheel.time > SWIPE
     wheel.time = timeStamp
     if (interfaces.wheel(way * unit, notchesOf(way, rested)) || locked()) return
+    // A pinch on a trackpad comes with Ctrl, and nobody does that by accident
+    if (!controls.wheelZooms && !ctrlKey) return
     if (camera.isFree) return camera.turnWheel(way, ctrlKey, landUnder(rested))
+    // The finger that holds the wheel down turns it by accident
+    if (drags) return
     if (deltaY * wheel.way < 0 || (wheel.done && rested)) {
       wheel.way = 0
       wheel.done = false
@@ -684,6 +842,9 @@ export function createControls(
     touch.mission()
     camera.mission()
     dropCast(game)
+    people.forget()
+    isOwnPress = false
+    clicked = tapped = undefined
     buttons.clear()
     pressed = undefined
     globe = undefined
@@ -692,7 +853,7 @@ export function createControls(
     betweenNames = false
   }
 
-  return {
+  const controls: Controls = {
     get originalKeys() {
       return keys.originalKeys
     },
@@ -705,6 +866,18 @@ export function createControls(
     set edge(wanted) {
       scrolls = wanted
     },
+    get originalCamera() {
+      return camera.isOriginal
+    },
+    set originalCamera(wanted) {
+      camera.isOriginal = wanted
+    },
+    dragSpeed: 1,
+    moveSpeed: 1,
+    turnSpeed: 1,
+    turnsFaster: false,
+    doubleClick: true,
+    wheelZooms: true,
     ownKeys,
     actions,
     get fingers() {
@@ -732,8 +905,19 @@ export function createControls(
       // The engine says in the next tick whether it is a drag, and which one
       const moves = free && (drags || pointer.wayX || pointer.wayY)
       const drag = moves ? globals.camera_drag : NO_DRAG
-      camera.move(dt, bits, drag as Drag, pointer.wayX, pointer.wayY)
+      // In units, which are smaller where more of the world is seen, as the pixels of the original
+      const far = controls.dragSpeed
+      camera.pace = controls.moveSpeed
+      camera.spin = controls.turnSpeed * (controls.turnsFaster && keys.shift ? 2 : 1)
+      camera.move(dt, bits, drag as Drag, pointer.wayX * far, pointer.wayY * far)
       if (drag || !drags) pointer.wayX = pointer.wayY = 0
+    },
+
+    land() {
+      const { x, y } = pointer
+      return known && !none && playing() && !interfaces.at(x, y)
+        ? picture.pick(x, y).ground
+        : undefined
     },
 
     aim() {
@@ -755,7 +939,8 @@ export function createControls(
       before = now
       // From a button of the control panel, or from others since the last tick
       carryOut(game)
-      while (waiting.length && !holdsCast(game)) {
+      people.step()
+      while (waiting.length && !holdsCast(game) && !people.isBusy) {
         const event = waiting[0]!
         const { at, code, down, last } = event
         // Of a flight too the engine only takes a note, and the next `aim` would wipe it out
@@ -798,10 +983,11 @@ export function createControls(
       unseen = false
     },
   }
+  return controls
 }
 
 /** Shift, Ctrl and Alt as in `key_binding.modifiers`. */
-const heldWith = ({ shiftKey, ctrlKey, altKey }: KeyboardEvent) =>
+const heldWith = ({ shiftKey, ctrlKey, altKey }: Omit<KeyPress, 'code' | 'key'>) =>
   Number(shiftKey) + 2 * Number(ctrlKey) + 4 * Number(altKey)
 
 /** A coordinate of the pointer. On the edge the engine scrolls, so only a real one counts. */

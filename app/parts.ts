@@ -122,6 +122,10 @@ export interface Screen {
   seen: number
   /** From this row on the control panel goes on in a second column. 0: it has only one. */
   fold: number
+  /** So much wider the control panel is drawn than in the original at 640 x 480. 1 as a rule. */
+  stretch: number
+  /** The same for everything on this screen. Only that of the panel has it, see `panelOf` (app/screen.ts). */
+  across: number
   /** What a notch and round corners take from the window, in units of `enlarged`. */
   edges: Edges
   /** Rows of a page that are above and below the window, see `pageOf` (app/screen.ts). */
@@ -333,7 +337,8 @@ export interface Sheet {
 export interface Card {
   /**
    * A sheet in a box of whole, real pixels of the window. `left` and `right` say how much of its
-   * height is seen at its sides, from above. The line between them is straight.
+   * height is seen at its sides, from above. The line between them is straight. `unitWidth`
+   * and `unitHeight`: whole pixels of a unit, before they are brought to the size of the box.
    */
   sheet(
     sheet: Sheet,
@@ -341,6 +346,8 @@ export interface Card {
     y: number,
     width: number,
     height: number,
+    unitWidth: number,
+    unitHeight: number,
     left?: number,
     right?: number
   ): void
@@ -386,8 +393,8 @@ export interface Setting<T extends number | string | boolean = any> {
   page: string
   group?: string
   label: string
-  /** One short sentence, if the label is not enough. */
-  hint?: string
+  /** One short sentence, if the label is not enough. It can say more about the value. */
+  hint?: string | ((value: T) => string)
   /** What there is to choose, or from, to and step of a slider. Neither: on and off. */
   choices?: readonly (readonly [value: T, label: string])[]
   range?: { from: number; to: number; step: number; show?(value: number): string }
@@ -503,6 +510,19 @@ export interface Controls extends Part {
   originalKeys: boolean
   /** Whether the edge of the screen scrolls: always, only if the page fills the screen, or never. */
   edge: 'on' | 'full' | 'off'
+  /** The views of the original, also where the player could zoom without steps, as in 2D-HD. */
+  originalCamera: boolean
+  /** How far the view goes while the middle button drags it, 1 as in the original. */
+  dragSpeed: number
+  /** How fast keys and the edge of the screen move the view, 1 as in the original. */
+  moveSpeed: number
+  /** How fast keys turn the view, 1 as in the original. With `turnsFaster` Shift doubles it. */
+  turnSpeed: number
+  turnsFaster: boolean
+  /** A double click on an own person chooses all of his kind around him. */
+  doubleClick: boolean
+  /** The wheel of the mouse zooms. Lists and pages always hear it. */
+  wheelZooms: boolean
   readonly ownKeys: OwnKeys
   /** Another window is in front: the game stands still, unless others play too. */
   readonly away: boolean
@@ -521,6 +541,8 @@ export interface Controls extends Part {
   readonly hurries?: boolean
   /** Once per picture in a mission, after its ticks: clicks on the world that still wait, and need no tick. */
   hear?(): void
+  /** The land under the pointer now. Nothing if something of the interface is there. */
+  land?(): Pointed['ground']
   /** What keys do that the original has nothing on: ours, and those of mods. Missing: no hands. */
   readonly actions?: Actions
 }
@@ -536,10 +558,22 @@ export interface Bound {
   key: string
   /** Also in the menus, and while the game takes no input. */
   always?: boolean
+  /**
+   * It acts when the key goes down, and not in the next tick, and does not hear when it comes up. Only for what does
+   * nothing in the engine.
+   */
+  atOnce?: boolean
   /** It also works while Shift is held, unless something else is on the key with Shift. */
   withShift?: boolean
   /** Its heading on the page Controls. Without one it stands with the other keys. */
   group?: string
+  /**
+   * Its moment. Anything else can be on its key, and has it at all other times. Only what has the same moment cannot.
+   * While nothing else is there the key is for it alone.
+   */
+  when?: () => boolean
+  /** In version 1.5 it acts when the key comes up. So beside something that is always there one press would do both. */
+  onLetGo?: boolean
 }
 
 export interface Sound extends Part {
@@ -638,18 +672,87 @@ export type ArtName =
   | 'handle'
   | 'handle-lit'
 
+/** A key that goes down, or a button at the side of a mouse, see app/mouse-keys.ts. */
+export type KeyPress = Pick<
+  KeyboardEvent,
+  'code' | 'key' | 'shiftKey' | 'ctrlKey' | 'altKey' | 'metaKey'
+>
+
+export interface KeyRow {
+  action: number | string
+  name: string
+  key: string
+  /** Another one for the same. */
+  second: string
+  group?: string
+}
 /** The keys of the player's own, for the page that changes them. */
 export interface OwnKeys {
   /**
    * What can have another key, with the name of its key now, or nothing. What the original has no key for has a name
    * for `action`, and maybe a heading.
    */
-  list(): readonly { action: number | string; name: string; key: string; group?: string }[]
+  list(): readonly KeyRow[]
   /** False: this key cannot be had. Who had it gets the one that is free now. */
-  change(action: number | string, event: KeyboardEvent): boolean
-  /** It has no key any more. */
-  clear(action: number | string): void
+  change(action: number | string, event: KeyPress, isSecond?: boolean): boolean
+  /** The name of what has this key now, and cannot share it with this action. */
+  userOf(event: KeyPress, action: number | string): string | undefined
+  /** The names of all others on this key. They share it with this action. */
+  othersOn(event: KeyPress, action: number | string): readonly string[]
+  /** All others that listen to this key, at whatever moment. To say why it cannot be had. */
+  whoHears(event: KeyPress, action: number | string): readonly string[]
+  /**
+   * What a key does now that goes down, or comes up. The name of one of ours, or `row` and the number of one of the
+   * original. Empty: nothing, and the engine is not to have it either. Undefined: it is for the engine.
+   */
+  press(event: KeyPress): string | undefined
+  letGo(event: KeyPress): string | undefined
+  /** The same for a button that clicks, 0 to 2 as the browser counts them. Only a key file puts something there. */
+  click(button: number, held: number, down: boolean): string | undefined
+  /** No key comes up any more. */
+  forget(): void
+  /** It has no key any more, or no second one. */
+  clear(action: number | string, isSecond?: boolean): void
+  /** As at first. `KeySets.keep` before that keeps those of the player. */
   reset(): void
+  readonly sets?: KeySets
+}
+/** What came of a key file. */
+export interface Opened {
+  /** Keys that could not be taken, in words. */
+  left: readonly string[]
+  /** So many stood in the wrong list, where version 1.5 does not find them. */
+  wrong: number
+}
+/** All keys at once. */
+/** What belongs to the hands of a player beside his keys. */
+export interface Habits {
+  /** He has the original camera. */
+  camera: boolean
+  /** The wheel zooms. */
+  wheel: boolean
+}
+
+export interface KeySets {
+  /** To choose from, and which one it is now, if any. Each also chooses between W A S D and the original keys. */
+  readonly names: readonly string[]
+  readonly now: string | undefined
+  /**
+   * The set comes before the keys of mods. Gives those that are gone. What the player has made himself is kept,
+   * and with it his habits.
+   */
+  choose(name: string, habits?: Habits): readonly string[]
+  /** So many of what he had made himself before are kept, the last ones first. */
+  readonly kept: number
+  /** Keeps what he has now, if he has made it himself. */
+  keep(habits: Habits): void
+  /** Brings one back, and keeps what he has now. `gone`: those that could not be had. */
+  bringOwn(place: number, habits?: Habits): { gone: readonly string[]; habits: Habits }
+  readonly isOriginal: boolean
+  /** All keys as the file `key_def.json` of version 1.5. */
+  save(): string
+  /** Takes the keys of such a file. Nothing if it is none. */
+  open(text: string, habits?: Habits): Opened | undefined
 }
 
 /** What a player says about something that is wrong. */
@@ -973,6 +1076,16 @@ export interface Talk {
   from?: number
   /** `performance.now()` */
   at: number
+  /** Only the own team has heard it. */
+  team?: boolean
+}
+/** A place of the map that somebody of the own team shows. */
+export interface Beacon {
+  from: number
+  x: number
+  y: number
+  /** `performance.now()` */
+  at: number
 }
 
 /** The room of a match: before it, during it and after it. */
@@ -1044,7 +1157,13 @@ export interface Room extends Part {
   kick(who: number): void
   start(): void
   /** False: there is no line now, and nobody has got it. */
-  say(text: string): boolean
+  say(text: string, toTeam?: boolean): boolean
+  /** Others who play in the own team. */
+  readonly allies: readonly number[]
+  /** The last ones, the newest at the end. */
+  readonly beacons: readonly Beacon[]
+  /** Shows the own team this place of the map. Without allies it does nothing. */
+  show(x: number, y: number): void
   /** Time for the clock of the page. Without a match it stays as it is. */
   time(milliseconds: number): number
   /** After each change of what stands above. The result ends that. */

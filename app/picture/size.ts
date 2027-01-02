@@ -12,6 +12,9 @@ const LARGEST = 260
 /** By distance bars and numbers over people get no smaller than this, or nobody could read them. */
 const READABLE = 0.7
 
+/** In a view that comes close: from this bucket on sprites get smaller, by so much of their size over so many buckets. */
+export const SHRINKS = { from: 0x6ff, by: 14 / 16, over: 0x700 }
+
 /** Places in `numbers`. */
 const [UNIT, FACTOR, MARK, RESULT, TEXEL, CAMERA, SCREEN, USUAL] = [0, 1, 2, 3, 4, 5, 6, 7]
 
@@ -77,6 +80,16 @@ export class Size {
   enlarge(): void {
     this.enlarged = true
     this.numbers[FACTOR]! *= this.now.sprite_enlargement / 256
+  }
+
+  /** By distance: units for a texel, for each unit of the screen that a camera unit has there. */
+  get texel(): number {
+    return this.numbers[TEXEL]!
+  }
+
+  /** The original's way: units for a texel near the eye. */
+  get near(): number {
+    return this.scaled ? this.numbers[CAMERA]! / this.now.sprite_reference_scale : 1
   }
 
   /** Units for a texel of what has a fixed size in the original, in all its views. */
@@ -146,8 +159,8 @@ export class Size {
     const steps = enlarged ? 256 : 16
     size = Math.trunc((size * steps * numbers[CAMERA]!) / now.sprite_reference_scale)
     // The original counts its buckets from 1 here
-    if (bucket >= 0x6ff)
-      size += Math.trunc((Math.trunc((size * 14) / 16) * (bucket - 0x6ff)) / -0x700)
+    if (bucket >= SHRINKS.from)
+      size += Math.trunc((Math.trunc(size * SHRINKS.by) * (bucket - SHRINKS.from)) / -SHRINKS.over)
     if (enlarged) size = Math.trunc((sprite_enlargement * size) / 256)
     size = Math.floor(size / steps) / fine
     numbers[RESULT] = Math.max(-256, Math.min(size, 256))

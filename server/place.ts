@@ -1,7 +1,7 @@
 /** A place for the match server without a network: lines, storage and time are stand-ins. For tests. */
 import { registerHooks } from 'node:module'
 import { mock } from 'node:test'
-import type { Line, Namespace, State } from 'cloudflare:workers'
+import type { Database, Line, Namespace, State } from 'cloudflare:workers'
 import type { Told } from './server.ts'
 
 /** What a line has brought to a page. */
@@ -10,6 +10,9 @@ type News = Partial<Told> & {
   differs?: number
   chat?: string
   from?: number
+  /** The chat of a team. */
+  team?: boolean
+  beacon?: [number, number]
   camera?: string
 }
 
@@ -118,15 +121,24 @@ export class Place {
   slow = 0
   /** The free day is used up: no write works any more. */
   full = false
-  match = new Match(this.state(), {})
+  /** What goes on beside the match, such as a write to the records. */
+  readonly works: Promise<unknown>[] = []
+  /** Where the records go, if anywhere. */
+  readonly env: { RECORDS?: Database }
+  match: InstanceType<typeof Match>
+
+  constructor(records?: Database) {
+    this.env = records ? { RECORDS: records } : {}
+    this.match = new Match(this.state(), this.env)
+  }
 
   restart() {
     for (const socket of this.sockets.splice(0)) socket.close()
-    this.match = new Match(this.state(), {})
+    this.match = new Match(this.state(), this.env)
   }
   /** The object is built anew, and its lines stay open, as after a sleep. */
   wake() {
-    this.match = new Match(this.state([...this.sockets]), {})
+    this.match = new Match(this.state([...this.sockets]), this.env)
   }
 
   /** What one object has. Once the next one is there it does nothing any more. */
@@ -164,6 +176,7 @@ export class Place {
     }
     return {
       setWebSocketAutoResponse() {},
+      waitUntil: work => void this.works.push(work),
       getWebSocketAutoResponseTimestamp: line => {
         const { pinged = new Date() } = line as Socket
         return pinged
@@ -197,9 +210,10 @@ export class Place {
     }
   }
 
-  join(name: string, more: Record<string, string> = {}) {
+  join(name: string, more: Record<string, string> = {}, country?: string) {
     const about = { id: name.padEnd(20, '-'), name, version: '1', ...more }
-    this.match.fetch(new Request(`http://x/?${new URLSearchParams(about)}`))
+    const headers = country ? { 'CF-IPCountry': country } : undefined
+    this.match.fetch(new Request(`http://x/?${new URLSearchParams(about)}`, { headers }))
     return new Page(this, this.sockets.at(-1)!)
   }
 }

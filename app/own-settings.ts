@@ -22,6 +22,7 @@ import {
   SCROLLS,
   SKY,
 } from '../bridge/situation.ts'
+import { isWide } from './frame.ts'
 import { isFull, setFull } from './full-screen.ts'
 import type { Controls, Part, Setting, Settings, Sound } from './parts.ts'
 
@@ -215,14 +216,35 @@ const FASTEST = 5
 /** In a match. */
 const SAME_FOR_ALL = 'The same for all players in a match.'
 
+/** So much of the speed of the original. */
+const SPEED = {
+  range: { from: 0.5, to: 3, step: 0.1, show: (value: number) => `${Math.round(100 * value)} %` },
+  standard: 1,
+}
+
 /** Settings that others carry out. */
 export interface Wishes {
   game: Game
   settings: Settings
-  controls: Pick<Controls, 'originalKeys' | 'edge'>
+  controls: Pick<
+    Controls,
+    | 'originalKeys'
+    | 'originalCamera'
+    | 'edge'
+    | 'dragSpeed'
+    | 'moveSpeed'
+    | 'turnSpeed'
+    | 'turnsFaster'
+    | 'doubleClick'
+    | 'wheelZooms'
+  >
   sound: Pick<Sound, 'behind'>
   /** Of what fingers press, 1 for the usual size. */
   size(of: number): void
+  /** 4:3 with black bars, or the whole window. */
+  shape(old: boolean): void
+  /** The control panel gets as much wider as the window is. */
+  widen(on: boolean): void
   /** The performance display. */
   measure(on: boolean): void
   /**
@@ -233,7 +255,7 @@ export interface Wishes {
 }
 
 export function addSettings(wishes: Wishes): Part {
-  const { game, settings, controls, sound, size, measure, steady } = wishes
+  const { game, settings, controls, sound, size, shape, widen, measure, steady } = wishes
   const { globals, engine } = game
   /** The program has started here. A scene of the original keeps its own. */
   let started = false
@@ -290,11 +312,25 @@ export function addSettings(wishes: Wishes): Part {
   })
 
   settings.add({
+    name: 'original camera',
+    page: 'Controls',
+    group: 'Camera',
+    label: 'Camera',
+    hint: 'Original has the fixed views of 1998 and of version 1.5, and never goes up and down with the land. The other looks always have it.',
+    choices: [
+      [false, 'Free'],
+      [true, 'Original'],
+    ],
+    standard: false,
+    set: value => void (controls.originalCamera = value),
+    shown: value => value('2d-hd') !== 'off',
+  })
+  settings.add({
     name: 'original keys',
     page: 'Controls',
     group: 'Camera',
     label: 'Move with',
-    hint: 'The arrows always move it. With the original keys S is for statistics and D scatters.',
+    hint: 'The arrows always move it, and below you can choose other keys. With the original keys S is for statistics and D scatters.',
     choices: [
       [false, 'W A S D'],
       [true, 'Original keys'],
@@ -318,6 +354,59 @@ export function addSettings(wishes: Wishes): Part {
     set: value => void (controls.edge = value),
   })
   settings.add({
+    name: 'drag speed',
+    page: 'Controls',
+    group: 'Camera',
+    label: 'Drag speed',
+    hint: 'How far the view goes while you hold the mouse wheel down and move.',
+    ...SPEED,
+    set: value => void (controls.dragSpeed = value),
+  })
+  settings.add({
+    name: 'move speed',
+    page: 'Controls',
+    group: 'Camera',
+    label: 'Moving speed',
+    hint: 'For the keys, and for the edge of the screen.',
+    ...SPEED,
+    set: value => void (controls.moveSpeed = value),
+  })
+  settings.add({
+    name: 'turn speed',
+    page: 'Controls',
+    group: 'Camera',
+    label: 'Turning speed',
+    hint: 'For the keys.',
+    ...SPEED,
+    set: value => void (controls.turnSpeed = value),
+  })
+  settings.add({
+    name: 'turn faster',
+    page: 'Controls',
+    group: 'Camera',
+    label: 'Turn faster with Shift',
+    standard: false,
+    set: (value: boolean) => void (controls.turnsFaster = value),
+  })
+  settings.add({
+    name: 'double click',
+    page: 'Controls',
+    group: 'Mouse',
+    label: 'Double click',
+    hint: 'On one of your people it selects all of his kind around him.',
+    standard: true,
+    set: (value: boolean) => void (controls.doubleClick = value),
+  })
+  settings.add({
+    name: 'wheel zoom',
+    page: 'Controls',
+    group: 'Mouse',
+    label: 'Zoom with the wheel',
+    hint: 'In the original the wheel does nothing. Holding it down still moves the view.',
+    standard: true,
+    set: (value: boolean) => void (controls.wheelZooms = value),
+  })
+  settings.add({
     name: 'touch size',
     page: 'Controls',
     group: 'Touch',
@@ -333,7 +422,7 @@ export function addSettings(wishes: Wishes): Part {
     page: 'Graphics',
     group: 'Screen',
     label: 'Full screen',
-    hint: 'Also with F.',
+    hint: 'It also has a key, see Controls.',
     standard: false,
     set(value: boolean) {
       // A browser only does it for a click or a key, not when the page starts
@@ -341,6 +430,26 @@ export function addSettings(wishes: Wishes): Part {
     },
     missing: () =>
       document.fullscreenEnabled || isFull() ? undefined : 'This browser does not offer it.',
+  })
+  settings.add({
+    name: 'old screen',
+    page: 'Graphics',
+    group: 'Screen',
+    label: '4:3 picture',
+    hint: 'The shape of the screens of 1998, with black bars beside it.',
+    standard: false,
+    set: shape,
+  })
+  settings.add({
+    // The name that players know from version 1.5
+    name: 'enhanced scaling',
+    page: 'Graphics',
+    group: 'Screen',
+    label: 'Enhanced wide screen scaling',
+    hint: 'Off stretches the control panel, as the original does: its buttons are wider.',
+    standard: true,
+    set: (value: boolean) => widen(!value),
+    missing: () => (isWide() ? undefined : 'Only for a picture that is wider than 4:3.'),
   })
   addAll(FROM_ORIGINAL.graphics)
   settings.add({

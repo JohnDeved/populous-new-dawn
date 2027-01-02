@@ -53,9 +53,13 @@ Before a game it stands below the title. During a mission it stands on the left 
 | Screen Resolution | how much of the world one sees |
 | Quick Defaults | the looks |
 | Direct3D Options | gone |
+| The shape of the screen | 4:3 picture: black bars beside it. Without it the game has all of the window |
+| The panel gets wider with the screen | Enhanced wide screen scaling, the name from version 1.5: on, the panel has square pixels, and off it is the original's. It rests where the picture is not wider than 4:3 |
 | No row: quiet mode (`session_flags_2` 8), game speed, scrolling at the edge, own keys | Hints and alarms, Speed, Edge scrolling, Keys |
 
-**Gameplay** on Game is the choice between Original and Improved (`improved`, bit 0x40000000 of `session_flags_2`, which the original never reads). Improved is the standard. It repairs bugs that can stop a game: `engine/README.md`, "Where the two may differ". And orders happen at once, not with the turns: `app/docs/controls.md`, chapter 4.1. Recorded games keep it with the other bits. The speed test, recordings that do not name it and the judge play without it.
+**Camera** on Controls is only there with 2D-HD. Free is its own zoom, Original has the views of 1998 (`controls.md`, 2.6). A look does not change it, because it belongs to the hands.
+
+**Gameplay** on Game is the choice between Original and Improved (`improved`, bit 0x40000000 of `session_flags_2`, which the original never reads). Improved is the standard. It repairs bugs that can stop a game: `engine/README.md`, "Where the two may differ". Who goes from tree to tree gets wood from each of them. And orders happen at once, not with the turns: `app/docs/controls.md`, chapter 4.1. Recorded games keep it with the other bits. The speed test, recordings that do not name it and the judge play without it.
 
 **A new player is asked first** (`app/windows/first/`): Classic or Modern graphics, that is the look Original or 2D-HD, and then the gameplay. New is a browser that keeps no setting yet. He is asked before whatever he came for: the title page, a mission in the address, the link of a match. Nobody is asked before a scene, a recorded game or a speed test, when he comes back into a room or a match where he has been, or while a program drives the page (`navigator.webdriver`, or `?nowelcome` in the address). `?welcome` asks again. If a file of it does not come, the game comes without it.
 
@@ -88,6 +92,8 @@ New windows are made with React. The parts look like the original and work with 
 **Sizes.** `--u` in CSS is a unit of the interface: a pixel of the original at 640 x 480. Write lengths as `calc(8 * var(--u))`. Where a unit would be smaller than 0.7 CSS pixels it is 1, as on the pages of the menus.
 
 **Letters** are fonts. `font.ts` makes them out of the letter pictures of the game when the first window opens, with a shape for each colour of a letter (the tables COLR and CPAL). So text in a window is ordinary text: it wraps, it is sharp at every size, and `font-family: Populous` is all that a window needs. There are `Populous`, `Populous Small` and `Populous Large`, each with a golden palette, `font-palette: --gold`, and those of the tribes: `--blue`, `--red`, `--yellow`, `--green`. Nothing of the original's artwork is in the repository.
+
+**A browser can refuse them,** by a setting (Firefox: "Allow pages to choose their own fonts"), and an add-on can put its own font everywhere. They are loaded then, and still not used. `art.ts` measures a few words to find that out. Then `letters.ts` draws the letters: each piece of text in one of our fonts gets little pictures behind it, as wide and as high as in the font, in its palette, and lines break at the same places. React keeps its own pieces of text, which are empty then. Over a field where the player types lie the letters with a cursor of their own (`letters-fields.ts`). A window needs nothing for it, but its style must not mean every element inside of a text (`button > :first-child`, not `button :first-child`). Where the fonts work nothing of this runs.
 
 **Pictures** are variables of CSS: `--glass`, `--button`, `--button-lit`, `--button-held`, `--tab`, `--tab-open`, `--tab-lit`, `--bar`, `--knob`, `--knob-lit`, `--handle`, `--handle-lit`. The painter of the interface makes them, enlarged to the next whole size. Use them with `border-image`, as `parts.css` does. They are made anew when a mission brings other colours, a mod other files, or the window another size.
 

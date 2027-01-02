@@ -40,7 +40,7 @@ type Complain = (error: unknown, name: string) => void
 const [HEIGHT, MOST] = [1024, 4096]
 /** What has grown once gets so much room, because it will grow on. */
 const MORE = 1.5
-/** Numbers per entry: box on the screen, box on the texture, how much is seen left and right. */
+/** Numbers per entry: box on the screen, box on the texture, how much is seen left and right, size of a unit. */
 const STRIDE = 12
 
 /** The texture. Sheets lie on it in rows, and when it is full it begins again. */
@@ -48,8 +48,6 @@ export class Store {
   readonly material = new NodeMaterial()
   /** Half the size of the window in its real pixels. */
   private readonly half = uniform(new Vector2())
-  /** A unit has so many pixels in each direction, before they are brought to the real size. */
-  private readonly enlarged = uniform(1)
   private readonly renderer: WebGPURenderer
   private readonly complain: Complain
   private readonly most: number
@@ -70,9 +68,8 @@ export class Store {
     this.grow(HEIGHT)
   }
 
-  look(width: number, height: number, enlarged: number): void {
+  look(width: number, height: number): void {
     this.half.value.set(width / 2, height / 2)
-    this.enlarged.value = enlarged
   }
 
   /** Nothing if there was no room for it. */
@@ -108,7 +105,7 @@ export class Store {
     this.renderer.initTexture(this.texture)
     // From now on the card has it, see `send`
     this.texture.image.data = null
-    prepare(this.material, this.texture, this.half, this.enlarged)
+    prepare(this.material, this.texture, this.half)
   }
 
   /** False if there is no room for it. */
@@ -199,13 +196,15 @@ export class Pile {
     this.sheets.length = 0
   }
 
-  /** In real pixels of the window. */
+  /** In real pixels of the window, see `Card.sheet`. */
   add(
     sheet: Sheet,
     x: number,
     y: number,
     width: number,
     height: number,
+    unitWidth: number,
+    unitHeight: number,
     left: number,
     right: number
   ): void {
@@ -220,6 +219,8 @@ export class Pile {
     this.set(at + 3, height)
     this.set(at + 8, left)
     this.set(at + 9, right)
+    this.set(at + 10, unitWidth)
+    this.set(at + 11, unitHeight)
   }
 
   private set(at: number, value: number): void {
@@ -266,12 +267,7 @@ export class Pile {
   }
 }
 
-function prepare(
-  material: NodeMaterial,
-  sheets: DataTexture,
-  half: Node<'vec2'>,
-  enlarged: Node<'float'>
-): void {
+function prepare(material: NodeMaterial, sheets: DataTexture, half: Node<'vec2'>): void {
   const shown = attribute<'vec4'>('shown', 'vec4')
   const corner = attribute<'vec3'>('position', 'vec3').xy
   const place = shown.xy.add(corner.mul(shown.zw))
@@ -280,15 +276,16 @@ function prepare(
   const size = varying(shown.zw)
   const stored = varying(attribute<'vec4'>('stored', 'vec4'))
   const seen = varying(attribute<'vec4'>('seen', 'vec4'))
-  // Each unit becomes a hard square of `enlarged` pixels. These are blended to the real size
+  // Each unit becomes a hard box of whole pixels. These are blended to the real size
   material.fragmentNode = Fn(() => {
-    const whole = stored.zw.mul(enlarged)
+    const hard = floor(seen.zw.add(0.5)).toVar()
+    const whole = stored.zw.mul(hard)
     const spot = at.div(size).mul(whole).sub(0.5).toVar()
     const first = floor(spot).toVar()
     const part = spot.sub(first).toVar()
     const pixel = (right: number, down: number) => {
       const unit = floor(
-        first.add(vec2(right, down)).clamp(vec2(0), whole.sub(1)).add(0.5).div(enlarged)
+        first.add(vec2(right, down)).clamp(vec2(0), whole.sub(1)).add(0.5).div(hard)
       )
       const colour = textureLoad(sheets, ivec2(stored.xy.add(unit).add(0.5)))
       return vec4(colour.rgb, 1).mul(colour.a)

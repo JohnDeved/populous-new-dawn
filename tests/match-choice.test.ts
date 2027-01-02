@@ -186,7 +186,7 @@ test('a cast that waits is called out once, and its shot is gone at once', { ski
   })
   assert.equal(calls, 2)
   lose()
-  match.reconnected()
+  match['forget'](() => true)
   for (let i = 0; i < 10; i++) turn()
   assert.equal(stock(), 2)
 })
@@ -218,7 +218,7 @@ test('who was chosen by a lost order is not chosen any more', { skip }, async t 
   lose()
   for (let i = 0; i < 4; i++) turn()
   assert.deepEqual(chosen(), [first.id])
-  match.reconnected()
+  match['forget'](() => true)
   // It waits while the match goes back
   turn(() => order(PICK_MORE, 0, second.id))
   for (let i = 0; i < 8; i++) turn()
@@ -243,7 +243,7 @@ test('who was let go by a lost order can be sent with the next click', { skip },
       lose()
       for (let i = 0; i < later; i++) turn()
       assert.deepEqual([chosen(), game.globals.pointer_tool], [[], 0])
-      match.reconnected()
+      match['forget'](() => true)
       for (let i = 0; i < 24; i++) {
         turn()
         // With a full hand and nobody chosen the engine would let go once more
@@ -268,7 +268,7 @@ test(
     lose()
     // The engine leaves it so after a right click on the map with a building in the hand
     game.globals.pointer_tool = 0
-    match.reconnected()
+    match['forget'](() => true)
     for (let i = 0; i < 24; i++) {
       turn()
       assert.equal(game.globals.pointer_tool, 0)

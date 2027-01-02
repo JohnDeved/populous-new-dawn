@@ -93,6 +93,8 @@ async function page() {
   const again = { needed: false, works: true }
   /** The picture waits for no file. */
   const picture = { stands: true }
+  /** What the page did whenever it was asked about the computer. */
+  const asked: string[] = []
   let hears: LineTells | undefined
   let mine: Line | undefined
   const room = createRoom({
@@ -114,6 +116,7 @@ async function page() {
     stands: () => flow.ready && picture.stands,
     look: () => ({ x: 0, y: 0, angle: 0, zoom: 0, tilt: 0, view: 1 }),
     opens: () => false,
+    computer: () => (asked.push(room.state), 'a card'),
     reach: () => (again.works ? Promise.resolve() : Promise.reject(new Error('no line'))),
   })
   const flow = createFlow({
@@ -150,7 +153,7 @@ async function page() {
     mine!.close()
     ;(hears as { over(why: string, next?: string): void }).over(why, next)
   }
-  return { game, room, flow, errors, maps, play, give, played, again, picture, refused }
+  return { asked, game, room, flow, errors, maps, play, give, played, again, picture, refused }
 }
 /** Bob has only a line, and a browser of his own. Without that he is Ann in another tab. */
 function guest(code: string, browser = 'bob', { fresh = false, place = {} } = {}) {
@@ -164,6 +167,7 @@ function guest(code: string, browser = 'bob', { fresh = false, place = {} } = {}
       bytes: ({ length }) => void (heard.orders += (length - 4) / 20),
       camera() {},
       chat() {},
+      beacon() {},
       differs() {},
       trip() {},
       broken() {},
@@ -179,7 +183,7 @@ function guest(code: string, browser = 'bob', { fresh = false, place = {} } = {}
 const codeNow = () => location.search.match(/match=(\w+)/)![1]!
 
 test('from the menu into a match, out of it, and into the next one', { skip }, async () => {
-  const { game, room, flow, errors, maps, play, give, played } = await page()
+  const { asked, game, room, flow, errors, maps, play, give, played } = await page()
   const { globals } = game
   await flow.title(MULTIPLAYER)
   assert.equal(globals.menu, MULTIPLAYER)
@@ -232,6 +236,8 @@ test('from the menu into a match, out of it, and into the next one', { skip }, a
   room.start()
   pass(1000)
   assert.equal(room.state, 'loads')
+  // The first time may take long, so it is not in the match
+  assert.deepEqual(asked, ['loads'])
   resolve()
   while (!flow.ready) await new Promise(done => setImmediate(done))
   assert.equal(room.state, 'plays')
@@ -244,10 +250,9 @@ test('from the menu into a match, out of it, and into the next one', { skip }, a
   await play(300)
   assert.ok(bob.heard.orders > 0)
 
-  // Nothing comes any more, though the line itself does not know it yet
+  // Nothing comes any more, and after a while the picture stands still
   net.isCut = true
-  await play(2000)
-  assert.ok(lines[0]!.open)
+  await play(3600)
   assert.match(room.notice!, /Connection lost/)
   assert.equal(room.say('hello?'), false)
   net.isCut = false
@@ -320,7 +325,8 @@ test('what is said into a dead line is said again, once and in its order', { ski
   net.isCut = true
   await play(20_000)
   net.isCut = false
-  await play(10_000)
+  // The last try into nothing takes 7.5 s, and the longest pause after it 6.25 s
+  await play(15_000)
   assert.equal(room.notice, undefined)
   assert.deepEqual(said(), all)
 })

@@ -265,14 +265,11 @@ static void place_guards(Object &helper, Place *places) {
 // 004ef7f0
 HOOKABLE void step_guard_orders() {
   Place places[most_places] = {};
-  i32 orders_left = i16(game_state.order_count);
-  for (const Order *order = game_state.orders + 1; orders_left != 0; order++) {
-    if (order->references == 0) continue;
-    orders_left--;
-    if (!order->is(OrderCommand::guard) || order->object == ObjectId::none) continue;
-    Object &helper = *find(order->object);
+  each_order(game_state.orders + 1, [&places](const Order &order) {
+    if (!order.is(OrderCommand::guard) || order.object == ObjectId::none) return;
+    Object &helper = *find(order.object);
     if (helper.as_guard_helper.last_turn != game_state.turn) place_guards(helper, places);
-  }
+  });
 }
 
 // Around the Shaman
@@ -291,14 +288,6 @@ static void number_guards(Tribe &tribe) {
   for (Object *person = tribe.people; person; person = person->next_in_list)
     if (guards_shaman(*person)) person->as_person.guard_place = number++;
   tribe.shaman_guard_count = number;
-}
-
-/** What draw_walk_speed does. The original does not call it here. */
-static void draw_speed(Object &person) {
-  const i32 lowest = movement_of(person).speed;
-  const u32 range = lowest >> 2;
-  person.speed = lowest + next_random(game_state.random) % (range ? range : 1);
-  if (person.has(Flag3::bloodlust)) person.speed *= 2;
 }
 
 /** The middle of the circle: she, the door of the building where she is, or the place before her Stone Head. */

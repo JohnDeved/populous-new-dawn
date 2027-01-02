@@ -28,8 +28,19 @@ declare module 'cloudflare:workers' {
     acceptWebSocket(line: Line): void
     getWebSockets(): Line[]
     setWebSocketAutoResponse(pair: object): void
+    /** The object stays until this is done. */
+    waitUntil(work: Promise<unknown>): void
     /** When a line was last answered so. */
     getWebSocketAutoResponseTimestamp(line: Line): Date | null
+  }
+  /** D1, the database. */
+  interface Database {
+    prepare(query: string): Statement
+    /** All of them, or none. */
+    batch(statements: Statement[]): Promise<unknown>
+  }
+  interface Statement {
+    bind(...values: (string | number | null | ArrayBuffer)[]): Statement
   }
   interface RateLimit {
     limit(options: { key: string }): Promise<{ success: boolean }>

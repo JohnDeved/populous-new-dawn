@@ -9,7 +9,7 @@ import { MOUSE } from '../../bridge/input.ts'
 import { GAME_OPTIONS } from '../../bridge/situation.ts'
 import { Keys } from '../../app/controls/keys.ts'
 import { type Recording, TOLD, TOLD_BITS, unpack } from '../../app/developer/recording.ts'
-import { loadRecording } from '../../app/developer/watch.ts'
+import { loadWatched } from '../../app/developer/watch.ts'
 import { createPool, serve } from '../pool.ts'
 
 const skip = !isBuilt() || !isPacked()
@@ -143,7 +143,7 @@ if (!serve(import.meta.url, check)) {
     })
     for (const mission of SPEEDRUNS) {
       const name = `speedrun-${mission}`
-      const recording = await loadRecording(name)
+      const recording = await unpack(await loadWatched(name))
       assert.equal(recording.mission, mission)
       assert.equal(recording.start, 'single')
       assert.equal(recording.land, WITH_LAND.has(mission))
@@ -152,7 +152,7 @@ if (!serve(import.meta.url, check)) {
       isPlayed(recording, name)
     }
     for (const name of ['constructor', ...SPEEDRUNS.map(mission => `win-${mission}`)])
-      await assert.rejects(loadRecording(name), /No recorded game/)
+      await assert.rejects(loadWatched(name), /No recorded game/)
     assert.equal(local.mock.callCount(), SPEEDRUNS.length)
   })
 

@@ -176,7 +176,7 @@ HOOKABLE void update_terrain_lights() {
   for (TerrainLight &light : game_state.lights) {
     if (shown >= count) return;
     if (!light.is_used) continue;
-    const Position &place = game_state.objects[u16(light.object)].position;
+    const Position &place = find(light.object)->position;
     light.x = place.x;
     light.y = place.y;
     if (!is_near_camera(light)) continue;

@@ -74,6 +74,14 @@ A player who is beaten before the end may watch the others.
 
 The key M opens the chat also while the game is paused. The original opens none then, but there is most to say. With fingers a [button at the top](controls.md#8-touch) does it, and shuts it again, as a tap beside the chat does. Who watches has none. If the lines are too long for the window only they give way, and scroll. The names with "Mute" and the field always stay.
 
+**For the own team only:**
+
+- **K opens the chat for the team,** and the button before the field, or Tab, changes between "All" and "Team". It opens when the key goes down and not with the next tick, or fast letters would be keys of the game. Who has no ally gets the chat for all. The line says "to the team".
+- **A place for the team** (I, or O beside W, A, S and D), for 10 seconds, with what players know from version 1.5: smoke in the colour of who shows it, with his name, and a yellow exclamation mark that blinks on the round map. If the place is not near what an ally sees, he gets a message tab with the same mark, and a click leads there. Else he hears the sound of a new message. All of it is the original's: the smoke of a full hut, its picture 550 and its message for information. `bridge/beacon.ts` puts them only into the world of these players, as the light of a click, so nothing of it is in the turns or in their sums.
+- Only those who still play in the team get either from the server. Who watches or is out does not: he may see the whole world, or be a friend of the others. A mute is for both.
+- A line that was begun for the team never goes to all by itself, also if the last ally leaves meanwhile. Only the button and Tab change it.
+- On a server of before they come to nobody.
+
 `call` in `app/front.ts` calls somebody back who looks at another window: a title, and a sound that is heard for 4 seconds. A browser that does not wake the sound of a hidden page still shows the title.
 
 ## Watching

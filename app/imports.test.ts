@@ -7,8 +7,10 @@ import { test } from 'node:test'
 const SHARED = [
   'app/parts.ts',
   'app/screen.ts',
+  'app/frame.ts',
   'app/full-screen.ts',
   'app/front.ts',
+  'app/mouse-keys.ts',
   'app/late.ts',
   'app/zip.ts',
 ]
@@ -18,6 +20,7 @@ const TOP = ['app/main.tsx', 'app/notes.ts', 'app/parts.ts', 'app/imports.test.t
 const TESTS = [
   'app/careful.test.ts',
   'app/flow.test.ts',
+  'app/frame.test.ts',
   'app/settings.test.ts',
   'app/own-settings.test.ts',
   'app/zip.test.ts',

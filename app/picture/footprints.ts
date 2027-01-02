@@ -1,10 +1,16 @@
-import type { Game } from '../../bridge/game.ts'
-import { offsets } from './banks.ts'
+import { type Game, offsets } from '../../bridge/game.ts'
 import { CELL_SIZE, FINE } from './bake.ts'
 import { MAP } from './ground.ts'
 
 /** Marks on the whole map, and in a cell. More push out the oldest. */
 const [MARKS, MOST] = [0x10000, 1500]
+/**
+ * All marks together last for so many turns at the least. Thousands of people would push each one out again after a few,
+ * so then only some of their steps leave any, at the least one of so many.
+ */
+const [LASTS, FEWEST] = [60, 32]
+/** A path looks different with this part of its marks more or less, but not for so few. */
+const [WORN_BY, FEW] = [0.25, 16]
 /** `next` of a mark that is not used, and of the last one of its cell. */
 const [UNUSED, LAST] = [-1, -2]
 const CELLS = MAP * MAP
@@ -32,13 +38,22 @@ export class Footprints {
    */
   readonly onPixels: (Uint16Array | undefined)[] = Array.from({ length: CELLS }, () => undefined)
   private readonly count = new Uint16Array(CELLS)
+  /** So many have come or gone in each cell since `wears` said yes. */
+  private readonly other = new Uint32Array(CELLS)
+  /** The rows of pixels in each cell where marks have come or gone, as bits. The painter clears them. */
+  readonly rows = new Uint32Array(CELLS)
   private cursor = 0
+  /** Only each of so many steps leaves marks, the steps so far, and the turn in which the ring began anew. */
+  private thinned = 1
+  private steps = 0
+  private begun = 0
   private readonly game: Game
 
   constructor(game: Game) {
     this.game = game
     const at = offsets(game, 'object')
     game.events.on('add_footprints', person => {
+      if (this.steps++ % this.thinned) return
       const x = game.engine.data.getUint16(person + at.x, true)
       const y = game.engine.data.getUint16(person + at.y, true)
       this.add(x, y)
@@ -65,8 +80,17 @@ export class Footprints {
       this.count[i] = engine.data.getUint16(lists + i * LIST_SIZE + 8, true)
     }
     this.cursor = footprint_cursor
+    // The ring goes on in the middle, so its first round says nothing
+    this.begun = Infinity
     for (const first of this.first)
       for (let mark = first; mark >= 0; mark = this.next[mark]!) this.lay(this.place[mark]!, 1)
+  }
+
+  /** Whether the path in a cell is clearly more or less worn than when this said yes the last time. */
+  wears(cell: number): boolean {
+    if (this.other[cell]! < Math.max(WORN_BY * this.count[cell]!, FEW)) return false
+    this.other[cell] = 0
+    return true
   }
 
   clear(): void {
@@ -74,8 +98,13 @@ export class Footprints {
     this.last.fill(-1)
     this.next.fill(UNUSED)
     this.count.fill(0)
+    this.other.fill(0)
+    // All rows, or a cell that was painted before would keep old marks in those where nobody walks again
+    this.rows.fill(0xffffffff)
     this.onPixels.fill(undefined)
-    this.cursor = 0
+    this.cursor = this.steps = 0
+    this.thinned = 1
+    this.begun = this.game.state.turn
   }
 
   /** One mark. It takes the place of the oldest one, on the map or in a full cell (004bf740). */
@@ -84,6 +113,7 @@ export class Footprints {
     const cell = cellOf(x, y)
     let mark = this.cursor
     this.cursor = (mark + 1) % MARKS
+    if (!this.cursor) this.thin()
     if (count[cell]! >= MOST) mark = first[cell]!
     if (next[mark] !== UNUSED) {
       const old = cellOf(place[mark]!, place[mark]! >> 16)
@@ -104,11 +134,23 @@ export class Footprints {
     this.lay(place[mark]!, 1)
   }
 
+  /** All marks have been used once more. */
+  private thin(): void {
+    const { turn } = this.game.state
+    const took = turn - this.begun
+    const steps = took > 0 ? (this.thinned * LASTS) / took : 1
+    this.thinned = Math.min(Math.max(Math.round(steps), 1), FEWEST)
+    this.begun = turn
+  }
+
   /** One mark more or less on its pixel. */
   private lay(place: number, more: number): void {
     const x = Math.floor((place & (CELL_SIZE - 1)) / PIXEL)
     const y = Math.floor(((place >>> 16) & (CELL_SIZE - 1)) / PIXEL)
-    const pixels = (this.onPixels[cellOf(place, place >> 16)] ??= new Uint16Array(FINE * FINE))
+    const cell = cellOf(place, place >> 16)
+    this.other[cell]!++
+    this.rows[cell]! |= 1 << y
+    const pixels = (this.onPixels[cell] ??= new Uint16Array(FINE * FINE))
     pixels[y * FINE + x]! += more
   }
 }

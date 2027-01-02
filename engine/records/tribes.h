@@ -2,13 +2,15 @@
 #pragma once
 #include "records/matrices.h"
 #include "records/objects.h"
+#include "records/orders.h"
 #include "records/spells.h"
 
 enum class TribeFlag : u32 {
   site_wave_runs = 0x1,
-  has_started = 0x2,     // the Shaman has done her opening walk
-  uses_vehicles = 0x20,  // routes may lead over boats and balloons
-  only_nearby = 0x80,    // the panel counts only what the camera sees
+  has_started = 0x2,        // the Shaman has done her opening walk
+  uses_vehicles = 0x20,     // routes may lead over boats and balloons
+  only_nearby = 0x80,       // the panel counts only what the camera sees
+  went_to_shaman = 0x1000,  // by her portrait, a lesson asks. Always in the first tribe
   has_trainees = 0x4000,
   was_attacked = 0x8000,
   no_reincarnation = 0x10000,
@@ -38,7 +40,7 @@ enum class TribeFlag2 : u32 {
 enum class PlayerType : u8 { computer = 1, human = 2 };
 
 constexpr int follower_tasks = 6;
-constexpr int selected_task = 1;
+constexpr int any_task = 0, selected_task = 1;
 
 #pragma pack(push, 1)
 
@@ -111,7 +113,10 @@ struct Tribe {
   Object *tower_beacons;
   Object *shaman;
 
-  u8 unknown_8a1[0x911 - 0x8a1];
+  u8 unknown_8a1[0x8bf - 0x8a1];
+  i8 staged_total;  // orders that the next command gives, one behind the other
+  i8 staged_count;
+  Order staged_orders[8];
   Position start;  // where the Shaman returns
   u16 shaman_guard_count;
   i16 shaman_guard_angle;

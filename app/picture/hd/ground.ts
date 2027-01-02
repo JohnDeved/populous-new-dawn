@@ -247,8 +247,10 @@ export class Materials {
   }
 
   /** The land has changed here. */
-  readonly add = (cell: number): void => {
+  readonly add = (cell: number, isTrodden = false): void => {
     if (this.waiting[cell]) return
+    // For its footprints the painter takes a cell again and again. The path in it wears slowly
+    if (isTrodden && !this.stage.footprints.wears(cell)) return
     this.waiting[cell] = 1
     this.changed[(this.oldest + this.count++) & (CELLS - 1)] = cell
   }

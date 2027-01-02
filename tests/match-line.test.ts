@@ -27,6 +27,7 @@ function page(
       told: room => void (heard.room = room),
       chat: (from, text) => void heard.chat.push(`${from} ${text}`),
       bytes: bytes => void (heard.turn = new DataView(bytes.buffer).getUint32(0, true)),
+      beacon() {},
       camera() {},
       differs() {},
       trip: (_, usual) => void (heard.trip = usual),
@@ -134,6 +135,26 @@ test('a dead line that nobody closes is found, and the new one goes on where the
   assert.equal(askedBy('ann').get('new'), null)
   assert.equal(net.asked[0]!.get('new'), '1')
   assert.ok(bob.heard.room!.seats.every(one => !one?.out))
+})
+
+test('a dead line is given up before the picture stands still, and a slow one has time to open', () => {
+  const { bob } = together(true)
+  net.isCut = true
+  pass(1900)
+  assert.equal(bob.heard.broken, 0)
+  // The next one needs almost four seconds until it is open
+  net.delay = 1900
+  for (let time = 1900; !bob.heard.broken; time += 20) {
+    assert.ok(time < 3100)
+    pass(20)
+  }
+  net.isCut = false
+  pass(50)
+  const { turn } = bob.heard
+  pass(9000)
+  net.delay = 10
+  assert.ok(bob.heard.turn > turn)
+  assert.equal(bob.heard.broken, 1)
 })
 
 test('a page that plays nothing is not out while the server speaks', () => {

@@ -64,7 +64,11 @@ export class Tiles {
   readonly paint = (cell: number, run: number): void => {
     const { painter, side, map } = this
     const width = run * side
-    for (let i = 0; i < run; i++) painter.paint(cell + i, pixels, i * side, width)
+    let isOther = false
+    for (let i = 0; i < run; i++)
+      isOther = painter.paint(cell + i, pixels, i * side, width) || isOther
+    // On a worn path one more footprint changes nothing
+    if (!isOther) return
     map.write((cell % MAP) * side, Math.floor(cell / MAP) * side, width, side, bytes)
   }
 

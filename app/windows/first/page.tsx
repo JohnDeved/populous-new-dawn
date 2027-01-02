@@ -1,5 +1,5 @@
 import { type PointerEvent, useCallback, useEffect, useRef, useState } from 'react'
-import { toggleFull } from '../../full-screen.ts'
+import { asksForFull, toggleFull } from '../../full-screen.ts'
 import { openFilm } from './film.ts'
 import type { Choice } from './first.ts'
 import { readWall, type Stone } from './wall.ts'
@@ -228,7 +228,7 @@ export function First({ dress, wallFor, onShown, onDone }: Given) {
       } else if (key === 'Enter' && repeat) event.preventDefault()
       else if (repeat) return
       else if (key === 'Escape') back()
-      else if (key.toLowerCase() === 'f') toggleFull()
+      else if (asksForFull(event)) toggleFull()
     }
     addEventListener('keydown', press, true)
     return () => removeEventListener('keydown', press, true)

@@ -23,7 +23,7 @@ void focus_next_person(char param_1,char param_2,undefined4 param_3)
   uVar6 = (uint)param_1;
   sStack_c = (short)param_2;
   sStack_a = (short)(param_2 >> 7);
-  ppVar1 = (T_person *)((int)(uint8_t *)&DAT_00899ed3 + ((int)param_2 + uVar6 * 6) * 2);
+  ppVar1 = (T_person *)((int)(uint8_t *)&people_shown_last + ((int)param_2 + uVar6 * 6) * 2);
   uStack_e = *(ushort *)&ppVar1->previous;
   person = ppVar1;
   if (uStack_e != 0) {

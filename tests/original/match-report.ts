@@ -84,7 +84,9 @@ export async function tellMatch(
   )
   lines.push(
     `A match on map ${plan.map}, ${clock(turns)} long: ${players.map(who).join(', ')}`,
-    `This is the file of ${seat < 0 ? 'somebody who watched' : who(seat)}. ${file.result ? `He has ${file.result}` : 'It was not decided for him'}`
+    file.sums
+      ? 'This is the file of the match server'
+      : `This is the file of ${seat < 0 ? 'somebody who watched' : who(seat)}. ${file.result ? `He has ${file.result}` : 'It was not decided for him'}`
   )
   if (more.error) lines.push(`The page has stopped with: ${more.error}`)
   const own = gameVersion()
@@ -99,7 +101,7 @@ export async function tellMatch(
   // Once more, with a look at what the page could not know
   const wrong = new Set<number>()
   const refused: string[] = []
-  const sums = new Map(seen?.sums)
+  const sums = new Map(file.sums ?? seen?.sums)
   /** Clicks on his own people with nobody selected. */
   const onOwn = new Set<Press>()
   let played: Match | undefined
@@ -128,8 +130,8 @@ export async function tellMatch(
   // He may not have seen the last turns when he made the file
   const isSameEnd = !file.result || played!.result === file.result
   if (first !== undefined) {
-    const before = seen!.sums.findLast(([turn]) => turn < first)?.[0] ?? 0
-    const right = seen!.sums.find(([turn]) => turn > first && !wrong.has(turn))?.[0]
+    const before = [...sums.keys()].findLast(turn => turn < first) ?? 0
+    const right = [...sums.keys()].find(turn => turn > first && !wrong.has(turn))
     lines.push(
       `${bad}Played again it is another game: his went another way between ${clock(before)} and ${clock(first)}` +
         ` (turns ${before} to ${first})` +
@@ -138,7 +140,7 @@ export async function tellMatch(
   } else
     lines.push(
       sums.size
-        ? `Played again it is the same game, at all ${sums.size} sums that his page has sent`
+        ? `Played again it is the same game, at all ${sums.size} sums that ${file.sums ? 'the pages have' : 'his page has'} sent`
         : 'Played again. The file has no sums, so nothing says whether his game was the same'
     )
   if (!isSameEnd)
@@ -148,7 +150,7 @@ export async function tellMatch(
     lines.push('    That says nothing, because the versions are not the same')
   const different = isAnother && !isOther
   if (!seen) {
-    lines.push('It is an older file. It has only the orders, and not what he saw')
+    if (!file.sums) lines.push('It is an older file. It has only the orders, and not what he saw')
     return { lines, different }
   }
 

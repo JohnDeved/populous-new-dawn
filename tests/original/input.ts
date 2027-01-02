@@ -4,6 +4,7 @@ import { readFileSync, writeSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { readProgram } from '../../bridge/built.ts'
 import { Game } from '../../bridge/game.ts'
+import { memoryOf } from './memory.ts'
 import { MOUSE, type Pointed } from '../../bridge/input.ts'
 import { FINE_LAND, GOOD_SOUND, MENUS, PLAYING } from '../../bridge/situation.ts'
 import { readGameFile } from '../files.ts'
@@ -121,7 +122,7 @@ for await (const line of createInterface({ input: process.stdin })) {
       else play(turn, point, keys)
       listener?.tick()
     }
-    answer(listener ? Buffer.from(listener.answer()) : game.engine.bytes.subarray(...start.data))
+    answer(listener ? Buffer.from(listener.answer()) : memoryOf(game).subarray(...start.data))
     if (watch) answer(Buffer.from(JSON.stringify(watch.found)))
   } catch (error) {
     answer(Buffer.from(String((error as Error).stack)))
