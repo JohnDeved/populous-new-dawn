@@ -55,7 +55,7 @@ async function forest(improved: boolean) {
   const all = scenery().filter(one => one.model <= TREES && one.wood === 4 * LOAD)
   for (const tree of all.toSorted((a, b) => far(a, brave!) - far(b, brave!)))
     if (trees.every(other => far(other, tree) > 2 * AT_TREE)) trees.push(tree)
-  game.order(CHOOSE, 1, brave!.id)
+  game.order(CHOOSE, 0, brave!.id)
   tick(6)
   /** As a player does, with Ctrl for one more order. */
   const clickAt = (place: typeof under, more: Partial<typeof NONE> = {}) => {
