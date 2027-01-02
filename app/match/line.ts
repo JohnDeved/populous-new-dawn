@@ -195,6 +195,9 @@ export function openLine(
 ): Line {
   const { code, name, host, have } = where
   const id = idOf(code)
+  /** With these the server lets a try that we have given up not take the place of a later one. */
+  const page = newCode()
+  let attempt = 0
   let { fresh } = where
   /** Before the match a seat is lost with the line. So a new line asks for the last place, also after a reload. */
   let place = where.place ?? placeIn(code)
@@ -228,6 +231,8 @@ export function openLine(
       name: name(),
       version: import.meta.env?.VITE_MATCH ?? '',
       time: import.meta.env?.VITE_TIME ?? '',
+      page,
+      try: String(++attempt),
     })
     if (fresh) about.set('new', '1')
     if (fresh && host) about.set('host', '1')
