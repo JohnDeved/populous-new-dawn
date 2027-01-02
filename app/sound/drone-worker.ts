@@ -6,16 +6,26 @@ const FRAMES = 20
 /** Samples of each channel in a piece. */
 const PIECE = FRAMES * FRAME
 
-/** First the drone, and the numbers of `Layer2`. After that each message asks for one more piece. */
-export type Order = { file: Uint8Array; half: Int32Array } | 'next'
+/**
+ * First a drone, with a number of its own and the numbers of `Layer2`. After that each message asks for one more piece.
+ * Another drone takes its place.
+ */
+export type Order = { drone: number; file: Uint8Array; half: Int32Array } | 'next'
 /** A piece: the left and the right side. */
-export type Answer = [left: Float32Array<ArrayBuffer>, right: Float32Array<ArrayBuffer>]
+export interface Answer {
+  drone: number
+  sides: [left: Float32Array<ArrayBuffer>, right: Float32Array<ArrayBuffer>]
+}
 
-let drone: Layer2 | undefined
+let layer: Layer2 | undefined
+let drone = 0
 
 self.addEventListener('message', ({ data }: MessageEvent<Order>) => {
-  if (data !== 'next') drone = new Layer2(data.file, data.half)
-  const piece: Answer = [new Float32Array(PIECE), new Float32Array(PIECE)]
-  for (let at = 0; at < PIECE; at += FRAME) drone!.frame(...piece, at)
-  self.postMessage(piece, { transfer: piece.map(side => side.buffer) })
+  if (data !== 'next') {
+    layer = new Layer2(data.file, data.half)
+    ;({ drone } = data)
+  }
+  const sides: Answer['sides'] = [new Float32Array(PIECE), new Float32Array(PIECE)]
+  for (let at = 0; at < PIECE; at += FRAME) layer!.frame(...sides, at)
+  self.postMessage({ drone, sides } satisfies Answer, { transfer: sides.map(side => side.buffer) })
 })

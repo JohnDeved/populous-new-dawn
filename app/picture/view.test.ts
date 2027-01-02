@@ -68,6 +68,7 @@ test('a picture notices another camera, also one that creeps, and nothing that n
   // It comes nearer and nearer to where it goes
   assert.ok(!look({ x: x + 1e-6, angle: angle + 1e-6, scale: scale + 1e-5 }))
   assert.ok(look({ x: x + 0.05 }) && look({}), 'a place on the map')
+  assert.ok(look({ x: 511.999 }) && look({ x: 512.001 }) && look({}), 'another cell')
   // Many small steps are a way
   let changes = 0
   for (let i = 1; i <= 1000; i++) changes += Number(look({ x: x + i / 1000 }))

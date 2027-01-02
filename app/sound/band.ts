@@ -33,10 +33,11 @@ export class Band implements Player {
   private fadesUntil = Infinity
   private paused = false
 
-  /** Decodes it. */
-  private drone: Worker | undefined
-  /** The next piece, once it has come. */
-  private ready: Answer | undefined
+  /** Decodes all of them. It stays, because its file may not come a second time. */
+  private decoder: Worker | undefined
+  /** The number of the last one that was started, and its next piece, once that has come. */
+  private drone = 0
+  private ready: Answer['sides'] | undefined
   private droneEnd = 0
   private droneOut!: GainNode
   /** Used again and again, so that a long drone needs little memory. */
@@ -58,8 +59,8 @@ export class Band implements Player {
     const out = (this.out = new GainNode(context))
     out.connect(this.volume)
     this.fadesUntil = Infinity
-    this.bank = undefined
-    this.forgetDrone()
+    this.bank = this.ready = undefined
+    this.drone++
     const packs = [`drone ${drone}`, ...(drums === undefined ? [] : [`drums ${drums}`])]
     const begin = () => {
       // It may have been stopped, and another one started
@@ -68,10 +69,8 @@ export class Band implements Player {
       const window = this.game.engine.address('mpeg_window')
       const { buffer } = this.game.engine.memory
       // Copies: with a part of a memory all of it would go to the other thread
-      this.drone = this.decoder(
-        file.slice(HEADER),
-        new Int32Array(buffer, window, HALF_WINDOW).slice()
-      )
+      const half = new Int32Array(buffer, window, HALF_WINDOW).slice()
+      this.decode(file.slice(HEADER), half).catch(fails)
       this.bank = drums === undefined ? undefined : this.files.read(`sound/popdrum${drums}22.sdt`)
       this.parts = []
       this.droneEnd = this.drumsEnd = context.currentTime + AHEAD
@@ -81,25 +80,31 @@ export class Band implements Player {
         .setValueAtTime(0, this.droneEnd)
         .linearRampToValueAtTime(1, this.droneEnd + FADE)
     }
-    Promise.all([this.files.later(...packs), arrived(WORKER.href)]).then(begin, error =>
-      this.game.complain(error, 'music')
-    )
+    const fails = (error: unknown) => this.game.complain(error, 'music')
+    this.files.later(...packs).then(begin, fails)
   }
 
-  private decoder(file: Uint8Array<ArrayBuffer>, half: Int32Array<ArrayBuffer>): Worker {
+  /** The drums do not wait for it. */
+  private async decode(file: Uint8Array<ArrayBuffer>, half: Int32Array<ArrayBuffer>) {
+    const { drone } = this
+    await arrived(WORKER.href)
+    if (drone !== this.drone) return
+    this.decoder ??= this.makeDecoder()
+    const order: Order = { drone, file, half }
+    this.decoder.postMessage(order, [file.buffer, half.buffer])
+  }
+  private makeDecoder(): Worker {
     const worker = new Worker(WORKER, { type: 'module' })
     worker.addEventListener('message', ({ data }: MessageEvent<Answer>) => {
-      if (this.drone === worker) this.ready = data
+      if (data.drone === this.drone) this.ready = data.sides
     })
-    worker.addEventListener('error', ({ message }) =>
+    worker.addEventListener('error', ({ message }) => {
+      // The next drone tries it with a new one
+      worker.terminate()
+      this.decoder = undefined
       this.game.complain(new Error(message || 'The drone cannot be decoded'), 'music')
-    )
-    worker.postMessage({ file, half } satisfies Order, [file.buffer, half.buffer])
+    })
     return worker
-  }
-  private forgetDrone(): void {
-    this.drone?.terminate()
-    this.drone = this.ready = undefined
   }
 
   /** Once per picture. */
@@ -110,8 +115,8 @@ export class Band implements Player {
     const time = context.currentTime
     if (this.fadesUntil <= time) {
       out.disconnect()
-      this.out = undefined
-      this.forgetDrone()
+      this.out = this.ready = undefined
+      this.drone++
       return this.done()
     }
     this.playDrone(time)
@@ -136,7 +141,7 @@ export class Band implements Player {
     this.piece++
     this.droneEnd = this.play(piece, this.droneOut, this.droneEnd)
     this.ready = undefined
-    this.drone!.postMessage('next' satisfies Order, [])
+    this.decoder?.postMessage('next' satisfies Order, [])
   }
 
   /** Plays it when the part before ends. Returns when it ends itself. */
