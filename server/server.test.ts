@@ -368,13 +368,18 @@ test('after the server has stood still the turns catch up, and the orders count 
     // Both have played on, and ordered for the turns that they have seen
     const wanted = [2, missed, missed + 5].map(turn => from + turn)
     stands(ms, () => wanted.forEach((turn, i) => (i % 2 ? a : b).order(0x55 + i, turn)))
-    const takes = 50 + 5 * missed + 90
+    const takes = 60
     pass(takes)
     const since = Math.floor(((ms + takes) / 1000) * 12)
     assert.ok(Math.abs(a.turn() - from - since) < 2, `${a.turn() - from} after ${ms} ms`)
     assert.deepEqual(
       a.orders().map(([turn]) => turn),
       wanted
+    )
+    assert.ok(
+      [a, b].every(one =>
+        one.said.every(({ seats }) => seats?.every(who => !who || who.here) ?? true)
+      )
     )
     // And then they come as always
     const before = a.turn()
@@ -390,11 +395,32 @@ test('after a long stop the clock goes on from where it was', () => {
   stands(8000, () => a.order(0x55, from + 41))
   pass(1000)
   assert.ok(a.turn() - from < 15, `${a.turn() - from}`)
-  assert.equal(a.orders()[0]![0], from + 41)
-  // And nobody can order for the next minute
+  // As far ahead as always
+  assert.equal(a.orders()[0]![0], from + 24)
+  // His next ones count too, and nobody can order for the next minute
+  for (let i = 0; i < 6; i++) a.order(0x57)
+  assert.equal(a.orders().length, 7)
   pass(4000)
   a.order(0x56, 0xffffffff)
   assert.ok(a.orders().at(-1)![0] <= a.turn() + 24)
+})
+
+test('after a restart no order is overtaken that was given in a stop before it', () => {
+  for (const all of [false, true]) {
+    const { place, a, b } = playing()
+    pass(5000)
+    stands(4700, () => a.order(0x55, a.turn() + 75))
+    const [far] = a.orders()[0]!
+    assert.ok(far > a.turn() + 41)
+    pass(60)
+    // The lines go before the object does, or with it
+    if (all) for (const one of [a, b]) one.gone()
+    pass(200)
+    place.restart()
+    const again = place.join('ann')
+    again.order(0x56)
+    assert.ok(again.orders().at(-1)![0] > far)
+  }
 })
 
 test('a try that the page has given up does not throw out the next one', () => {

@@ -59,8 +59,8 @@ const [AHEAD, MOST] = [2 * SECOND, 8]
  * their turns, for so long.
  */
 const [CATCHES_UP, LISTENS] = [5000, 50]
-/** More than that is no usual delay of a turn, and the least time between two turns that come at once. */
-const [STOOD, BETWEEN] = [250, 5]
+/** More than that is no usual delay of a turn. */
+const STOOD = 250
 /**
  * Turns without a word until a player is out, and those he has once the match is decided. Milliseconds that an
  * empty room stays.
@@ -242,14 +242,14 @@ interface Env {
 
 export class Match extends DurableObject<Env> {
   private readonly store = this.ctx.storage.kv
+  /** All orders as they go to the players, in the order in which they came. */
+  private readonly log = Array.from(this.store.list<Uint8Array>({ prefix: 'log' }), one => one[1])
   private room = this.store.get<Room>('room')
   /** Closed turns, and those that the players know of. */
   private turn = this.room?.playing ? this.resumed() : 0
   private told = this.turn
   /** Since then only one team is left. 0 before. */
   private decided = 0
-  /** All orders as they go to the players, in the order in which they came. */
-  private readonly log = Array.from(this.store.list<Uint8Array>({ prefix: 'log' }), one => one[1])
   /** The turn of each player's last order, and how many he has in it. */
   private readonly last = [0, 1, 2, 3].map(() => ({ turn: 0, many: 0 }))
   private readonly sums = new Map<number, number>()
@@ -259,8 +259,6 @@ export class Match extends DurableObject<Env> {
   private readonly heals: Heals = { until: 0, pause: PAUSE }
   private readonly healing = new Map<string, Heals>()
   private began = 0
-  /** The turn of the last mark, see `mark`. */
-  private marked = 0
   /** Of the end of this turn. There is none while the clock stands. */
   private timer: ReturnType<typeof setTimeout> | undefined
   /** It has stood still, and those who have waited are heard. */
@@ -321,11 +319,12 @@ export class Match extends DurableObject<Env> {
   /**
    * The turn after a restart: where the match would be by now, but not further than one mark. The clock may have
    * been a little early, and orders were announced for turns ahead. All of that has to be over, so no turn gets
-   * orders twice, and nobody overtakes what he has ordered before.
+   * orders twice, and nobody overtakes what he has ordered before. After a stop an order can be even later.
    */
   private resumed() {
     const { turn, at } = this.store.get<{ turn: number; at: number }>('clock')!
-    return turn + Math.min(Math.ceil((Date.now() - at) / LENGTH), MARK) + SECOND + AHEAD
+    const usual = turn + Math.min(Math.ceil((Date.now() - at) / LENGTH), MARK) + SECOND + AHEAD
+    return this.log.reduce((last, record) => Math.max(last, turnOf(record)), usual)
   }
 
   /**
@@ -492,7 +491,8 @@ export class Match extends DurableObject<Env> {
   /** A word of him, whatever it is. The clock may have stood because nobody was heard. */
   private hears(player: Player) {
     const wasQuiet = this.turn - player.heard > QUIET
-    player.heard = this.turn
+    // After a stop that is later than the last turn
+    player.heard = this.due()
     if (!this.room!.playing) return
     if (wasQuiet) this.show()
     if (!player.out) this.run()
@@ -558,10 +558,7 @@ export class Match extends DurableObject<Env> {
   private order(seat: number, packet: Uint8Array) {
     const last = this.last[seat]!
     // While we stood still the page went on
-    const due = this.due()
-    // A restart must not begin before this order
-    if (due - this.turn > SECOND && due > this.marked) this.mark(due)
-    const latest = Math.max(this.turn, due) + AHEAD
+    const latest = this.due() + AHEAD
     let turn = Math.max(this.turn + 1, last.turn, Math.min(turnOf(packet), latest))
     if (turn === last.turn && last.many === MOST) turn++
     if (!this.room!.playing || (turn > latest && packet !== GONE)) return
@@ -890,33 +887,40 @@ export class Match extends DurableObject<Env> {
     this.wait()
   }
   /** When this turn had its time. It can come later, and then the next ones catch up. */
-  private mark(turn = this.turn) {
-    this.marked = turn
-    this.keep('clock', { turn, at: this.timer ? this.began + turn * LENGTH : Date.now() })
+  private mark() {
+    const at = this.timer ? this.began + this.turn * LENGTH : Date.now()
+    this.keep('clock', { turn: this.turn, at })
   }
-  /** The turn that it should be by now, but not more than we catch up. */
+  /** The turn that it should be by now. After a stop that is too long to catch up, this one: the clock goes on from it. */
   private due(): number {
-    const now = Math.floor((Date.now() - this.began) / LENGTH)
-    return this.timer ? Math.min(now, this.turn + (CATCHES_UP / 1000) * SECOND) : this.turn
+    const late = Date.now() - this.began - this.turn * LENGTH
+    const catches = this.timer && late < CATCHES_UP
+    return this.turn + (catches ? Math.max(Math.floor(late / LENGTH), 0) : 0)
   }
   /** Each turn has its time since the beginning, so a late one does not move the next. */
-  private wait(least = BETWEEN) {
-    const left = this.began + (this.turn + 1) * LENGTH - Date.now()
-    this.timer = setTimeout(() => this.close(), Math.max(left, least))
+  private wait(time = this.began + (this.turn + 1) * LENGTH - Date.now()) {
+    this.timer = setTimeout(() => this.close(), time)
   }
 
-  /**
-   * The end of a turn. We never wait for somebody: who is late has his order in a later turn. But if no player is
-   * heard, for example because the net of one house is gone, the clock stands, or all of them would be out. Once one
-   * team is left it is decided, and goes on to its end.
-   */
+  /** The end of a turn, and after a stop of all that are due. */
   private close() {
     const late = Date.now() - this.began - (this.turn + 1) * LENGTH
-    if (late < LENGTH) this.listened = false
-    else if (late > STOOD && !this.listened) {
+    if (late > STOOD && !this.listened) {
       this.listened = true
       return this.wait(LISTENS)
     }
+    this.listened = false
+    if (late >= CATCHES_UP) this.began += late
+    do if (!this.closeTurn()) return
+    while (this.turn < this.due())
+    this.wait()
+  }
+  /**
+   * The end of a turn. We never wait for somebody: who is late has his order in a later turn. But if no player is
+   * heard, for example because the net of one house is gone, the clock stands, or all of them would be out. Once one
+   * team is left it is decided, and goes on to its end. False: the clock stands.
+   */
+  private closeTurn(): boolean {
     const { seats } = this.room!
     const left = seats.flatMap(one => (one && !one.out ? one : []))
     const isDecided = left.every(({ team }) => team === left[0]!.team)
@@ -926,9 +930,9 @@ export class Match extends DurableObject<Env> {
       this.timer = undefined
       this.mark()
       // Maybe for good, and a place where nobody is forgets the sums
-      return this.keepReplay()
+      this.keepReplay()
+      return false
     }
-    if (late > CATCHES_UP) this.began += late
     const turn = ++this.turn
     if (isDecided && !this.decided) {
       this.decided = turn
@@ -949,7 +953,7 @@ export class Match extends DurableObject<Env> {
         this.leave(seat)
       else if (quiet === QUIET + 1) this.show()
     })
-    this.wait()
+    return true
   }
 
   private closed() {
