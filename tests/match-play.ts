@@ -26,6 +26,8 @@ const TICKS = 3
 const MARCH = 11
 /** Virtual milliseconds of one turn of the engine, as on a normal computer. */
 export const WORK = 0.7
+/** Place in the state of what `break` changes: the mana of tribe 0. The random number would be right again in a turn. */
+const MANA = 80 + 0x94d
 /** Not among the spells of the bot: it ends a match. */
 const ARMAGEDDON = 18
 
@@ -431,7 +433,7 @@ export async function playMatch(plan: Plan, watch = (_match: Match) => {}): Prom
       if (trouble.what === 'cut') socket.close()
       if (trouble.what === 'hide') this.asleep = now + trouble.seconds * 1000
       if (trouble.what === 'stall') this.asleep = this.deaf = now + trouble.seconds * 1000
-      if (trouble.what === 'break') this.match!['copies'].certain.image[0]!.content[0]! ^= 0x55
+      if (trouble.what === 'break') this.match!['copies'].certain.image[0]!.content[MANA]! ^= 0x55
       if (trouble.what === 'leave') {
         this.link!.say({ leave: true })
         this.gone = true
