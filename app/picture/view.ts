@@ -117,8 +117,8 @@ export const ramp = ([from, to]: readonly [number, number], back: number): numbe
   return part * part * (3 - 2 * part)
 }
 
-/** See `View.version`: such a part of a number. */
-const ALIKE = 1e-5
+/** See `View.version`: units of the map, and such a part of all other numbers. */
+const [BESIDE, ALIKE] = [0.02, 1e-5]
 
 export class View {
   /** See `Camera.far`: for `ramp`. */
@@ -163,9 +163,10 @@ export class View {
    */
   version = 0
   private seen: number[] = []
+  /** The first two numbers are the place on the map. */
   private note(...all: number[]): void {
     const isSame = (one: number, i: number) =>
-      Math.abs(one - this.seen[i]!) <= ALIKE * Math.max(Math.abs(one), 1)
+      Math.abs(one - this.seen[i]!) <= (i < 2 ? BESIDE : ALIKE * Math.max(Math.abs(one), 1))
     if (this.seen.length && all.every(isSame)) return
     this.version++
     this.seen = all
