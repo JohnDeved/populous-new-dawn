@@ -25,7 +25,7 @@ import { type Item, sprite, text } from '../items.ts'
 import { rowOf } from '../panel/parts.ts'
 
 const POINTERS = 'point0-0'
-/** Pictures at the place where the middle button went down: for moving, and for turning. */
+/** Pictures at the pointer while the middle button is down: for moving, and for turning. */
 const MIDDLE = [28, 29]
 /** The sign that something is not possible, a picture of HFX. */
 const NO = 589
@@ -209,11 +209,11 @@ export function stepCursor(game: Game): void {
   globals.order_picture_step = step
 }
 
-/** Where the middle button went down. */
+/** The middle button is down. Its picture goes with the pointer (004adbb0, 00522807), which itself is empty then. */
 export const middleDrag: Layout = ({ globals }) => {
   const picture = MIDDLE[globals.middle_drag - 1]
   if (!picture || globals.interface_state !== PLAYING) return []
-  return [sprite(picture, 0, 0, { file: POINTERS, at: 'drag' })]
+  return [sprite(picture, 0, 0, { file: POINTERS, at: 'pointer' })]
 }
 
 /** Before a game: a larger arrow. */

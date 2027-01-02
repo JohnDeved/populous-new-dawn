@@ -358,7 +358,9 @@ if (runs('values')) {
     await press(page, '.pop-tabs button', tab, false)
     for (const { name, label, group, gone } of await shownOn(page, tab)) {
       if (gone) {
-        const grey = await partOf(page, group, label).locator(':disabled').count()
+        const part = partOf(page, group, label)
+        // A switch is the part itself, a list and a slider are in it
+        const grey = (await part.isDisabled()) ? 1 : await part.locator(':disabled').count()
         say(grey > 0, `${name} is grey:`, gone)
         continue
       }
@@ -550,7 +552,7 @@ if (runs('keys')) {
     force: true,
   })
   await page.keyboard.press('ArrowUp')
-  say((await row()) === 'Double click', 'from a grey one to the row before', await row())
+  say((await row()) === 'Zoom with the wheel', 'from a grey one to the row before', await row())
 
   // The scroll bar
   const top = () => page.evaluate(() => document.querySelector('.pop-list > div')!.scrollTop)
@@ -586,6 +588,14 @@ if (runs('keys')) {
   const habit = page.locator('.pop-row', { has: page.getByText('Play as in', { exact: true }) })
   const hands = () =>
     page.evaluate(() => [settings.get('original camera'), settings.get('original keys')].join())
+  /** Whether it zooms, and what the page says about that. */
+  const wheel = async () => {
+    const said = page.getByText(/^The wheel (no longer zooms|zooms again)\./)
+    const words = (await said.count()) ? (await said.textContent())!.split('.')[0]! : ''
+    return `${await page.evaluate(() => settings.get('wheel zoom'))}, ${words}`
+  }
+  const [RESTS, AGAIN] = ['false, The wheel no longer zooms', 'true, The wheel zooms again']
+  const turnWheel = () => partOf(page, 'Mouse', 'Zoom with the wheel').click()
   const choose = async (name: string) => {
     await habit.locator('.pop-dropdown button').first().click()
     await page.getByRole('button', { name, exact: true }).last().click({ timeout: 4000 })
@@ -594,9 +604,16 @@ if (runs('keys')) {
   await choose('Version 1.5')
   say((await hands()) === 'true,true', 'one choice brings the camera and the keys of 1.5')
   say((await habit.textContent())!.includes('Version 1.5'), 'and the row says so')
+  say((await wheel()) === RESTS, 'the wheel no longer zooms, and it says so', await wheel())
   await page.screenshot({ path: 'work/settings-habit.png' })
+  await turnWheel()
+  say((await wheel()) === 'true, ', 'nor does it say so when that is no longer true', await wheel())
+  say((await habit.textContent())!.includes('Own'), 'with the wheel it is his own way')
+  await choose('Version 1.5')
+  say((await wheel()) === RESTS, 'so he can choose 1.5 again', await wheel())
   await choose('Stonehead')
   say((await hands()) === 'false,false', 'and back')
+  say((await wheel()) === AGAIN, 'with the wheel', await wheel())
   // Own keys: Pause gets U, and keeps it
   const field = (name: string) =>
     page.locator('.pop-row', { has: page.getByText(name, { exact: true }) }).locator('.pop-key')
@@ -618,12 +635,14 @@ if (runs('keys')) {
   say(await page.getByText('150 % is 1280 x 720').isVisible(), 'and it says where the view is')
   await choose('Own')
   say((await field('Pause').textContent()) === 'O', 'and Own brings it back')
+  say((await wheel()) === AGAIN, 'with the wheel as he had it', await wheel())
   say((await hands()) === 'false,false', 'with the camera')
   // Reset takes all of it, whatever was chosen last, and keeps it
   await choose('Version 1.5')
   await press(page, '.pop-window button', 'Reset page', false)
   say((await hands()).endsWith('false'), 'Reset goes back to W A S D')
   say((await habit.textContent())!.includes('Stonehead'), 'with all keys')
+  say((await wheel()) === 'true, ', 'and with the wheel', await wheel())
   await choose('Own')
   say((await field('Pause').textContent()) === 'O', 'and even then his own are there')
   await page.screenshot({ path: 'work/settings-own-keys.png' })

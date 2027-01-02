@@ -27,8 +27,6 @@ export interface View {
   project: Picture['project']
   /** Missing while it is outside of the page. */
   pointer: Point | undefined
-  /** Where the pointer was when the middle button went down. */
-  drag: Point | undefined
 }
 
 /** Painting or Flight. */
@@ -199,12 +197,12 @@ class Painting implements Part, Sheet {
   }
 
   draw(view: View, card: Card): void {
-    const { screen, moment, project, pointer, drag } = view
+    const { screen, moment, project, pointer } = view
     const { scale } = screen
     const wide = scale * screen.across
     const { items, box, spot, from, older, seen } = this
     const { glide, at } = items[0]!
-    let anchor = at === 'pointer' ? pointer : at === 'drag' ? drag : undefined
+    let anchor = at === 'pointer' ? pointer : undefined
     let left = 1
     let right = 1
     if (spot) {

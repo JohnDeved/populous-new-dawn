@@ -1,5 +1,5 @@
 /** Keys as a whole: the sets to choose from, and the file of version 1.5. */
-import type { KeyPress, KeySets, Opened } from '../parts.ts'
+import type { Habits, KeyPress, KeySets, Opened } from '../parts.ts'
 import { ANY, type OwnActions } from './actions.ts'
 import { type FirstFit, firstFit, isHold, PRESS } from './first-fit.ts'
 import {
@@ -283,10 +283,12 @@ function besideCamera(key: string): KeyPress {
   return { ...press, key: letterAt(press.code)?.toLowerCase() ?? press.key }
 }
 
+/** As the game begins. */
+const FIRST_HABITS: Habits = { camera: false, wheel: true }
+
 /** A file does not know all keys, such as CapsLock, and nothing of mods and the camera. */
-interface Kept {
+interface Kept extends Habits {
   original: boolean
-  camera: boolean
   moves: string
   rows: Record<string, Setting>
   actions: Record<string, string>
@@ -303,8 +305,8 @@ const isText = (one: unknown) => typeof one === 'string'
 /** Somebody may have written anything there, and nothing may change before that is known. */
 function isWhole(one: unknown): one is Kept {
   if (!isObject(one)) return false
-  const { original, camera, moves, rows, actions } = one as Kept
-  const isBoth = typeof original === 'boolean' && typeof camera === 'boolean'
+  const { original, camera, wheel = true, moves, rows, actions } = one as Kept
+  const isBoth = [original, camera, wheel].every(given => typeof given === 'boolean')
   if (!isBoth || !isText(moves) || !isMap(rows, isObject) || !isMap(actions, isText)) return false
   try {
     return isObject(JSON.parse(moves))
@@ -626,10 +628,10 @@ export function createKeySets(
       })
   }
 
-  function open(text: string, hasCamera = false): Opened | undefined {
+  function open(text: string, habits: Habits = FIRST_HABITS): Opened | undefined {
     const file = readFile(text)
     if (!file) return undefined
-    keep(hasCamera)
+    keep(habits)
     const moved = putRight(file)
     const works = worksIn(renewed(file))
     const { modern = false, keys: ours = {} } = file.Stonehead ?? {}
@@ -720,7 +722,7 @@ export function createKeySets(
     return name && name in SETS && was === state() ? name : undefined
   }
   /** The keys that the player has made himself, if he has. The last ones come first. */
-  function keep(camera: boolean) {
+  function keep({ camera, wheel }: Habits) {
     if (nowOf()) return
     const { original, kept: rowsNow } = rows
     const [from, was] = lastSet()
@@ -732,6 +734,7 @@ export function createKeySets(
       actions: actions.all,
       file: read(FILE),
       isFile: from === OPENED && was === state(),
+      wheel,
     }
     const isNew = (one: Kept) => JSON.stringify(one) !== JSON.stringify(now)
     const all = [now, ...keptOnes().filter(isNew)]
@@ -746,17 +749,20 @@ export function createKeySets(
   function keptOnes(): Kept[] {
     try {
       const all = JSON.parse(read(KEPT) ?? '[]') as unknown
-      return Array.isArray(all) ? all.filter(isWhole) : []
+      // Before there was a switch for it the wheel always zoomed
+      return Array.isArray(all)
+        ? all.filter(isWhole).map(one => ({ ...one, wheel: one.wheel ?? true }))
+        : []
     } catch {
       return []
     }
   }
-  function bringOwn(place: number, camera = false) {
+  function bringOwn(place: number, habits: Habits = FIRST_HABITS) {
     const all = keptOnes()
     const kept = all[place]
-    if (!kept) return { gone: [], camera }
+    if (!kept) return { gone: [], habits }
     write(KEPT, JSON.stringify(all.filter(one => one !== kept)))
-    keep(camera)
+    keep(habits)
     write(FILE, kept.file ?? undefined)
     told = undefined
     rows.original = kept.original
@@ -772,13 +778,13 @@ export function createKeySets(
       gone: gone.map(
         name => `${rows.labelOf(firstOf(name))}: ${keys.get(name) ?? before[name] ?? ''}`
       ),
-      camera: kept.camera,
+      habits: { camera: kept.camera, wheel: kept.wheel },
     }
   }
-  function choose(name: string, camera = false): string[] {
+  function choose(name: string, habits: Habits = FIRST_HABITS): string[] {
     const set = SETS[name]
     if (!set) return []
-    keep(camera)
+    keep(habits)
     const away = actions.putAway(isOfMod)
     restFile()
     rows.original = set.original

@@ -193,12 +193,7 @@ function projected(game: Game, screen: Screen, { x, y, height }: Spot) {
 /** What hangs at the pointer or on the map, counted from the corner of the screen like the original's. */
 function fromCorner(game: Game, item: Plain, pointer: Pointer, screen: Screen): Plain[] {
   if (!item.at || !('x' in item)) return [item]
-  const anchor =
-    item.at === 'pointer'
-      ? pointer
-      : item.at === 'drag'
-        ? { x: game.globals.middle_drag_x, y: game.globals.middle_drag_y }
-        : projected(game, screen, item.at)
+  const anchor = item.at === 'pointer' ? pointer : projected(game, screen, item.at)
   const from = anchor && originOf(item, anchor, screen)
   return from ? [{ ...item, x: item.x + from.x, y: item.y + from.y }] : []
 }

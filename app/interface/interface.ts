@@ -104,7 +104,6 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
   let pointer: View['pointer']
   /** Where it or a finger was last, also after it has left the page. */
   let last: View['pointer']
-  let drag: View['drag']
   const system = new SystemPointer()
   let screen: Screen | undefined
   /** The window as the last picture had it, and the screens that the elements get. */
@@ -382,7 +381,6 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
       stepCursor(game)
       if (screen) stepBook(game, screens.page.panel)
       stepFade(game)
-      if (!game.globals.middle_drag) drag = pointer
     },
     over(given, moment) {
       const changed = loads !== Boolean(moment.loads) || !sameScreen(whole, moment.screen)
@@ -397,7 +395,7 @@ export function createInterface(game: Game, files: Files, picture: Picture): Int
       const at = pointer && placeOn(screens, own, pointer.x, pointer.y)
       elements.get('pointer')!.hidden = guided ? !pointer : system.draw(game, own, at) || touched
       const { project } = picture
-      const all: View = { game, screen, moment, project, pointer, drag }
+      const all: View = { game, screen, moment, project, pointer }
       for (const element of elements.values()) {
         const on = screenFor(element.name)
         if (sameUnits(on, screen)) element.draw(all, given)

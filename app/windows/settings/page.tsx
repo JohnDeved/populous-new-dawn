@@ -1,5 +1,14 @@
 import { useCallback, useRef, useState, useSyncExternalStore } from 'react'
-import type { KeyPress, KeyRow, KeySets, Mods, OwnKeys, Setting, Settings } from '../../parts.ts'
+import type {
+  Habits,
+  KeyPress,
+  KeyRow,
+  KeySets,
+  Mods,
+  OwnKeys,
+  Setting,
+  Settings,
+} from '../../parts.ts'
 import { ModList } from '../mods/page.tsx'
 import { hasPlainLetters } from '../parts/art.ts'
 import { presetOf, type Presets, setPreset } from './presets.ts'
@@ -77,7 +86,7 @@ export function SettingsPage(given: Given) {
     setChosen(name)
   }
   function reset(which: readonly Setting[], keys: boolean) {
-    if (keys) ownKeys.sets?.keep(hasOriginalCamera(settings))
+    if (keys) ownKeys.sets?.keep(habitsOf(settings))
     for (const { name, standard } of which) settings.set(name, standard)
     // Behind "Move with": each of its two has camera keys of its own
     if (keys) ownKeys.reset()
@@ -182,30 +191,40 @@ function ownsOf({ kept }: KeySets, hasOwn: boolean) {
     placeOf: (name: string) => OWNS.indexOf(name) - before,
   }
 }
-const hasOriginalCamera = (settings: Settings) => settings.get('original camera') === true
+const habitsOf = (settings: Settings): Habits => ({
+  camera: settings.get('original camera') === true,
+  wheel: settings.get('wheel zoom') === true,
+})
 
-/** What the hands of a player know: the camera and the keys at once. */
+/** What the hands of a player know: the camera, the wheel and the keys at once. */
 const HABITS = { Stonehead: false, 'Version 1.5': true } as const
 function Habit({ settings, sets }: { settings: Settings; sets: KeySets }) {
   const [said, setSaid] = useState<readonly string[]>([])
+  /** The last choice has changed this about the wheel. */
+  const [turned, setTurned] = useState<boolean>()
   const [ours, theirs] = sets.names
+  const zooms = habitsOf(settings).wheel
   const isSame = (isOld: boolean) =>
     sets.now === (isOld ? theirs : ours) &&
+    zooms === !isOld &&
     // Only 2D-HD has another one
     (settings.get('2d-hd') === 'off' || settings.get('original camera') === isOld)
   const now = Object.entries(HABITS).find(([, isOld]) => isSame(isOld))?.[0] ?? OWN
   const owns = ownsOf(sets, now === OWN)
   function choose(name: string) {
     const isOld = HABITS[name as keyof typeof HABITS]
-    const camera = hasOriginalCamera(settings)
+    const before = habitsOf(settings)
     if (isOld === undefined && owns.placeOf(name) < 0) return
-    const own = isOld === undefined ? sets.bringOwn(owns.placeOf(name), camera) : undefined
-    const gone = own?.gone ?? sets.choose((isOld ? theirs : ours)!, camera)
+    const own = isOld === undefined ? sets.bringOwn(owns.placeOf(name), before) : undefined
+    const gone = own?.gone ?? sets.choose((isOld ? theirs : ours)!, before)
     setSaid([
       ...(isOld ? ['How much you see is View on the page Graphics: 150 % is 1280 x 720.'] : []),
       ...(gone.length ? [`These keys are gone: ${gone.join(', ')}`] : []),
     ])
-    settings.set('original camera', own?.camera ?? isOld)
+    settings.set('original camera', own?.habits.camera ?? isOld)
+    const wheel = own?.habits.wheel ?? !isOld
+    setTurned(wheel === zooms ? undefined : wheel)
+    settings.set('wheel zoom', wheel)
     // The last one draws the page with the new keys
     settings.set('original keys', sets.isOriginal)
   }
@@ -213,7 +232,7 @@ function Habit({ settings, sets }: { settings: Settings; sets: KeySets }) {
     <>
       <Row
         label="Play as in"
-        hint="Camera and keys at once. Version 1.5 is the one of the community, with the camera of 1998. Your own keys stay in this list."
+        hint="Camera, wheel and keys at once. Version 1.5 is the one of the community, with the camera of 1998. Your own keys stay in this list."
       >
         <Dropdown
           value={now}
@@ -226,6 +245,13 @@ function Habit({ settings, sets }: { settings: Settings; sets: KeySets }) {
           {line}
         </Text>
       ))}
+      {turned === zooms && (
+        <Text small>
+          {zooms
+            ? 'The wheel zooms again. The switch for it is below, under Mouse.'
+            : 'The wheel no longer zooms. The switch for it is below, under Mouse.'}
+        </Text>
+      )}
     </>
   )
 }
@@ -267,7 +293,7 @@ function Sets({ sets, settings, draw }: { sets: KeySets; settings: Settings; dra
     setTimeout(() => URL.revokeObjectURL(link.href), 1000)
   }
   async function open(file: File) {
-    const opened = sets.open(await file.text().catch(() => ''), hasOriginalCamera(settings))
+    const opened = sets.open(await file.text().catch(() => ''), habitsOf(settings))
     if (!opened) return setSaid(['This is no key file of version 1.5, or a comma in it is wrong.'])
     const { left, wrong } = opened
     done()
@@ -296,10 +322,10 @@ function Sets({ sets, settings, draw }: { sets: KeySets; settings: Settings; dra
           onChange={name => {
             const isSet = names.includes(name)
             if (!isSet && owns.placeOf(name) < 0) return
-            const camera = hasOriginalCamera(settings)
+            const habits = habitsOf(settings)
             const gone = isSet
-              ? sets.choose(name, camera)
-              : sets.bringOwn(owns.placeOf(name), camera).gone
+              ? sets.choose(name, habits)
+              : sets.bringOwn(owns.placeOf(name), habits).gone
             done()
             setSaid(gone.length ? ['These keys are gone:', ...gone] : [])
           }}
