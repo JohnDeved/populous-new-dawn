@@ -11,6 +11,8 @@ const [CURSOR, MARK] = ['game-cursor', 'game-mark']
 type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
 
 export const FIELD_STYLE = `
+/* What is around a field carries its letters along when a list scrolls */
+:has(> ${FIELD}) { position: relative }
 ${FIELD} { position: absolute; box-sizing: border-box; overflow: hidden; pointer-events: none; border: 0 solid transparent }
 ${FIELD} > div { display: flex; flex-direction: column; justify-content: center; min-height: 100%; white-space: pre; position: relative }
 ${FIELD}.lines > div { display: block; white-space: pre-wrap; overflow-wrap: anywhere }
@@ -237,11 +239,20 @@ function spotAt(
       for (const child of node.childNodes) visit(child)
   }
   visit(over)
-  const high = parseFloat(getComputedStyle(over).lineHeight) / 2 || 10
-  // A letter has no height, and stands on its line
-  const line = spots.filter(({ box }) => Math.abs(box.bottom - high / 2 - y) <= high)
-  const [near] = (line.length ? line : spots).toSorted(
-    (a, b) => Math.abs(middle(a.box) - x) - Math.abs(middle(b.box) - x)
+  // The browser says of each line where letters of its own would be. Ours have the same middle. They are higher than a
+  // line, and where two lines meet the lower one counts
+  const row = over.firstElementChild!.firstElementChild!
+  const style = getComputedStyle(row)
+  const [high, line] = [lineOf(style) ?? 0, parseFloat(style.lineHeight) || 0]
+  const lines = Array.from(row.getClientRects(), ({ top, bottom }) => {
+    // A letter has no height, and stands on its line
+    const own = spots.filter(({ box }) => box.bottom > top && box.bottom < bottom + 1)
+    const isEmpty = own.every(({ at: one }) => text[one] === '\n')
+    return { own, top: (top + bottom - (isEmpty ? line : Math.max(high, line))) / 2 }
+  })
+  const { own = spots } = lines.findLast(({ top }) => y >= top) ?? lines[0] ?? {}
+  const [near] = own.toSorted(
+    (one, other) => Math.abs(middle(one.box) - x) - Math.abs(middle(other.box) - x)
   )
   if (!near) return { letter: 0, place: 0 }
   // Nothing of this line comes behind its end
