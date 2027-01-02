@@ -7,7 +7,7 @@ import type { Records } from '../../bridge/names.ts'
 import { showsBox } from '../../bridge/situation.ts'
 import type { KeyPress, KeyRow, OwnKeys } from '../parts.ts'
 import { nameOf as keyName, type OwnActions, placeNameOf } from './actions.ts'
-import { BUTTONS, hears, type Keys, NO_KEY } from './keys.ts'
+import { BUTTONS, hears, type Keys, NO_KEY, ON_FROM_RESULT } from './keys.ts'
 import { keyOf as fileKeyOf, placeOf } from './key-file.ts'
 import { groupOfRow, inGroups, TURN } from './groups.ts'
 import { CLICKS, LET_GO, PRESS } from './first-fit.ts'
@@ -32,6 +32,8 @@ const [ENTER, PAD_ENTER, YES, NO] = [0x1c, 0x9c, 0x15, 0x31]
 const MOUSE_CODES = [0xf0, 0xf2, 0xf1]
 /** `key_binding.modifiers`: Shift, Ctrl and Alt, if it does not look at them. */
 const IGNORED = 0x38
+/** And if it needs them. */
+const NEEDED = 7
 /** What the original does not change and has no name for, but version 1.5 does. */
 const MORE = new Map([
   [193, 'Guard the Shaman'],
@@ -121,6 +123,7 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
         !(row.gate & CHEAT) &&
         // Turning is for a moment, and lets these have the key else
         (action !== TURN || row.events & WHILE_HELD) &&
+        !(wanted.modifiers & NEEDED && row.action === ON_FROM_RESULT) &&
         keys.codeOf(row) === code &&
         HELD.some(held => hears(row, held) && hears(wanted, held))
     )
@@ -231,7 +234,9 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
   const isHeard = (code: number, held: number, moment?: Moment) =>
     table.some(
       row =>
-        isHere(row, code, held) && (row.events & WHILE_HELD || clash(momentOf(row.action), moment))
+        isHere(row, code, held) &&
+        !(held && row.action === ON_FROM_RESULT) &&
+        (row.events & WHILE_HELD || clash(momentOf(row.action), moment))
     )
   /** By the address of the condition of a row. */
   const conditions = new Map(
@@ -312,6 +317,25 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
     return { key: isLetter ? letter : code, events: (events & ~(BY_CODE | BY_LETTER)) | kind }
   }
 
+  /** The names of all others on this key, also if they only listen to it. */
+  function allOn(
+    event: KeyPress,
+    asks: number | string,
+    isWanted: (action: number | string) => boolean = () => true
+  ): string[] {
+    const [code, held] = [keys.heard(event.code, event.key), heldWith(event)]
+    const names = (actions?.heard(event) ?? []).map(one => rowNamed(firstOf(one)))
+    const numbers = rows()
+      .filter(one => code !== undefined && keys.codeOf(one) === code && hears(one, held))
+      .map(one => one.action)
+    const all = new Set<number | string>([...names, ...numbers])
+    // With Shift a key can be for something else, and then they do not share it
+    return own
+      .list()
+      .filter(({ action }) => action !== asks && all.has(action) && isWanted(action))
+      .map(({ name }) => name)
+  }
+
   const own: OwnKeys = {
     list: () =>
       inGroups([
@@ -364,22 +388,15 @@ export function createOwnKeys(game: Game, keys: Keys, actions?: OwnActions): Own
       const way = keys.moves.list().find(one => one.action === (moving ?? alone))
       return (way ?? all.find(one => one.action === action))?.name
     },
-    othersOn(event, asks) {
-      const [code, held] = [keys.heard(event.code, event.key), heldWith(event)]
-      const names = (actions?.heard(event) ?? []).map(one => rowNamed(firstOf(one)))
-      const numbers = rows()
-        .filter(one => code !== undefined && keys.codeOf(one) === code && hears(one, held))
-        .map(one => one.action)
-      const all = new Set<number | string>([...names, ...numbers])
-      return (
-        own
-          .list()
-          // With Shift a key can be for something else, and then they do not share it
-          .filter(({ action }) => action !== asks && !clash(momentOf(action), momentOf(asks)))
-          .filter(({ action }) => all.has(action))
-          .map(({ name }) => name)
-      )
+    whoHears(event, asks) {
+      const code = keys.heard(event.code, event.key)
+      return [
+        ...allOn(event, asks),
+        ...(code !== undefined && keys.steers(code) ? ['The camera'] : []),
+      ]
     },
+    othersOn: (event, asks) =>
+      allOn(event, asks, action => !clash(momentOf(action), momentOf(asks))),
     clear(first, isSecond) {
       const action = isSecond ? secondOf(first) : first
       if (keys.moves.has(action)) {

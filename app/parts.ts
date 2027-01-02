@@ -697,6 +697,8 @@ export interface OwnKeys {
   userOf(event: KeyPress, action: number | string): string | undefined
   /** The names of all others on this key. They share it with this action. */
   othersOn(event: KeyPress, action: number | string): readonly string[]
+  /** All others that listen to this key, at whatever moment. To say why it cannot be had. */
+  whoHears(event: KeyPress, action: number | string): readonly string[]
   /**
    * What a key does now that goes down, or comes up. The name of one of ours, or `row` and the number of one of the
    * original. Empty: nothing, and the engine is not to have it either. Undefined: it is for the engine.

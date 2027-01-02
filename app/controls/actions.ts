@@ -129,7 +129,8 @@ export class OwnActions extends Places<Action> implements Actions {
     const exact = all.filter(([, one]) => shown(one.key) === key)
     const wanted = ANY + key.split('+').at(-1)
     // Something else is on the key with Shift, or what else may be held
-    const isFree = ({ bound }: Held) => !this.isTaken(key, bound)
+    const isFree = ({ bound }: Held) =>
+      !this.isTaken(key, bound) && !exact.some(([, one]) => clash(one.bound, bound))
     const loose = all.filter(
       ([, one]) => one.loose.length > 0 && without(key, one.loose) === one.key && isFree(one)
     )

@@ -35,7 +35,9 @@ type Chosen = Partial<Record<string, Key>>
 const NONE: Key = ['', '']
 
 const nameOf = (place: string, typed = '') =>
-  typed.length === 1 && typed !== ' ' ? typed.toUpperCase() : place.replace(/^(Key|Digit)/, '')
+  typed.length === 1 && typed !== ' ' && !/^(Numpad|Intl)/.test(place)
+    ? typed.toUpperCase()
+    : place.replace(/^(Key|Digit)/, '')
 
 /** In the order of the other keys, with their bits as in `key_binding.modifiers`. */
 const MODIFIERS = [

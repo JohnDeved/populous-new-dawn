@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { firstFile, keysOf, readFile, setKeys, writeFile } from '../app/controls/key-file.ts'
 import { isBuilt, isPacked } from '../bridge/built.ts'
+import { STATISTICS_OPEN } from '../bridge/situation.ts'
 import { connect } from './connect.ts'
 import { begin } from './first.ts'
 
@@ -33,6 +34,8 @@ const moreOf = (held: number) => ({
 async function mission(kept?: ReadonlyMap<string, string | null>) {
   const game = await begin()
   const { page, controls } = connect(game, undefined, undefined, kept)
+  const button = (kind: 'mousedown' | 'mouseup', number: number, more = {}) =>
+    page.fire(kind, { button: number, ...NONE, ...more })
   game.engine.call('set_up_menus')
   const { ownKeys } = controls
   const { player } = game
@@ -69,6 +72,7 @@ async function mission(kept?: ReadonlyMap<string, string | null>) {
     sets: ownKeys.sets!,
     tick,
     fire,
+    button,
     does,
     prevented,
     give: (name: string, code: string, more = {}, second = false) =>
@@ -409,3 +413,121 @@ test('a key of the camera between two taps of a group ends them', { skip }, asyn
     assert.equal(far < 0x2000, !between, `${between}: ${far}`)
   }
 })
+
+test(
+  'the space bar, the key beside Shift and all of the keypad can be had with Ctrl',
+  { skip },
+  async () => {
+    const { give, shown, fire, does, ownKeys } = await mission()
+    for (const [i, code] of ['Space', 'IntlBackslash', 'NumpadDivide', 'NumpadDecimal'].entries()) {
+      const more = { ...CTRL, key: [' ', '<', '/', '.'][i] }
+      // The key below Escape on a Mac is for cheats, and has this name there
+      if (code === 'IntlBackslash' && navigator.platform.startsWith('Mac')) continue
+      assert.ok(give('Turn right', code, more), code)
+      assert.deepEqual(shown('Turn right'), [`Ctrl+${code}`, ''])
+      fire('keydown', ctrl, CTRL)
+      fire('keydown', code, more)
+      assert.match(does(), /^turns/, code)
+      fire('keyup', code, more)
+      fire('keyup', ctrl)
+      assert.ok(!give('Blast', code, more), code)
+      ownKeys.reset()
+      assert.ok(give('Blast', code, more), code)
+      assert.equal(ownKeys.press(event(code, more)), 'spell 2')
+      ownKeys.reset()
+    }
+    // Alone the space bar turns a building, and the page says so
+    assert.ok(!give('Turn right', 'Space', { key: ' ' }))
+    const has = (code: string, more = {}) => ownKeys.whoHears(event(code, more), 'turn right')[0]
+    assert.match(has('Space', { key: ' ' })!, /rotate building/i)
+    assert.equal(has('KeyF', { shiftKey: true }), 'Full screen')
+    assert.equal(has('ArrowLeft', CTRL), 'The camera')
+  }
+)
+
+test('each way can have each free key with Ctrl, and then does just that', { skip }, async () => {
+  const { give, fire, game, controls, ownKeys } = await mission()
+  const states = game.engine.address('keys_held')
+  const settle = () => {
+    for (let i = 0; i < 3; i++) {
+      controls.aim()
+      game.tick({ turn: false, controls: () => controls.deliver() })
+    }
+  }
+  const ways = [72, 80, 75, 77, 71, 73]
+  const names = ['Forward', 'Back', 'Left', 'Right', 'Turn left', 'Turn right']
+  const letters = Array.from({ length: 26 }, (_, i) => `Key${String.fromCharCode(65 + i)}`)
+  for (const [i, name] of names.entries())
+    for (const code of letters) {
+      // The guards have it
+      if (!give(name, code, CTRL)) assert.ok(ownKeys.userOf(event(code, CTRL), ''), code)
+      else {
+        fire('keydown', ctrl, CTRL)
+        fire('keydown', code, CTRL)
+        settle()
+        const down = ways.filter(one => game.engine.bytes[states + one])
+        assert.deepEqual(down, [ways[i]], `${name}: ${code}`)
+        fire('keyup', code, CTRL)
+        fire('keyup', ctrl)
+        settle()
+        assert.ok(!ways.some(one => game.engine.bytes[states + one]), `${name}: ${code} stays`)
+      }
+      ownKeys.reset()
+    }
+})
+
+test('keys of the keypad have their own names', { skip }, async () => {
+  const { give, shown } = await mission()
+  assert.ok(give('Forward', 'Numpad1', { key: '1' }))
+  assert.deepEqual(shown('Forward'), ['Numpad1', ''])
+})
+
+test(
+  'a key with Shift is for who was given it, and not for who only allows Shift',
+  { skip },
+  async () => {
+    const { give, ownKeys } = await mission()
+    const shifted = { shiftKey: true }
+    for (const [code, was] of [
+      ['KeyF', 'full screen'],
+      ['KeyT', 'find'],
+      ['Digit7', 'spell 8'],
+    ] as const) {
+      const more = { ...shifted, key: code === 'Digit7' ? '&' : code.at(-1)! }
+      assert.equal(ownKeys.press(event(code, more)), was)
+      assert.ok(give('Deselect one', code, more))
+      assert.equal(ownKeys.press(event(code, more)), 'deselect one')
+      assert.equal(ownKeys.press(event(code)), was)
+      ownKeys.reset()
+    }
+  }
+)
+
+test(
+  'a button at the side of the mouse closes the statistics, and can be for the camera too',
+  { skip },
+  async () => {
+    const { give, fire, button, does, tick, game } = await mission()
+    const isOpen = () => Boolean(game.globals.level_flags_1 & STATISTICS_OPEN)
+    fire('keydown', 'KeyI')
+    tick(3)
+    fire('keyup', 'KeyI')
+    tick(3)
+    assert.ok(isOpen())
+    button('mousedown', 3)
+    tick(3)
+    button('mouseup', 3)
+    tick(3)
+    assert.ok(!isOpen())
+    // First the button, which fills the screen alone, and then Ctrl
+    assert.ok(give('Full screen', 'Mouse4'))
+    assert.ok(give('Turn right', 'Mouse4', CTRL))
+    button('mousedown', 3)
+    assert.equal(does(), '')
+    fire('keydown', ctrl, CTRL)
+    assert.match(does(), /^turns/)
+    button('mouseup', 3, CTRL)
+    fire('keyup', ctrl)
+    assert.equal(does(), '')
+  }
+)

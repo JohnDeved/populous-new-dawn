@@ -88,6 +88,7 @@ export class Watch implements Controls {
     forget() {},
     click: () => undefined,
     othersOn: () => [],
+    whoHears: () => [],
     userOf: () => undefined,
     clear() {},
     reset() {},
