@@ -2,6 +2,9 @@
 #include "objects/objects.h"
 #include "records/state.h"
 
+/** How somebody is in a building. */
+enum class Occupancy : i8 { hidden, outside, in_sight = 3, in_tower };
+
 extern "C" {
   /** Whether he may not walk into this cell with a building. */
   u8 building_blocks_person(const Object *person, const Cell *cell);
@@ -10,6 +13,8 @@ extern "C" {
   /** What stops a person at a place, an Obstacle, or 0. */
   u8 person_step_collision(const Object *person, const Position *place);
   void clear_person_orders(Object *person);
+  /** Put a person into a building, or back on the ground where he is. */
+  void set_person_occupancy(Object *person, Occupancy how);
   /** Which column of the followers panel he belongs to. */
   i32 classify_follower_task(const Object *person);
   /** A shot makes the Angel angry. She goes for the shooter, unless she already hunts a Firewarrior. */
