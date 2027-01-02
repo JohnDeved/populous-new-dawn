@@ -12,8 +12,8 @@ import { booted, type Plan, playMatch, skip, stage } from './match-play.ts'
 const [OBJECTS, OBJECT, SHORT_LIVED] = [0x89d178 + 0x432b0, 179, 1840]
 const [KIND, DOES, X, Y] = [0x2a, 0x2c, 0x3d, 0x3f]
 const PERSON = 1
-/** So far he may be drawn from where he was: the time of a track has steps, and the way to the server hangs on it. */
-const NEAR = 6
+/** So far he may be drawn from where he was. */
+const NEAR = 0.01
 /** After a way to the middle of it nobody knows who was still gliding. 512 is a cell. */
 const STILL_GLIDES = 40
 

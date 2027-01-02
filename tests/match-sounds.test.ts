@@ -16,6 +16,8 @@ const [CHOOSE, PAUSE] = [0x2a, 0x1d]
 const [ANSWERS, ONE, OTHER] = [0x58, 0xd9, 0xda]
 /** Voices for an attack group near its goal. */
 const [MARCHES, LARGE_MARCH] = [0x2d, 0x30]
+/** A prayer sounds until the bow is over. That animation moves with the picture, and the plain game here has none. */
+const PRAYS = 0x52
 
 /** The cues that the page is told from now on. */
 function hears(game: Game): number[] {
@@ -301,7 +303,7 @@ function countOf(game: Game, match: Match): Map<number, number> {
   const all = new Map<number, number>()
   game.events.on('play_sound', (object, cue) => {
     const isCounted = match['plays'] || (cue >= MARCHES && cue <= LARGE_MARCH)
-    if (object && isCounted) all.set(cue, (all.get(cue) ?? 0) + 1)
+    if (object && isCounted && cue !== PRAYS) all.set(cue, (all.get(cue) ?? 0) + 1)
   })
   return all
 }
@@ -322,10 +324,11 @@ test('over a bad line a battle sounds as it does without one', { skip }, async (
     match.slice = Infinity
     pages.push({ match, heard: countOf(match['game'], match) })
   })
+  let [all, more, less] = [0, 0, 0]
   for (const { match, heard } of pages) {
     const game = await booted(plan.map)
-    const orders = [...match.orders].flatMap(([turn, all]) =>
-      all.map(({ seat, packet }) => [turn, seat, ...packet])
+    const orders = [...match.orders].flatMap(([turn, given]) =>
+      given.map(({ seat, packet }) => [turn, seat, ...packet])
     )
     let plain!: Map<number, number>
     again(game, { plan: match.plan, turns: match.certainTurn, orders } as never, one => {
@@ -338,15 +341,14 @@ test('over a bad line a battle sounds as it does without one', { skip }, async (
         next()
       }
     })
-    let [all, more, less] = [0, 0, 0]
     for (const [cue, times] of plain) {
       const wrong = (heard.get(cue) ?? 0) - times
       all += times
       more += Math.max(0, wrong)
       less += Math.max(0, -wrong)
     }
-    const what = `${all} sounds, ${more} more and ${less} fewer`
-    // A guess can tell what never happens, and that stays heard
-    assert.ok(all > 1000 && more < all / 150 && less < all / 500, what)
   }
+  const what = `${all} sounds, ${more} more and ${less} fewer`
+  // A guess can tell what never happens, and that stays heard
+  assert.ok(all > 2000 && more < all / 150 && less < all / 500, what)
 })

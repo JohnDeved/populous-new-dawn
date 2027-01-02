@@ -18,7 +18,7 @@ import { type HandResult, type HandTask, playHands } from './duel-hands.ts'
 import { createPool, serve } from './pool.ts'
 
 type Kept = DuelResult & { plan: DuelPlan }
-type LineOf = Pick<DuelPlan, 'pings' | 'jitter' | 'spikes' | 'holes'>
+type LineOf = Pick<DuelPlan, 'pings' | 'jitter' | 'spikes' | 'holes' | 'back'>
 
 const LINES: Record<string, LineOf> = {
   30: { pings: [30, 30] },
@@ -30,6 +30,7 @@ const LINES: Record<string, LineOf> = {
   '30-150': { pings: [30, 150] },
   wifi: { pings: [60, 60], jitter: 8, spikes: 0.02 },
   holes: { pings: [60, 60], jitter: 3, holes: 10 },
+  uneven: { pings: [60, 250], back: 250 },
 }
 const MODES = ['match', 'lockstep', 'none'] as const
 const SITUATIONS = [...Object.keys(SCENES), 'two'] as (SceneName | 'two')[]

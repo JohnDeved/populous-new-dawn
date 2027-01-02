@@ -294,7 +294,7 @@ export async function createHand() {
     match['lateSince'] = Infinity
     match['choice'].isEarly = false
     match['glide']['asides'].clear()
-    for (const list of ['freed', 'starts', 'trips'] as const) match[list].length = 0
+    for (const list of ['freed', 'starts', 'ways'] as const) match[list].length = 0
     match['heard'].clean(Infinity)
     match['ticks'].clear()
     match['copies'].certain.take()

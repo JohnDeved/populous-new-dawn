@@ -5,6 +5,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Match } from '../bridge/match.ts'
 import { HEAP } from '../bridge/engine.ts'
+import { offsets } from '../bridge/game.ts'
+import { CHOSEN } from '../bridge/match-memory.ts'
 import { playMatch, skip } from './match-play.ts'
 
 /** What may stay as the shown game has left it. */
@@ -68,7 +70,9 @@ const DATA = 0x580000
 
 /** Writes down what has changed between two turns of the certain game. */
 function watch(match: Match, found: Map<string, string>) {
-  const { description, bytes } = match['game'].engine
+  const game = match['game']
+  const { description, bytes } = game.engine
+  const flags = game.player.address + offsets(game, 'tribe').flags
   const globals = Object.entries(description.globals).toSorted(([, a], [, b]) => a[0] - b[0])
   const own = new Uint8Array(HEAP)
   for (const { at, content } of match['screen']['parts']) own.fill(1, at, at + content.length)
@@ -83,7 +87,9 @@ function watch(match: Match, found: Map<string, string>) {
     for (let i = 0; match.certainTurn && i < nowFast.length; i++) {
       if (nowFast[i] === beforeFast[i]) continue
       for (let at = 4 * i; at < 4 * i + 4; at++) {
-        if (own[DATA + at] || now[at] === before[at]) continue
+        // Of the flags of his tribe the screen has those for the click
+        const bits = now[at]! ^ before[at]!
+        if (own[DATA + at] || !(DATA + at === flags ? bits & ~CHOSEN : bits)) continue
         const [name, [start]] = globals.findLast(([, [address]]) => address <= DATA + at)!
         if (stays.has(name) || found.has(name)) continue
         found.set(name, `${name} + ${DATA + at - start}, turn ${match.certainTurn}`)
