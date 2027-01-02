@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isBuilt, isPacked, readProgram } from '../bridge/built.ts'
 import { Game } from '../bridge/game.ts'
-import { isOffered, offerLevels } from '../bridge/levels.ts'
+import { offerLevels } from '../bridge/levels.ts'
 import { GAME_MENU, LEVELS, MAIN_MENU, MENUS } from '../bridge/situation.ts'
 import { packedFiles } from './packs.ts'
 
@@ -105,9 +105,11 @@ test(
     game.start(LAVA_FLOW, 'single')
     for (let i = 0; i < 30; i++) game.turn()
     assert.match(said(game)[0]!, /^The totems on this land/)
-    // Afterwards the list comes again
+    // Afterwards the list comes again, with the same one chosen
     inMenus(game)
-    assert.equal(game.globals.menu, LEVELS)
-    assert.ok(isOffered(game.globals.level_number))
+    assert.deepEqual([game.globals.menu, game.globals.level_number], [LEVELS, LAVA_FLOW])
+    // But after the credits or a demo the main menu
+    inMenus(game)
+    assert.equal(game.globals.menu, MAIN_MENU)
   }
 )
