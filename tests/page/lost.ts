@@ -83,10 +83,11 @@ for (const card of process.argv.length > 2 ? process.argv.slice(2) : ['webgpu', 
     await started
     await page.evaluate(() => picture.settled)
   }
-  if (errors) bad++
-  console.log(`${errors ? 'BAD ' : '    '}${card}, missions in 2D-HD: ${errors} errors`)
   await page.setViewportSize({ width: 640, height: 480 })
   await page.evaluate(() => (picture.change({ hd: 'off' }), picture.settled))
+  if (errors) bad++
+  console.log(`${errors ? 'BAD ' : '    '}${card}, missions in 2D-HD: ${errors} errors`)
+  errors = 0
 
   let mission = 1
   for (const [name, deed] of Object.entries(DEEDS))
@@ -139,6 +140,8 @@ for (const card of process.argv.length > 2 ? process.argv.slice(2) : ['webgpu', 
           `${good ? '    ' : 'BAD '}${card}, ${what}: ${name} after ${moment} ms; ${seen.size} colours ${problem}`
         )
       }
+  if (errors) bad++
+  console.log(`${errors ? 'BAD ' : '    '}${card}: ${errors} errors after that`)
   await page.close()
 }
 await browser.close()
