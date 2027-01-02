@@ -21,8 +21,8 @@ const BEHIND = 30
  * all lie on each other.
  */
 const RIM = [0.004, 0.022] as const
-/** Roofs are about so high, in camera units, and half an icon in units of the screen. */
-const [ROOF, HALF] = [330, 8]
+/** Half the height of most buildings, in camera units. */
+const WAIST = 165
 
 /** So much of people and effects themselves shows: they go while their marks come. */
 export const beforeMarks = ({ hd, view }: Pick<Stage, 'hd' | 'view'>): number =>
@@ -94,10 +94,9 @@ class OnBall implements OnScreen {
     this.find(x, y)
     return this.found
   }
-  /** An icon stands with its foot over the roof. */
+  /** The middle of a building. Over its roof an icon would seem to belong to the land behind it. */
   above(x: number, y: number): { x: number; y: number } {
-    this.find(x, y, ROOF)
-    this.found.y -= HALF
+    this.find(x, y, WAIST)
     return this.found
   }
   near(): number {

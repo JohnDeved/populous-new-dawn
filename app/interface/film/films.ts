@@ -41,6 +41,11 @@ const ENOUGH = 10
 const PATIENCE = 10
 /** After so many seconds without a new picture something else should move. */
 const LATE = 0.7
+/** The story is black for its first 11 seconds. After so many milliseconds the page says how to go on. */
+const INTRO: FilmName = 'p3intro1'
+const TELLS = 1000
+/** A picture with a brighter colour than this can be seen, of 255. */
+const DARK = 24
 /** The film goes on so many seconds after its next sound has come at last. */
 const SOON = 0.1
 /** A slow page counts as standing still, in seconds. */
@@ -66,27 +71,39 @@ const STYLE = {
   film: 'position: fixed; inset: 0; z-index: 100; background: #000; cursor: none; touch-action: none',
   // As wide as 640 x 480 fits into the window. The height comes from the picture
   canvas: 'position: absolute; inset: 0; margin: auto; width: min(100vw, 400vh / 3); height: auto',
+  // Where #message of start.css is, which covers it if there is something to say
+  hint: 'position: absolute; inset: auto 0 14%; margin: auto; opacity: 0; transition: opacity 0.6s',
 }
 
 /**
  * `filesOf` gives the addresses of a film's files, which together are the film. `skips` says that one
- * is better left out.
+ * is better left out. `hintOf` makes the words that say how to skip one.
  */
 export function createFilms(
   game: Game,
   filesOf: (name: string) => Promise<string[]>,
-  skips: (name: string) => boolean = () => false
+  skips: (name: string) => boolean = () => false,
+  hintOf?: () => HTMLElement
 ): Films {
   const news: News = { loads: false, waits: false }
   let playing = 0
   let last = Promise.resolve()
 
+  /** The film is worth more than the words. */
+  function hint() {
+    try {
+      return hintOf?.()
+    } catch (error) {
+      game.complain(error, 'words over a film')
+      return undefined
+    }
+  }
   function play(name: string): Promise<void> {
     if (skips(name)) return last
     playing++
     game.events.tell('stop_music')
     last = last
-      .then(() => show(filesOf(name), news))
+      .then(() => show(filesOf(name), news, name === INTRO ? hint() : undefined))
       .catch((error: unknown) => game.complain(error, `film ${name}`))
       .finally(() => playing--)
     return last
@@ -113,11 +130,21 @@ export function createFilms(
 }
 
 /** Plays a film to its end, or until somebody has enough. */
-async function show(files: Promise<string[]>, news: News): Promise<void> {
+async function show(files: Promise<string[]>, news: News, hint?: HTMLElement): Promise<void> {
   news.loads = news.waits = true
   const film = document.createElement('div')
   film.style.cssText = STYLE.film
+  if (hint) {
+    hint.style.cssText += STYLE.hint
+    film.append(hint)
+  }
   document.body.append(film)
+  const light = (opacity: string) => hint && (hint.style.opacity = opacity)
+  const tells = setTimeout(light, TELLS, '1')
+  const seen = () => {
+    clearTimeout(tells)
+    light('0')
+  }
   const ended = Promise.withResolvers<void>()
   const forget = listen(ended.resolve)
   let context: AudioContext | undefined
@@ -137,12 +164,13 @@ async function show(files: Promise<string[]>, news: News): Promise<void> {
     if (await Promise.race([arrived(WORKER.href), ended.promise.then(() => true)])) return
     worker = new Worker(WORKER, { type: 'module' })
     worker.addEventListener('error', ({ message }) => ended.reject(new Error(message)))
-    run = new Run(film, context, worker, ended, news)
+    run = new Run(film, context, worker, ended, news, seen)
     settle()
     files.then(run.load, ended.reject)
     await ended.promise
   } finally {
     if (run) run.over = true
+    clearTimeout(tells)
     news.loads = news.waits = false
     forget()
     forgetFront()
@@ -187,6 +215,8 @@ class Run {
   over = false
   readonly volume: GainNode
   private readonly canvas = document.createElement('canvas')
+  /** Called with the first picture that is not dark. Then undefined. */
+  private seen: (() => void) | undefined
   private readonly paper: CanvasRenderingContext2D
   private readonly context: AudioContext
   private readonly worker: Worker
@@ -213,10 +243,13 @@ class Run {
     context: AudioContext,
     worker: Worker,
     ended: PromiseWithResolvers<void>,
-    news: News
+    news: News,
+    seen: () => void
   ) {
+    this.seen = seen
     this.canvas.style.cssText = STYLE.canvas
-    film.append(this.canvas)
+    // Under the words
+    film.prepend(this.canvas)
     this.paper = this.canvas.getContext('2d', { alpha: false })!
     this.context = context
     this.volume = new GainNode(context)
@@ -321,9 +354,19 @@ class Run {
       canvas.style.aspectRatio = `640 / ${height > 240 ? height : 2 * height}`
     }
     paper.putImageData(new ImageData(pixels, width, height), 0, 0)
+    if (!this.seen || !isSeen(pixels)) return
+    this.seen()
+    this.seen = undefined
   }
 
   private order(order: Order): void {
     this.worker.postMessage(order, 'old' in order && order.old ? [order.old.buffer] : [])
   }
+}
+
+/** Not each pixel: only what fills some place counts. */
+function isSeen(pixels: FilmPicture['pixels']): boolean {
+  for (let i = 0; i < pixels.length; i += 64)
+    if (Math.max(pixels[i]!, pixels[i + 1]!, pixels[i + 2]!) > DARK) return true
+  return false
 }

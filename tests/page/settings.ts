@@ -552,7 +552,11 @@ if (runs('keys')) {
     force: true,
   })
   await page.keyboard.press('ArrowUp')
-  say((await row()) === 'Zoom with the wheel', 'from a grey one to the row before', await row())
+  say(
+    (await row()) === 'Zoom with the mouse wheel',
+    'from a grey one to the row before',
+    await row()
+  )
 
   // The scroll bar
   const top = () => page.evaluate(() => document.querySelector('.pop-list > div')!.scrollTop)
@@ -595,7 +599,7 @@ if (runs('keys')) {
     return `${await page.evaluate(() => settings.get('wheel zoom'))}, ${words}`
   }
   const [RESTS, AGAIN] = ['false, The wheel no longer zooms', 'true, The wheel zooms again']
-  const turnWheel = () => partOf(page, 'Mouse', 'Zoom with the wheel').click()
+  const turnWheel = () => partOf(page, 'Mouse', 'Zoom with the mouse wheel').click()
   const choose = async (name: string) => {
     await habit.locator('.pop-dropdown button').first().click()
     await page.getByRole('button', { name, exact: true }).last().click({ timeout: 4000 })

@@ -527,6 +527,8 @@ export interface Controls extends Part {
   originalCamera: boolean
   /** How far the view goes while the middle button drags it, 1 as in the original. */
   dragSpeed: number
+  /** Also with the free zoom the middle button moves the land, as in the original. Else it turns the view there. */
+  wheelMoves: boolean
   /** How fast keys and the edge of the screen move the view, 1 as in the original. */
   moveSpeed: number
   /** How fast keys turn the view, 1 as in the original. With `turnsFaster` Shift doubles it. */
