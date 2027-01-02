@@ -284,7 +284,10 @@ const missions = positionals.length
   ? positionals.map(Number)
   : Array.from({ length: MISSIONS }, (_, i) => i + 1)
 for (const mission of missions) {
-  for (const how of ['single', 'campaign'] as const) {
+  // The worlds of the expansion and the missions of the demo are in no campaign
+  for (const how of mission > MISSIONS
+    ? (['single'] as const)
+    : (['single', 'campaign'] as const)) {
     const seed = first * 1000 + mission
     const { turn, end, bytes, wrong } = await (page
       ? inPage(page, mission, how, seed)

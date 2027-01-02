@@ -19,7 +19,7 @@ import { Clock, SHOW_TURN, type Tick } from '../bridge/clock.ts'
 import { demoEnds, endList, FIRST_DEMO, nextDemo, showsDemo } from '../bridge/demo.ts'
 import { startCampaign } from '../bridge/campaign.ts'
 import type { Game } from '../bridge/game.ts'
-import { CREDITS, landOf, LEVELS, MENUS, PLAYING, STAR_MAP } from '../bridge/situation.ts'
+import { CREDITS, landOf, MENUS, PLAYING, STAR_MAP } from '../bridge/situation.ts'
 import type { Controls, Files, Part } from './parts.ts'
 
 /** Packs that the screens besides a mission need, by `interface_state`. */
@@ -242,7 +242,6 @@ export function createFlow(needs: Needs): Flow {
   const title = (menu?: number) =>
     change(async () => {
       await boot()
-      if (menu === LEVELS) await files.load('levels')
       engine.call('set_interface_state', MENUS, MENUS, 1, 0)
       globals.startup_page_seen = Number(menu !== undefined)
       if (menu !== undefined) {

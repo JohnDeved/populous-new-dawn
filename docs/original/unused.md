@@ -409,7 +409,7 @@ Neither the manual nor the key card mentions any of this.
 | Three intro films, Japanese and Chinese pictures | versions for other languages |
 | `trailer.tgq` | "Coming Soon" in the main menu; it advertises another game |
 
-**Expansion disc.** "Undiscovered Worlds" has 12 missions and 12 maps for several players, in the folder `levluw` of the same installer. They use some of what is unused here:
+**Expansion disc.** "Undiscovered Worlds" has 12 missions and 12 maps for several players, see [missions](missions.md#undiscovered-worlds-and-the-demo). They use some of what is unused here:
 
 - Model sets 3 and 5, so two of the three sets of trees. Not set 4.
 - Landscapes 2, f, k and r.

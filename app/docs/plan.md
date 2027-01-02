@@ -57,7 +57,7 @@ A part imports from `bridge/`, `parts.ts`, `screen.ts`, `late.ts`, `zip.ts` and 
 | `?mission=5` | a mission |
 | `?mission=5&campaign` | the star map of a campaign in which all missions before this one count as won. The campaign goes on from there |
 | `?watch=speedrun-1`, `?watch=/work/report.zip` | a recorded game, also from the report of a player |
-| `?missions`, `?levels` | a row with all missions; the original's own list of them |
+| `?missions`, `?levels` | a row with all missions; the list of single levels |
 | `?scene=box` | a saved moment of the original. `&run` lets it go on, `&part=0.4` shows it between two turns |
 | `&crowd=4000` | each mission begins with a battle of so many more people of two tribes, on the widest field of its map, and the camera goes there. Others come for those who fall, so it goes on. With more than about 15,000 a smaller share fights, because orders and places for fights run out. Without `mission` it is mission 16, which has the widest. Without saves and reports |
 | `&exact`, `&webgl`, `&world` | the look of the original's card, the second backend, the world without the interface |

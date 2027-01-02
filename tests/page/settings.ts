@@ -44,7 +44,7 @@ const PAGE = process.env.PAGE ?? 'http://localhost:5173/'
 const wanted = process.argv.slice(2)
 const runs = (name: string) => !wanted.length || wanted.includes(name)
 /** The row that opens the options, by the menu. */
-const ROW_OF: Record<number, number> = { [MAIN_MENU]: 5, [GAME_MENU]: 4 }
+const ROW_OF: Record<number, number> = { [MAIN_MENU]: 6, [GAME_MENU]: 4 }
 const PAGES = ['Game', 'Controls', 'Graphics', 'Sound', 'Mods']
 /** Least height of what a finger presses, in CSS pixels. */
 const FINGER = 36

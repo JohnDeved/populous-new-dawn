@@ -100,7 +100,7 @@ const [HUTS, HUT, SPELLS, BLAST] = [
 ] as const
 const [SHAMAN, HOLDS_BUILDING] = [7, 7]
 /** Row Multiplayer of the main menu. */
-const MULTIPLAYER = [320, 239] as const
+const MULTIPLAYER = [320, 269] as const
 const FOLDER = 'work/match'
 /** What each player may have as he likes. The games have to stay equal all the same. */
 const TASTES = [

@@ -1,5 +1,4 @@
 /** Missions of mods. docs/original/missions.md has the form of the files. */
-import type { Game } from '../../bridge/game.ts'
 import type { Level, Placed } from '../parts.ts'
 
 /** Cells along each side, and units of the map in a cell. */
@@ -14,10 +13,6 @@ const SCENERY = 5
 const [VERSION, SUNLIGHT] = [11, 32]
 /** Nothing, as the original writes it where a script is missing (00492be0). */
 const EMPTY_SCRIPT = [12, 1003, 1004, 1019]
-/** The campaign record has room for levels up to here. */
-const LAST = 29
-/** Such a level: with nothing of the campaign. */
-const NO_LEVEL = 99
 const NUMBERS = [100, 255] as const
 
 const three = (number: number) => String(number).padStart(3, '0')
@@ -75,26 +70,4 @@ function put(data: DataView, at: number, one: Placed): void {
   data.setUint16(at + 3, place(one.x), true)
   data.setUint16(at + 5, place(one.y), true)
   data.setUint16(at + (one.class === SCENERY ? 10 : 7), one.angle ?? 0, true)
-}
-
-/** Numbers of missions among the files of a mod that no campaign has. */
-export const ownLevels = (paths: Iterable<string>): number[] =>
-  [...paths].flatMap(path => {
-    const number = Number(/^levels\/levl2(\d{3})\.hdr$/.exec(path)?.[1] ?? 0)
-    return number > LAST ? [number] : []
-  })
-
-/**
- * While there are missions with high numbers, a save leaves the campaign record alone: the original
- * would write behind its end. What it would keep there is in our saves anyway.
- */
-export function guardRecord(game: Pick<Game, 'hooks'>): (() => void)[] {
-  return [
-    game.hooks.add('store_level_in_campaign', {
-      replace: (original, level) => (level! > LAST ? 0 : original(level!)),
-    }),
-    game.hooks.add('restore_level_from_campaign', {
-      replace: (original, level) => original(level! > LAST ? NO_LEVEL : level!),
-    }),
-  ]
 }
