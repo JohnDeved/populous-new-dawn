@@ -185,10 +185,13 @@ export function offerLevels(game: Game): void {
     },
   })
   // The base game chooses level 1, which is not among them. The expansion: what was chosen last
+  let last = 0
   hooks.add('list_single_levels', {
+    before: () => void (last = OFFERED.indexOf(globals.level_number)),
     after({ args: [list] }) {
-      const { chosen, entries } = game.view('menu_list', list!)
-      const entry = entries + Math.max(chosen, 0) * game.sizeOf('menu_entry')
+      const menu = game.view('menu_list', list!)
+      menu.chosen = Math.max(last < 0 ? menu.chosen : last, 0)
+      const entry = menu.entries + menu.chosen * game.sizeOf('menu_entry')
       globals.level_number = game.view('menu_entry', entry).value
     },
   })
@@ -202,11 +205,15 @@ export function offerLevels(game: Game): void {
       globals.level_number = level
     },
   })
-  // After a level it goes back to its list (0046e6be), and not at the start of the program
+  // After a level it goes back to its list (0046e6be). After the credits or a demo the main menu comes as ever
+  let plays = false
+  const begins = { after: () => void (plays = isOffered(globals.level_number)) }
+  hooks.add('start_single_level', begins)
+  hooks.add('load_game', begins)
   hooks.add('open_front_menu', {
     after() {
-      if (globals.startup_page_seen && isOffered(globals.level_number))
-        engine.call('open_menu', LEVELS)
+      if (plays && globals.startup_page_seen) engine.call('open_menu', LEVELS)
+      plays = false
     },
   })
 }

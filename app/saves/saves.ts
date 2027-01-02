@@ -5,6 +5,7 @@
  */
 import type { Game } from '../../bridge/game.ts'
 import { type SavedMods, writeImage } from '../../bridge/image.ts'
+import { isOffered } from '../../bridge/levels.ts'
 import {
   canSave,
   capture,
@@ -534,7 +535,12 @@ export function createSaves(needs: Needs): Saves {
       const at = entries + row * game.sizeOf('menu_entry')
       const slot = game.view('menu_entry', at).value
       const place = places.get(slot)
-      if (slot > QUICK && place) engine.writeText(at, `${game.words(at)}  ${timeOf(place.date)}`)
+      if (slot <= QUICK || !place) continue
+      // The engine names the mission by its number. Nobody knows that of a world of the expansion
+      const words = isOffered(place.mission)
+        ? game.words(at).replace(/\d+$/, game.levelTitle(place.mission))
+        : game.words(at)
+      engine.writeText(at, `${words}  ${timeOf(place.date)}`)
     }
   }
 

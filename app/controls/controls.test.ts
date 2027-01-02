@@ -252,6 +252,11 @@ test('keys go by letter, those that move by place', () => {
   tick()
   assert.equal(heard('Tab', 'Tab'), undefined)
   assert.equal(heard('NumpadDivide', '/'), undefined)
+  // In the menus before a game it leads into a list
+  const { interface_state: screen } = globals
+  globals.interface_state = MENUS
+  assert.equal(heard('Tab', 'Tab'), 'f')
+  globals.interface_state = screen
   // Any key ends the Rolling Demo, but for the browser's own two
   globals.demo_flags = DEMO_SHOWS
   assert.equal(heard('Tab', 'Tab'), 'f')
