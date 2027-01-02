@@ -738,6 +738,32 @@ def orders(s):
             s.set('building', 'occupants', building, s.ident(within[i]) if i < len(within) else 0, i)
         s.call('set_dismantling', building, s.below(2))
         s.call('cancel_invalid_orders')
+    ends_of_orders(s, things)
+
+
+def ends_of_orders(s, things):
+    """People lose an order: for wood, to guard the Shaman, or to attack somebody who counts them."""
+    for person in s.random.sample(s.objects[PERSON], 8):
+        tribe = s.below(4)
+        row, shaman, target = s.row('tribes', 'tribe', tribe), s.one(s.objects[PERSON]), s.one(things)
+        put_fields(s, 'person', person, tribe=tribe, state=s.one((10, 10, 33, 19)), substate=s.one((1, 1, 1, 0, 2)),
+                   order_cursor=s.below(8), order_state=s.one((3, 7)), work_target=s.one((0, s.ident(target), s.ident(target))),
+                   assignment=s.one((0, 0x20, 0x8000, 0x120)), immediate_order=s.one((0, 0, 1)))
+        put_fields(s, 'object', target, reaction_timer=s.below(3))
+        s.set('object', 'flags4', target, s.get('object', 'flags4', target) | s.one((0, 0x100000)))
+        s.set('object', 'flags2', target, s.get('object', 'flags2', target) & ~1 | s.chance(4))
+        put_fields(s, 'person', shaman, model=7, speed=s.one((0, 40, 40)))
+        s.set('object', 'flags3', shaman, s.one((0, 0, 0x80000)))
+        s.set('object', 'flags2', shaman, s.get('object', 'flags2', shaman) & ~1)
+        s.o.set_u32(row + offset('tribe', 'shaman'), s.one((0, shaman, shaman)))
+        put_fields(s, 'tribe', row, shaman_guard_count=s.one((0, 1, 1, 2, 5)), shaman_guards_changed=0)
+        for i in range(8):
+            s.set('person', 'orders', person, s.one((0, 1 + i, 1 + i)), i)
+            owned = s.one((0, 0, s.ident(s.one(s.objects[SCENERY]))))
+            put_fields(s, 'order', s.row('orders', 'order', 1 + i), command=s.one((7, 7, 30, 30, 19, 21, 3)), flags=s.one((0, 0, 1)),
+                       references=s.one((1, 1, 2)), object=owned)
+        for place in (s.get('person', 'order_cursor', person), -1, s.below(8)):
+            s.call('remove_person_order', person, place)
 
 
 def targets(s):

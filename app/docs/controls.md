@@ -412,6 +412,7 @@ The community plays with its own version 1.5 and the Matchmaker. What we know of
 | A key for each spell, each building and the Shaman | the page Controls, see above |
 | Deselect one, deselect five | **U**, **Shift+U** |
 | Alt + click on an own building: take it down, or stop that | the same in improved gameplay, with nothing in hand. And **Shift+K** for the one under the pointer, always |
+| Trees in a row with Ctrl: the wood is put down at each | the same in improved gameplay, see `remove_person_order` in `engine/orders/removal.cpp` |
 | Any resolution | View, 100 % to 225 % (2.6) |
 | Mouse speed | Drag speed, and Moving speed for the keys and the edge |
 | All of it at once | "Play as in" at the top of the page Controls: camera and keys, and whether the wheel zooms |

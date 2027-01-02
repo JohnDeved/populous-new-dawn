@@ -49,6 +49,9 @@ extern "C" {
   u32 copied_tribe(const Object *spy);
   void drop_spy_disguise(Object *spy);
   void draw_walk_speed(Object *person);
+  void leave_marching_formation(Object *person);
+  /** Whether he is on his way to somebody whom he has chosen to attack. That one counts him. */
+  u32 has_attack_reservation(const Object *person);
   /** Draw a speed and show the animation of walking. */
   void start_walking(Object *person);
   void stop_person_movement(Object *person);
@@ -64,6 +67,14 @@ extern "C" {
 /** Ours: each mission counts its turns from 0 again. */
 void forget_full_cells();
 #endif
+
+/** What draw_walk_speed does, for where the original does not call it. */
+inline void draw_speed(Object &person) {
+  const i32 lowest = movement_of(person).speed;
+  const u32 range = lowest >> 2;
+  person.speed = lowest + next_random(game_state.random) % (range ? range : 1);
+  if (person.has(Flag3::bloodlust)) person.speed *= 2;
+}
 
 /** enter_state for a person: he remembers the state he had. */
 inline void change_state(Object &person, PersonState state) {

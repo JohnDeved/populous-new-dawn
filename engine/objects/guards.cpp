@@ -290,14 +290,6 @@ static void number_guards(Tribe &tribe) {
   tribe.shaman_guard_count = number;
 }
 
-/** What draw_walk_speed does. The original does not call it here. */
-static void draw_speed(Object &person) {
-  const i32 lowest = movement_of(person).speed;
-  const u32 range = lowest >> 2;
-  person.speed = lowest + next_random(game_state.random) % (range ? range : 1);
-  if (person.has(Flag3::bloodlust)) person.speed *= 2;
-}
-
 /** The middle of the circle: she, the door of the building where she is, or the place before her Stone Head. */
 static MapPoint middle_of_guards(const Object &shaman, const Object *building) {
   if (building) {

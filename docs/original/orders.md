@@ -101,7 +101,7 @@ Which target field counts is decided in this order: 4, 0x800, object flags, raw 
 - Attaching a queued order clears `order_cell`. Attaching to a used fixed slot overwrites it and leaks the old record's reference.
 - `00436db0` cancels orders whose target object is gone, order 26, order 27 when the head is in state 12, and orders 11 and 25 whose cell is no longer valid. The last case also deletes guard posts on that cell. It also checks staged orders.
 - Order 7 brings the wood to a building site only if no later order waits in the slots after the cursor. Otherwise it ends as soon as the wood is in hand.
-- Order 7 keeps carried wood when the previous order was also 7 (`assignment` bit 0x8000). Otherwise the wood is dropped at the start.
+- Order 7 keeps carried wood when the previous order was also 7 (`assignment` bit 0x8000, set by `remove_person_order` 004364d0). Otherwise the wood is dropped at the start. So who is sent from tree to tree works at the second one for nothing: he can carry only 100 (run).
 - When the queue reaches order 31, it is replaced by order 8 if its point is in an own building, else by order 3 (00436870).
 - After 840 turns a sermon (17, 31, 32) ends only if an order waits in the slots after the cursor. Otherwise it starts over. An order that order 32 interrupted sits **in** the cursor slot, so it does not end the sermon.
 - Entering an ordinary hut or a tower clears all orders. Schools keep them, and the trained person inherits them.
