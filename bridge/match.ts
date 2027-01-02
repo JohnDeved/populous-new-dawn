@@ -231,7 +231,7 @@ export class Match {
   readonly watches: boolean
   /** Milliseconds of work in a tick. A test makes them few. */
   slice = WORK
-  /** The way to the server and back, in milliseconds. */
+  /** The way to the server and back in milliseconds, as an order needs it: so far is the picture ahead of the news. */
   trip = 100
 
   readonly plan: MatchPlan
@@ -319,7 +319,8 @@ export class Match {
   private tickedAt = -Infinity
   /** Since when all of them come far too late. */
   private lateSince = Infinity
-  private readonly trips: number[] = []
+  /** The last ways to the server and back, see `follow`. */
+  private readonly ways: { trip: number; least: number }[] = []
   private measuredAt = -Infinity
   private pace = 1
   /** The page has stood still, and the picture is not in time again. */
@@ -433,7 +434,7 @@ export class Match {
       const isLate = turn > new DataView(packet.buffer).getUint32(0, true)
       // After a reload the old ones come again
       if (isLate && closed - this.turn <= GAP) this.log.minute.count('late')
-      this.answered(packet, now)
+      this.answered(packet, now, closed)
     }
     this.track?.news(closed, this.known - before, this.known)
     if (closed > this.closed) {
@@ -475,11 +476,12 @@ export class Match {
     })
   }
 
-  /** An order has come back. Those that were given before it never will. */
-  private answered(packet: Uint8Array, now: number): void {
+  /** An order has come back, and the server had closed so many turns by then. Those before it never will. */
+  private answered(packet: Uint8Array, now: number, closed: number): void {
     const at = this.given.findIndex(one => isSame(one.packet, packet))
     if (at < 0) return
-    this.follow(now - this.given[at]!.at)
+    const { at: sent } = this.given[at]!
+    this.follow(now - sent, sent - (closed + 1) * TURN)
     const { log, given } = this
     for (const { turn, packet: lost } of given.splice(0, at + 1).slice(0, -1)) log.lost(turn, lost)
   }
@@ -489,17 +491,27 @@ export class Match {
     this.track?.trip(trip)
     this.follow(trip)
   }
-  private follow(trip: number): void {
+  /** `least`: an order for turn 0 came in time at least until then. */
+  private follow(trip: number, least = -Infinity): void {
     const now = this.now()
+    const { ways } = this
     // After a hole in the line all that has waited comes at once. Only the last one says how long the way is
     const isSame = now - this.measuredAt < TOGETHER
-    if (isSame) trip = Math.min(trip, this.trips.pop()!)
-    else this.measuredAt = now
+    if (isSame) {
+      const last = ways.pop()!
+      trip = Math.min(trip, last.trip)
+      least = Math.max(least, last.least)
+    } else this.measuredAt = now
     this.log.way(trip, isSame)
-    this.trips.push(trip)
-    if (this.trips.length > MEASURED) this.trips.shift()
+    ways.push({ trip, least })
+    if (ways.length > MEASURED) ways.shift()
+    // An order was there before the next turn closed, however long the answer took. By the answer alone the picture would
+    // be too far ahead, and the more it is, the more of it is a guess. But no way is shorter than the shortest
+    const first = Math.min(...this.starts)
+    const shortest = Math.min(...ways.map(one => one.trip))
+    const trips = ways.map(one => Math.max(Math.min(one.trip, first - one.least), shortest))
     // Now and then one takes very long. That is no reason to be far ahead all the time
-    this.trip = this.trips.toSorted((a, b) => b - a)[Math.ceil((this.trips.length - 1) / 4)]!
+    this.trip = trips.toSorted((a, b) => b - a)[Math.ceil((trips.length - 1) / 4)]!
   }
 
   /** The line to the server is new. It tells again what it has announced and not closed. */
@@ -962,7 +974,7 @@ export class Match {
     this.play('shown', turn, rest)
     shown.sums.set(turn, sumOf(this.game.engine))
     shown.turn = turn
-    this.glide.turn(this.trip)
+    this.glide.turn()
     // Also of one that was lost on its way
     if (turn >= this.castTurn) this.game.waitingCast = 0
   }

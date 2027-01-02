@@ -19,6 +19,7 @@ import {
   SKY,
   WON,
 } from '../bridge/situation.ts'
+import { dice } from './match-bot.ts'
 import { files, skip } from './match-play.ts'
 import {
   BALLOON,
@@ -55,6 +56,8 @@ const [SPELL, ARMAGEDDON] = [11, 18]
 const WALK = 3
 /** Bits of `load_level_flags`: the view shakes with the next picture, and has shaken with the last one. */
 const [SHAKES, HAS_SHAKEN] = [0x40, 0x20]
+/** The turn that an order is for. */
+const turnOf = (packet: Uint8Array) => new DataView(packet.buffer).getUint32(0, true)
 /** Bit of a player's `flags`: he has chosen only ghosts. */
 const ONLY_GHOSTS = 4
 
@@ -703,19 +706,66 @@ test(
       match['shown'].wrong = true
       return [1, 2, 3].map(() => (play(it, 1), Math.abs(game.asides!.get(id)?.x ?? 0)))
     }
-    for (const [trip, left] of [
-      [100, 5 / 6],
-      [450, 0.9],
+    for (const [far, left] of [
+      [200, 0.8],
+      [1000, 0.9],
     ] as const) {
-      match.trip = trip
-      const [, before, after] = puts(1000) as [number, number, number]
-      assert.ok(Math.abs(after / before - left) < 0.01, `${after / before} at ${trip} ms`)
+      const [, before, after] = puts(far) as [number, number, number]
+      assert.ok(Math.abs(after / before - left) < 0.01, `${after / before} from ${far}`)
       play(it, 90)
     }
     // Long after the last hole nobody has walked ten cells
     assert.deepEqual(puts(5000), [0, 0, 0])
   }
 )
+
+test('a line that brings the news unevenly does not drive the picture ahead', { skip }, async t => {
+  const { game, match, order, orders, server, wait } = await table(t)
+  // Each way takes so long, and the one back up to so much more. But nothing overtakes anything
+  const [WAY, UNEVEN] = [140, 250]
+  const random = dice(5)
+  /** An order, or a ping: when it left. */
+  type Word = Uint8Array | number | undefined
+  const up: { at: number; word: Word }[] = []
+  const down: { at: number; closed: number; word: Word }[] = []
+  let [real, closed, played, last, early, many] = [0, 0, 0, 0, 0, 0]
+  const tell = (word?: Word) => {
+    last = Math.max(last, real + WAY + random(UNEVEN))
+    down.push({ at: last, closed, word })
+  }
+  const begins = match.time(0)
+  while (real < 30_000) {
+    wait(1)
+    real++
+    if ((closed + 1) * TURN <= real) {
+      closed++
+      tell()
+    }
+    while (up[0] && up[0].at <= real) {
+      const { word } = up.shift()!
+      tell(word)
+      // At first the page does not know the line
+      if (typeof word !== 'object' || real < 10_000) continue
+      assert.ok(turnOf(word) > closed, `turn ${turnOf(word)} is over, ${closed}`)
+      early += turnOf(word) - closed - 1
+      many++
+    }
+    while (down[0] && down[0].at <= real) {
+      const { closed: turns, word } = down.shift()!
+      if (typeof word === 'number') match.measured(real - word)
+      else server(turns, ...(word ? [record(turnOf(word), 0, word)] : []))
+    }
+    if (real % 1000 === 0) up.push({ at: real + WAY, word: real })
+    if (real % 8) continue
+    for (const shown = match.time(real) - begins; (played + 1) * TURN <= shown; played++)
+      game.tick({ turn: true })
+    if (real % 200) continue
+    order(LET_GO, 0, 0)
+    up.push({ at: real + WAY, word: orders().at(-1) })
+  }
+  // On an even line it is a quarter of a turn. By the time until the answer alone it would be more than two
+  assert.ok(many > 90 && early / many < 1.6, `orders came ${early / many} turns early`)
+})
 
 test('the clock does not run fast while nothing can be made good', { skip }, async t => {
   const it = await table(t)

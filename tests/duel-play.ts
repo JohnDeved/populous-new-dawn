@@ -132,6 +132,8 @@ export interface DuelPlan {
   /** Middle of what comes on top of each way, how often it is 120 ms, and how often there is a hole of 0.3 to 1 s. */
   jitter?: number
   spikes?: number
+  /** To the last player each message from the server takes up to so many milliseconds longer. */
+  back?: number
   /** Seconds from one hole in the line of a player to the next. */
   holes?: number
   skills: SkillName[]
@@ -465,15 +467,17 @@ export async function playDuels(
       this.holeTo = this.holeFrom + 300 + this.chance() * 700
     }
     /** Later, but never in another order. */
-    private line() {
+    private line(isBack = false) {
       const { chance } = this
       const way = plan.mode === 'none' ? 0 : plan.pings[this.seat]! / 2
       const { jitter = 0, spikes = 0 } = plan
+      const back = isBack && this.seat === players - 1 ? (plan.back ?? 0) : 0
       let last = 0
       return (what: () => void) => {
         const now = Date.now()
         if (now > this.holeTo && plan.holes) this.dig(this.holeTo)
-        const slow = chance() < spikes ? 120 : jitter * -Math.log(1 - chance())
+        const slow =
+          (chance() < spikes ? 120 : jitter * -Math.log(1 - chance())) + (back && back * chance())
         const hole = now + way > this.holeFrom && now < this.holeTo ? this.holeTo : 0
         const { holes } = this.view
         if (hole && holes.at(-1) !== hole) holes.push(hole)
@@ -483,7 +487,7 @@ export async function playDuels(
       }
     }
     join() {
-      const [up, down] = [this.line(), this.line()]
+      const [up, down] = [this.line(), this.line(true)]
       const page = place.join(`player${this.seat}`, { have: '0', ...(!this.seat && { new: '1' }) })
       const say = (what: object | string) => up(() => page.say(what))
       this.bytes = what => {
