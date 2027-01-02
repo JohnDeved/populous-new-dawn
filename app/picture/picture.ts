@@ -144,7 +144,7 @@ export async function createPicture(
   let final: Final | undefined
   /** See `Picture.eased`. */
   let eased = 0
-  const cardTime = new CardTime(() => (stage?.hd ? queueOf(stage.renderer) : undefined))
+  const cardTime = new CardTime()
   /** What the picture has. The files for it are there, and it changes only at the beginning of a step of `work`. */
   const looks: Looks = { ...STANDARD }
   /** What the player wants, also while its files are on their way or do not come. The words of the settings come from it. */
@@ -740,6 +740,7 @@ export async function createPicture(
       if (!stage || !final || stale || (picture.dresses && !moment.loads)) return
       try {
         show(moment, stage, final)
+        if (stage.hd) cardTime.has(queueOf(stage.renderer))
         failures = 0
         wait = AGAIN
       } catch (error) {

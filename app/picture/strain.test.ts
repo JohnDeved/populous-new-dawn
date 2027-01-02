@@ -223,6 +223,22 @@ test('if the page cannot say how long the card takes the step back is tried afte
   assert.ok(time > 55 && time < 65, `${time} s`)
 })
 
+test('if such tries fail they become rare', () => {
+  const strain = new Strain()
+  strain.rest(0)
+  strain.steps = 3
+  const tries: number[] = []
+  for (let [now, i] = [0, 0]; now < 3_600_000; i++) {
+    const { steps } = strain
+    // With more pixels it is too much, and then the page can say so
+    now += steps < 3 && i % 10 === 0 ? 2000 / 60 : 1000 / 60
+    strain.look(now, 1000 / 60, 9, steps < 3 ? exactly(19) : { least: 6, most: 16 })
+    if (strain.steps < steps) tries.push(Math.round(now / 1000))
+  }
+  assert.ok(tries.length >= 5 && tries.length <= 9, `${tries}`)
+  assert.ok(tries.at(-1)! - tries.at(-2)! > 600, `${tries}`)
+})
+
 test('a slow processor loses no pixels that can be seen, also if others disturb', () => {
   const strain = new Strain()
   strain.rest(0)

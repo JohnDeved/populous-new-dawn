@@ -18,11 +18,11 @@ export class CardTime {
   /** When the last answer can have been there at first, and when the page has heard it. */
   private first = -Infinity
   private heard = -Infinity
-  private readonly queue: () => Pick<GPUQueue, 'onSubmittedWorkDone'> | undefined
+  /** Where the picture of now was handed over, if one was drawn. */
+  private queue: Pick<GPUQueue, 'onSubmittedWorkDone'> | undefined
   private readonly clock: () => number
 
-  constructor(queue: CardTime['queue'], clock = () => performance.now()) {
-    this.queue = queue
+  constructor(clock = () => performance.now()) {
     this.clock = clock
   }
 
@@ -31,10 +31,16 @@ export class CardTime {
     this.begun = this.clock()
   }
 
-  /** It is done, and the picture is handed over. */
+  /** A picture was drawn with this queue. */
+  has(queue: CardTime['queue']): void {
+    this.queue = queue
+  }
+
+  /** It is done. Without a picture the card has nothing to say. */
   end(): void {
     this.ended = this.clock()
-    const queue = this.queue()
+    const { queue } = this
+    this.queue = undefined
     if (!queue || this.asked++ % EACH) return
     const sent = this.ended
     void queue.onSubmittedWorkDone().then(

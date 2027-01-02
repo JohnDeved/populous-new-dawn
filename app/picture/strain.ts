@@ -16,9 +16,10 @@ const APART = 250
 const BEGINS = 2000
 /**
  * So long all has to be calm before more pixels come back: at first, at most after that was too early, and if the card seems
- * to have no time for them. It can still be wrong: a card with little to do slows down.
+ * to have no time for them. It can still be wrong: a card with little to do slows down. If nobody knows, so many times as
+ * long as the first.
  */
-const [CALM, MOST_CALM, SELDOM] = [5000, 60_000, 300_000]
+const [CALM, MOST_CALM, SELDOM, UNSURE] = [5000, 60_000, 300_000, 12]
 /** If it is too much again so soon after they came back, the next try waits twice as long. */
 const SOON = 10_000
 /** A longer gap is no late picture. The page was not seen, or something else took the time. */
@@ -112,7 +113,7 @@ export class Strain {
     if (steps === 1) return calm
     const more = FIXED + ((1 - FIXED) * pixelsAt(steps - 1)) / pixelsAt(steps)
     if (card.most * more <= free) return calm
-    return card.least * more <= free ? MOST_CALM : SELDOM
+    return card.least * more <= free ? UNSURE * calm : SELDOM
   }
 
   /** From the first step on a card has to be known to be too slow. `part`: of the time of a picture that it needs. */

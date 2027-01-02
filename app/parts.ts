@@ -439,7 +439,6 @@ export interface Settings {
   readonly all: readonly Setting[]
 }
 
-/** What the performance display looks at. */
 /** Milliseconds that the card takes for a picture of 2D-HD at the least and at the most, 0 if the browser does not tell. */
 export interface CardClock {
   readonly least: number
@@ -449,6 +448,7 @@ export interface CardClock {
   end(): void
 }
 
+/** What the performance display looks at. */
 export interface Inside {
   renderer: THREE.WebGPURenderer
   /** The clock of the card. */

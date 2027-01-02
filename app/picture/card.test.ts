@@ -10,13 +10,11 @@ async function found(takes: number, apart: number, work = 1, most = Infinity) {
   let now = 0
   let free = 0
   let answers: { at: number; answer: () => void }[] = []
-  const card = new CardTime(
-    () => ({
-      onSubmittedWorkDone: () =>
-        new Promise(done => answers.push({ at: free, answer: () => done(undefined) })),
-    }),
-    () => now
-  )
+  const card = new CardTime(() => now)
+  const queue = {
+    onSubmittedWorkDone: () =>
+      new Promise<undefined>(done => answers.push({ at: free, answer: () => done(undefined) })),
+  }
   /** The page is idle until then, and hears each answer as it comes. */
   const idle = async (until: number) => {
     const due = answers.filter(({ at }) => at <= until)
@@ -34,6 +32,7 @@ async function found(takes: number, apart: number, work = 1, most = Infinity) {
     card.begin()
     now += work
     free = Math.max(free, now) + takes
+    card.has(queue)
     card.end()
   }
   return card
@@ -70,11 +69,17 @@ test('the work of the page is not the time of the card', async () => {
   assert.ok(most > 16, `${most}`)
 })
 
-test('it says nothing before there are enough answers, and without a queue', () => {
-  const card = new CardTime(() => undefined)
+test('it says nothing before there are enough answers, and nothing of pictures that were not drawn', async () => {
+  const card = new CardTime()
+  let asked = 0
+  const queue = { onSubmittedWorkDone: () => (asked++, Promise.resolve(undefined)) }
   for (let i = 0; i < 100; i++) {
     card.begin()
+    // Another look is made, and the last picture stays
+    if (i < 20) card.has(queue)
     card.end()
   }
+  await Promise.resolve()
+  assert.equal(asked, 4)
   assert.equal(card.least + card.most, 0)
 })
