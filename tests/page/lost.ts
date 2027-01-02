@@ -1,6 +1,7 @@
 /**
  * Takes the graphics card away, or changes the smoothing, while missions, the menus and the star map
- * load and while they run. Each time the game must go on and its picture must come back.
+ * load and while they run. Each time the game must go on and its picture must come back. And in 2D-HD nothing
+ * may go wrong if another level is chosen just before a mission, or the window changes its size while one loads.
  *
  *     node tests/page/lost.ts [webgpu|webgl]
  *
@@ -52,9 +53,41 @@ let bad = 0
 for (const card of process.argv.length > 2 ? process.argv.slice(2) : ['webgpu', 'webgl']) {
   const page = await browser.newPage({ viewport: { width: 640, height: 480 } })
   page.on('pageerror', error => console.log('ERROR', error.message))
-  page.on('console', message => message.type() === 'error' && console.log('ERROR', message.text()))
+  let errors = 0
+  page.on('console', message => {
+    if (message.type() !== 'error') return
+    errors++
+    console.log('ERROR', message.text())
+  })
   await page.goto(`${process.env.PAGE ?? 'http://localhost:5173/'}?missions&${card}`)
   await page.waitForFunction(() => 'play' in globalThis)
+  for (const [number, hd] of [
+    [3, 'low'],
+    [1, 'medium'],
+    [4, 'low'],
+  ] as const) {
+    const change = { isDone: false }
+    const started = page
+      .evaluate(
+        ([one, level]) => {
+          picture.change({ hd: level })
+          return flow.play(one)
+        },
+        [number, hd] as const
+      )
+      .finally(() => (change.isDone = true))
+    for (let i = 0; !change.isDone; i++) {
+      await page.setViewportSize({ width: 640 + 8 * (i % 5), height: 480 })
+      await page.waitForTimeout(50)
+    }
+    await started
+    await page.evaluate(() => picture.settled)
+  }
+  if (errors) bad++
+  console.log(`${errors ? 'BAD ' : '    '}${card}, missions in 2D-HD: ${errors} errors`)
+  await page.setViewportSize({ width: 640, height: 480 })
+  await page.evaluate(() => (picture.change({ hd: 'off' }), picture.settled))
+
   let mission = 1
   for (const [name, deed] of Object.entries(DEEDS))
     for (const moment of MOMENTS)

@@ -37,6 +37,8 @@ export function openSound(game: Game, files: Files, picture: Picture, cues: Soun
     band.settle()
   }
   onFront(settle)
+  // Those of the last mission have left the memory just before
+  game.events.on('mission', () => mixer.forget())
 
   // The music ends with its screen, and that of the next one begins after it (00457a60, 004a4960)
   game.hooks.add('set_interface_state_3_1', { after: () => band.fade() })
@@ -48,7 +50,6 @@ export function openSound(game: Game, files: Files, picture: Picture, cues: Soun
     desk.voices.stopAll(true)
     // The mission before may have been left in a pause or in the world view
     mixer.resume()
-    mixer.forget()
     band.resume()
     const plays = game.read('interface_state') === PLAYING
     const packs = plays ? [`sounds ${landOf(game)}`] : ['effects', 'space']

@@ -189,11 +189,12 @@ export function createFlow(needs: Needs): Flow {
       const played = showsDemo(game)
         ? [globals.demo_number, nextDemo(game)].map(number => `demo ${number}`)
         : [`mission ${globals.level_number}`]
+      prepare?.()
+      await Promise.all(parts.map(part => part.mission?.()))
+      // Not before: until then the picture can still be at work on the last landscape, for a look just chosen
       await files.keep(...ALWAYS, ...played, `sounds ${landOf(game)}`)
       // They may be among those that are gone
       firstComes = firstThere = false
-      prepare?.()
-      await Promise.all(parts.map(part => part.mission?.()))
       game.events.tell('mission')
     } else {
       await files.load('core', ...PACKS[globals.interface_state]!)
