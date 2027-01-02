@@ -341,6 +341,15 @@ export class View {
     )
   }
 
+  /** The way back from `smooth`, but for its place in the bucket. */
+  depthOf(smooth: Node<'float'>): Node<'float'> {
+    return smooth
+      .mul(DEEPEST / PLACES)
+      .add(FIRST_BUCKET)
+      .mul(BUCKET)
+      .sub(NEAR)
+  }
+
   /**
    * Place of a bent point on the screen. It divides by the distance itself: if the card did,
    * the depths of two triangles at the same place would come out differently.

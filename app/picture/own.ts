@@ -9,19 +9,25 @@ import {
   max,
   mod,
   normalGeometry,
+  normalize,
   positionGeometry,
   sin,
   uniform,
+  varying,
   vec2,
   vec3,
+  vec4,
 } from 'three/tsl'
 import {
   type BufferGeometry,
   Color,
   DoubleSide,
+  type Material,
   Mesh,
   type Node,
+  type NodeBuilder,
   NodeMaterial,
+  NormalBlending,
   Vector4,
 } from 'three/webgpu'
 import type { Tick } from '../../bridge/clock.ts'
@@ -29,6 +35,8 @@ import { late } from '../late.ts'
 import type { Complain, Moment, OwnPicture, Part, Shade, Shaded, Thing, World } from '../parts.ts'
 import type * as Kit from './kit.ts'
 import { MAP } from './ground.ts'
+import type { Hd } from './hd/hd.ts'
+import { toLight } from './hd/light.ts'
 import { readPng } from './png.ts'
 import { PASS, type Stage } from './stage.ts'
 
@@ -67,6 +75,9 @@ export class Own implements OwnPicture {
   private readonly layers = new Set<OwnLayer>()
   private stage: Stage | undefined
   private kit: typeof Kit | undefined
+  /** The light that the meshes have, and the number of its changes. */
+  private hd: Hd | undefined
+  private dresses = 0
 
   readonly read = async (png: Uint8Array) => {
     const { width, height, data } = await readPng(png)
@@ -145,6 +156,16 @@ export class Own implements OwnPicture {
   turn = () => this.each('turn')
   draw: NonNullable<Part['draw']> = moment => this.each('draw', moment)
 
+  /** The shaders hold the light of the last look. */
+  restyle(): void {
+    if (this.stage?.hd === this.hd) return
+    this.hd = this.stage?.hd
+    this.dresses++
+    for (const { meshes } of this.layers)
+      for (const mesh of meshes)
+        for (const material of [mesh.material].flat()) material.needsUpdate = true
+  }
+
   private each(what: keyof Part, given?: Tick | Moment): void {
     for (const one of this.layers) {
       try {
@@ -164,7 +185,7 @@ export class Own implements OwnPicture {
     const { stage, kit } = this
     if (!stage || !kit || !this.layers.has(one)) return
     try {
-      one.part = one.make(worldOf(stage, kit, one.meshes))
+      one.part = one.make(worldOf(stage, kit, one.meshes, () => this.dresses))
     } catch (error) {
       this.end(one)
       one.complain(error, 'layer')
@@ -180,9 +201,34 @@ export class Own implements OwnPicture {
   }
 }
 
-function worldOf(stage: Stage, kit: typeof Kit, meshes: Mesh[]): World {
-  const { scene, things, view } = stage
-  const add = (mesh: Mesh) => {
+/** `dresses`: see `Own`. */
+function worldOf(stage: Stage, kit: typeof Kit, meshes: Mesh[], dresses: () => number): World {
+  const { renderer, scene, things, view } = stage
+  const fitted = new Set<Material>()
+  /**
+   * In 2D-HD the world is light, and a second picture has the distances. What writes only one of them is not drawn.
+   * `lit`: the colour in that light.
+   */
+  const fit = (material: Material, lit?: (hd: Hd) => Node<'vec3'>) => {
+    if (!(material instanceof NodeMaterial) || fitted.has(material)) return
+    fitted.add(material)
+    const { setupOutput, customProgramCacheKey } = material
+    material.setupOutput = (builder: NodeBuilder, given: Node) => {
+      const seen = setupOutput.call(material, builder, given) as Node<'vec4'>
+      const { hd } = stage
+      // A mod can also draw over the finished world. And without a fragmentNode Three.js writes both by itself
+      const isWorld = (renderer.getRenderTarget()?.textures.length ?? 0) > 1
+      if (!hd || !isWorld || !material.fragmentNode) return seen
+      const { z: paint } = varying(vec4(material.vertexNode as Node<'vec4'>))
+      const distance = view.depthOf(paint).add(FORWARD).div(view.back).add(1)
+      const adds = material.transparent && material.blending !== NormalBlending
+      return hd.ofMod(lit?.(hd) ?? toLight(seen.rgb), seen.a, distance, adds)
+    }
+    // Or Three.js would take the shader of the last look once more
+    material.customProgramCacheKey = () => `${customProgramCacheKey.call(material)} ${dresses()}`
+  }
+  const add = (mesh: Mesh, lit?: (hd: Hd) => Node<'vec3'>) => {
+    for (const material of [mesh.material].flat()) fit(material, lit)
     mesh.frustumCulled = false
     scene.add(mesh)
     meshes.push(mesh)
@@ -201,7 +247,7 @@ function worldOf(stage: Stage, kit: typeof Kit, meshes: Mesh[]): World {
   }
   return {
     kit,
-    add,
+    add: mesh => add(mesh),
     onScreen: place => clip(view.worldPoint(place.xy, place.z), place.xy),
     thing(shape: BufferGeometry, given): Thing {
       const at = uniform(new Vector4())
@@ -209,19 +255,20 @@ function worldOf(stage: Stage, kit: typeof Kit, meshes: Mesh[]): World {
       const turned = (p: Node<'vec3'>) =>
         vec3(p.x.mul(c).add(p.z.mul(s)), p.y, p.z.mul(c).sub(p.x.mul(s)))
       const material = new NodeMaterial()
-      material.vertexNode = clip(
-        view.worldPoint(at.xy, at.z).add(turned(positionGeometry)),
-        vec2(at.x, at.y)
-      )
-      const light = max(dot(turned(normalGeometry), SUN), 0)
+      const point = view.worldPoint(at.xy, at.z).add(turned(positionGeometry))
+      material.vertexNode = clip(point, vec2(at.x, at.y))
+      const normal = turned(normalGeometry)
+      const light = max(dot(normal, SUN), 0)
         .mul(1 - SHADOW)
         .add(SHADOW)
       const { r, g, b } = new Color(typeof given === 'number' ? given : 0)
-      material.fragmentNode = typeof given === 'number' ? vec3(r, g, b).mul(light) : given
+      const colour = vec3(r, g, b)
+      material.fragmentNode = typeof given === 'number' ? colour.mul(light) : given
       material.side = DoubleSide
       const mesh = new Mesh(shape, material)
       mesh.renderOrder = PASS.models
-      add(mesh)
+      const lit = (hd: Hd) => toLight(colour).mul(hd.light(point, normalize(normal)))
+      add(mesh, typeof given === 'number' ? lit : undefined)
       return {
         mesh,
         place: (x, y, height, angle = 0) => void at.value.set(x, y, height, angle),

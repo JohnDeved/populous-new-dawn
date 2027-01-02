@@ -152,6 +152,7 @@ api.picture.shade('land', (colour, { tsl }) => colour.mul(tsl.vec3(0.8, 0.9, 1.2
 
 - `kit` has the part of Three.js that is in the page, and `kit.tsl` its shader language: [kit.ts](../picture/kit.ts). Bring no Three.js of your own; two do not work together.
 - `thing` stands in the world like a model: 256 wide is a cell. The map has 65,536 units and goes around. For a material of your own use `add(mesh)` and `onScreen(place)` in its `vertexNode`.
+- All looks show things. In 2D-HD one with a number as its colour has the light of the day. A node, or the `fragmentNode` of your own material, gives the colour as it is, and gets only the haze. A material without a `fragmentNode` gets no haze.
 - A layer can also have `mission`, `tick` and `turn`. It is made again when the graphics card was lost, so make everything inside.
 - `shade` changes `land`, `models`, `sorted` (people, trees, effects), `sky` or `world` (all of it, at the end). Layers and shades are not in the world view, but `world` is.
 

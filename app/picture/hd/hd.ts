@@ -662,6 +662,13 @@ export class Hd {
     return both(hazed, vec4(distance, shine, 0, 1))
   }
 
+  /** The same for what a mod draws. `adds`: its light comes on top of what is behind it. */
+  ofMod(light: Node<'vec3'>, alpha: Node<'float'>, distance: Node<'float'>, adds: boolean) {
+    const haze = this.hazeAt(distance, this.solid)
+    const hazed = mix(light, adds ? vec3(0) : this.air.haze, haze)
+    return both(vec4(hazed, alpha), vec4(distance, 0, 0, adds ? 0 : alpha))
+  }
+
   /**
    * For the vertices: all light on a person or an effect but that of its edge, and how much of the haze is
    * before it. `stood` is what `standing` says, `distance`: see `Entry`.

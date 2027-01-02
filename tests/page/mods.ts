@@ -211,6 +211,16 @@ const others = {
   shades: `for (const what of ['land', 'models'])
       api.picture.shade(what, (_, { tsl }) => tsl.vec3(0, 1, 0))
     api.picture.shade('world', colour => colour.yxz)`,
+  // One ball with our light and one of its own, side by side before the camera
+  things: `api.picture.layer(({ kit, thing }) => {
+    const shape = new kit.SphereGeometry(250)
+    const balls = [0xff0000, kit.tsl.vec3(1, 0, 0)].map(colour => thing(shape, colour))
+    return { draw: ({ camera: { x, y, angle } }) => balls.forEach((ball, i) => {
+      const way = (i - 0.5) * 1200
+      const turn = (angle * Math.PI) / 1024
+      ball.place(x + way * Math.cos(turn), y - way * Math.sin(turn), 700)
+    }) }
+  })`,
 }
 let breaks = 0
 await page.route(`${PAGE}mods/**`, route => {
@@ -253,24 +263,42 @@ report(
   [complaints, early, late]
 )
 
-/** How much of the picture is pure red. */
-async function red() {
-  const { data } = readPng(await page.screenshot({ path: 'work/mods-shades.png' }))
+/** How much of the picture is red. 2D-HD makes a bright red paler. */
+async function red(name: string) {
+  const { data } = readPng(await page.screenshot({ path: `work/mods-${name}.png` }))
   let count = 0
   for (let at = 0; at < data.length; at += 3)
-    if (data[at]! > 250 && data[at + 1]! < 5 && data[at + 2]! < 5) count++
+    if (data[at]! > 90 && data[at]! > 2.2 * Math.max(data[at + 1]!, data[at + 2]!)) count++
   return count / (data.length / 3)
 }
 await load('?mission=1&mods=shades')
 await page.waitForFunction(() => game.state.turn > 10, undefined, { timeout: 60_000 })
 await page.waitForTimeout(1000)
-const shadedBefore = await red()
+const shadedBefore = await red('shades')
 await newCard()
-const shadedAfter = await red()
+const shadedAfter = await red('shades')
 report(shadedBefore > 0.2 && shadedAfter > 0.2, 'another graphics card has the shades too', [
   shadedBefore,
   shadedAfter,
 ])
+
+complaints = []
+await load('?mission=1&mods=things&set=2d-hd:low')
+const things: number[] = []
+for (const hd of [undefined, 'off', 'low'] as const) {
+  if (hd) await page.evaluate(level => picture.change({ hd: level }), hd)
+  await page.waitForTimeout(500)
+  await page.waitForFunction(() => !picture.changes && !picture.dresses, undefined, {
+    timeout: 60_000,
+  })
+  await page.waitForTimeout(1000)
+  things.push(await red(`things-${things.length}`))
+}
+report(
+  things.every(share => share > 0.02) && !complaints.length,
+  'things of a mod are there in 2D-HD, without it, and in it again',
+  [things, complaints]
+)
 
 breaks = 2
 await load('?mission=1&mods=good')
