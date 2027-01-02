@@ -204,8 +204,10 @@ export interface Picture extends Part {
   readonly automatic: Exclude<Smooth, 'automatic'>
   /** The same for `sharpness` in this window. */
   readonly autoSharpness: number
-  /** The card has too much to do: `sharpness` comes to a bit less while it is left to us. */
-  isEased: boolean
+  /** The card has too much to do: `sharpness` comes to so many steps less while it is left to us. */
+  eased: number
+  /** Milliseconds that the card takes for a picture of 2D-HD, 0 if the browser does not tell. */
+  readonly cardTime: number
   /** Whether this card can do it. */
   offers(smooth: Smooth): boolean
   /** What is chosen, in few words. */

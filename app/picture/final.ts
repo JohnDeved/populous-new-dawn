@@ -138,8 +138,11 @@ export class Final {
     const isOther = factor !== 1 || smooth === 'fxaa' || smooth === 'smaa' || isShaded || !isTube
     const own = Boolean(hd) || (!plain && isOther)
     // While the card has too much to do 'auto' can become less. Other shaders then would only add to it
-    const canShrink = looks.sharpness === 'auto' && sharpnessFor(looks, width, height, true) < 1
-    const way = own ? Math.sign(factor - 1) || (canShrink ? -1 : 0) : undefined
+    const isAuto = looks.sharpness === 'auto'
+    const canShrink = isAuto && sharpnessFor(looks, width, height, 1) < 1
+    // In a small window only a weak card gets fewer pixels. The last step then reads between them by itself
+    const change = isAuto && !canShrink ? Math.max(factor, 1) : factor
+    const way = own ? Math.sign(change - 1) || (canShrink ? -1 : 0) : undefined
     const isSame =
       smooth === this.made && way === this.way && hd === this.madeFor && hd?.shores === this.shores
     if (!isSame || edition !== this.edition || isTube !== Boolean(this.tube)) {

@@ -569,8 +569,8 @@ async function start() {
     requestAnimationFrame(loop)
     if (pace?.rests(now)) return
     if (flow.loads || !inMission(game)) strain.rest(now)
-    else if (pace) strain.look(now, pace.usual, work)
-    picture.isEased = strain.isHigh
+    else if (pace) strain.look(now, pace.usual, work, picture.cardTime)
+    picture.eased = strain.steps
     const begun = performance.now()
     try {
       draw(now)

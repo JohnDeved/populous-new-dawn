@@ -12,6 +12,7 @@ import { PLAYING, STAR_MAP } from '../../bridge/situation.ts'
 import { late, NotLoaded } from '../late.ts'
 import type { Files, Inside, Looks, Moment, Picture, Screen, Sky, Smooth } from '../parts.ts'
 import { Banks } from './banks.ts'
+import { CardTime } from './card.ts'
 import { Colours } from './colours.ts'
 import { Disc } from './disc.ts'
 import { originalPart } from '../../bridge/drawn-land.ts'
@@ -141,7 +142,9 @@ export async function createPicture(
   let pointer: Pointer | undefined
   let over: Over | undefined
   let final: Final | undefined
-  let isEased = false
+  /** See `Picture.eased`. */
+  let eased = 0
+  const cardTime = new CardTime()
   /** What the picture has. The files for it are there, and it changes only at the beginning of a step of `work`. */
   const looks: Looks = { ...STANDARD }
   /** What the player wants, also while its files are on their way or do not come. The words of the settings come from it. */
@@ -167,12 +170,12 @@ export async function createPicture(
     const { gl } = (stage?.renderer.backend ?? {}) as { gl?: WebGL2RenderingContext }
     return !!gl && gl.getParameter(gl.MAX_SAMPLES) >= (smooth === 'msaa2' ? 2 : 8)
   }
-  const autoSharpness = (of: Looks, eased = false) =>
-    sharpnessFor(of, canvas.width, canvas.height, eased)
+  const autoSharpness = (of: Looks, steps = 0) =>
+    sharpnessFor(of, canvas.width, canvas.height, steps)
   const sharpnessNow = (of = looks) => {
     if (of.sharpness !== 'auto') return of.sharpness
     // Who chooses the dearest edges has a card for them, and a world larger than the window has other shaders
-    return autoSharpness(of, isEased && of.smooth !== 'ssaa')
+    return autoSharpness(of, of.smooth === 'ssaa' ? 0 : eased)
   }
   const automatic = (of = looks) =>
     devicePixelRatio < FINE && sharpnessNow(of) < MANY && of.hd !== 'low' ? 'msaa4' : 'off'
@@ -681,11 +684,16 @@ export async function createPicture(
     get autoSharpness() {
       return autoSharpness(chosen)
     },
-    get isEased() {
-      return isEased
+    get eased() {
+      return eased
     },
-    set isEased(value) {
-      isEased = value
+    set eased(value) {
+      // What the card took was for another number of pixels
+      if (value !== eased) cardTime.clear()
+      eased = value
+    },
+    get cardTime() {
+      return looks.hd === 'off' ? 0 : cardTime.usual
     },
     offers,
     // What is there, even if something could not be loaded
@@ -730,6 +738,7 @@ export async function createPicture(
       if (!stage || !final || stale || (picture.dresses && !moment.loads)) return
       try {
         show(moment, stage, final)
+        if (stage.hd) cardTime.ask(queueOf(stage.renderer))
         failures = 0
         wait = AGAIN
       } catch (error) {
@@ -749,6 +758,9 @@ export async function createPicture(
   }
   return picture
 }
+
+/** Only WebGPU has it. */
+const queueOf = ({ backend }: WebGPURenderer) => (backend as { device?: GPUDevice }).device?.queue
 
 /** What the page shows now is on the screen. A page that nobody sees draws nothing, so not for ever. */
 const painted = () =>
