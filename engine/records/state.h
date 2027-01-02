@@ -10,6 +10,7 @@ enum class GameFlag : u32 {
   idle_braves_stay = 0x4,        // away from building sites
   only_braves_enter_huts = 0x10,  // of the people of a computer tribe
   land_shaping = 0x20,
+  nobody_gets_hurt = 0x80,
   special_spells_charge = 0x100,
 };
 
